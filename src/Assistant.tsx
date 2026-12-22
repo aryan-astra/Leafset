@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { ArrowUp, Paperclip, Square, Check, X, LoaderCircle } from 'lucide-react'
-import { apply, api, caution, parseReview, contextFor, type Review } from './changes'
+import { apply, api, caution, checkReferences, parseReview, contextFor, type Review } from './changes'
 import { type Project, textOf } from './project'
 import type { Account } from './main'
 import { Modal } from './Library'
@@ -126,6 +126,7 @@ export function Assistant({
     const replacement = apply(j.target, selected)
     const next = j.source.slice(0, j.from) + replacement + j.source.slice(j.to)
     const candidate = { ...j.base, files: { ...j.base.files, [j.file]: next } }
+    checkReferences(j.base.files, candidate.files)
     status('Checking LaTeX…')
     const out = cache.current?.text === next ? cache.current.out : await validate(candidate, signal)
     ensure(j, signal)
@@ -173,7 +174,12 @@ export function Assistant({
         }
         const group = { ...result, job: j }
         const all = result.edits.map((_, i) => i)
-        const protectedEdit = caution(result.edits)
+        const candidateText =
+          j.source.slice(0, j.from) + apply(j.target, result.edits) + j.source.slice(j.to)
+        const protectedEdit =
+          /\.bib$/i.test(j.file) ||
+          caution(result.edits) ||
+          caution([{ before: j.source, after: candidateText }])
         try {
           await validateSet(group, all, signal, mode === 'Autopilot' && !protectedEdit)
         } catch (error) {
@@ -181,7 +187,7 @@ export function Assistant({
           if (round === 2) throw error
           request =
             j.request +
-            '\nYour previous proposal did not compile. Recheck and correct the LaTeX in the requested change. Return edits against the original.'
+            '\nYour previous proposal failed local validation. Check LaTeX and use only existing citation keys. Return edits against the original.'
           continue
         }
         if (mode !== 'Autopilot' || protectedEdit) {

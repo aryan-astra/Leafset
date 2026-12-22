@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { strToU8, zipSync } from 'fflate'
 import { decode, pack, unpack, flattenRoot } from '../src/archive.ts'
 import { indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
-import { parseReview, apply, caution, contextFor } from '../src/changes.ts'
+import { parseReview, apply, caution, checkReferences, contextFor } from '../src/changes.ts'
 
 test('portable upload preserves files, unicode and binary data', () => {
   const files = {
@@ -71,6 +71,12 @@ test('ambiguous, absent and overlapping targets fail without applying', () => {
       ),
     )
   }
+})
+test('validation blocks newly broken citations even when TeX would produce a PDF', () => {
+  const base = { 'main.tex': '\\cite{old}', 'a.bib': '@book{a,title={New}}' }
+  assert.doesNotThrow(() => checkReferences(base, { ...base, 'main.tex': '\\cite{a,old}' }))
+  assert.throws(() => checkReferences(base, { ...base, 'main.tex': '\\cite{invented}' }))
+  assert.throws(() => checkReferences(base, { ...base, 'b.bib': '@book{a,title={Duplicate}}' }))
 })
 test('sensitive edits require review and unrelated files stay out of excerpts', () => {
   for (const before of ['24 weeks', 'see \\cite{sample}', '$x^2$'])

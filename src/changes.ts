@@ -52,6 +52,19 @@ export function caution(edits: Edit[]) {
       ),
   )
 }
+// TeX can produce a PDF with [?] for an unknown citation. Check before building.
+export function checkReferences(base: Files, candidate: Files) {
+  const original = indexFiles(base)
+  const next = indexFiles(candidate)
+  if (
+    next.missing.some((k) => !original.missing.includes(k)) ||
+    next.duplicates.some((k) => !original.duplicates.includes(k))
+  ) {
+    throw Error(
+      'The suggested edit introduced an unresolved or duplicated citation. Check the bibliography.',
+    )
+  }
+}
 export function contextFor(files: Files, file: string, prompt: string, target: string) {
   const { outline, cites } = indexFiles(files)
   const words = new Set((prompt + ' ' + target.slice(0, 400)).toLowerCase().match(/[\p{L}]{4,}/gu))
