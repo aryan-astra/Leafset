@@ -246,14 +246,32 @@ export function Assistant({
           </div>
         </div>
       )}
+      {!proposal && !working && !note && !question && (
+        <div className="chatIntro">
+          <h2>What would you like to edit?</h2>
+          <p>{selection ? selection + ' characters selected' : file}</p>
+          {['Tighten the writing', 'Check LaTeX syntax', 'Review formatting'].map((label) => (
+            <button
+              key={label}
+              className="outline"
+              onClick={() => {
+                ask(label)
+                prompt.current?.focus()
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="composer">
         {selection > 0 && <small>{selection} characters selected</small>}
         <textarea
           ref={prompt}
-          rows={2}
+          rows={1}
           maxLength={15000}
           aria-label="Message Leafset"
-          placeholder={working || 'Ask about this document…'}
+          placeholder={working || (selection ? 'Ask about the selection…' : 'Ask about this document…')}
           value={question}
           onChange={(e) => ask(e.target.value)}
           onKeyDown={(e) => {
@@ -271,10 +289,28 @@ export function Assistant({
             disabled={!!proposal || !!working}
             value={mode}
             onChange={(e) => choose(e.target.value)}
+            title={
+              mode === 'Manual'
+                ? 'Approve each change'
+                : mode === 'Assisted'
+                  ? 'Review a batch of edits'
+                  : 'Automatically apply validated edits'
+            }
             aria-label="Editing mode"
           >
             {['Manual', 'Assisted', 'Autopilot'].map((m) => (
-              <option key={m}>{m}</option>
+              <option
+                key={m}
+                data-note={
+                  m === 'Manual'
+                    ? 'Approve each change'
+                    : m === 'Assisted'
+                      ? 'Review a batch of edits'
+                      : 'Apply validated edits automatically'
+                }
+              >
+                {m}
+              </option>
             ))}
           </select>
           <span className="fill" />
@@ -289,6 +325,7 @@ export function Assistant({
             <>
               <button
                 className="provider"
+                title={account.session.sharing ? 'ChatGPT settings' : 'Connect ChatGPT'}
                 onClick={account.session.sharing ? account.settings : account.connect}
               >
                 {account.session.sharing ? 'ChatGPT' : 'Connect ChatGPT'}
