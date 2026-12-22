@@ -151,13 +151,6 @@ header {
   border-bottom: 1px solid var(--line);
   background: #151516;
 }
-.brand {
-  font:
-    29px/1.25 Georgia,
-    serif;
-  letter-spacing: -1.5px;
-  color: #faf9f5;
-}
 .primary {
   background: #f1f0ec;
   color: #181819;
@@ -534,57 +527,6 @@ summary {
 .empty .primary {
   margin-top: 8px;
 }
-.paperPet {
-  position: relative;
-  width: 57px;
-  height: 65px;
-  background: #eeeae1;
-  color: #181819;
-  border-radius: 4px;
-  transform: rotate(-6deg);
-  margin-bottom: 10px;
-  clip-path: polygon(0 0, 68% 0, 100% 29%, 100% 100%, 0 100%);
-  animation: float 5s ease-in-out infinite;
-}
-.paperPet i {
-  position: absolute;
-  background: #a5a199;
-  right: 0;
-  top: 0;
-  width: 19px;
-  height: 19px;
-  border-radius: 0 0 0 4px;
-}
-.paperPet b,
-.paperPet span {
-  position: absolute;
-  top: 50%;
-  left: 26%;
-  width: 6px;
-  height: 10px;
-  border-radius: 10px;
-  background: #202020;
-  animation: blink 6s infinite;
-}
-.paperPet span {
-  left: 64%;
-}
-@keyframes blink {
-  0%,
-  92%,
-  96%,
-  100% {
-    transform: scaleY(1);
-  }
-  94% {
-    transform: scaleY(0.1);
-  }
-}
-@keyframes float {
-  50% {
-    transform: translateY(-4px) rotate(4deg);
-  }
-}
 @media (max-width: 850px) {
   .wide {
     display: none !important;
@@ -651,9 +593,6 @@ summary {
   }
   .pill {
     font-size: 15px;
-  }
-  .brand {
-    font-size: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

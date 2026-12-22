@@ -25,6 +25,7 @@ import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
 import { pack, readImport, flattenRoot } from './archive'
 import { download, persist } from './storage'
+import { Brand, RunningPage } from './brand/Brand'
 
 export function Modal({
   title,
@@ -171,8 +172,8 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
       }}
     >
       <header>
-        <button className="brand" onClick={home}>
-          Leafset
+        <button onClick={home} aria-label="Leafset">
+          <Brand />
         </button>
         <span className="fill" />
         <button onClick={settings} aria-label="Settings">
@@ -194,11 +195,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
         </div>
         {!projects.length ? (
           <div className="empty">
-            <div className="paperPet" aria-hidden="true">
-              <i />
-              <b />
-              <span />
-            </div>
+            <RunningPage />
             <h2>Start your first project</h2>
             <p>Choose a template or drop a LaTeX project here.</p>
             <button className="primary" onClick={() => start('New project')}>
