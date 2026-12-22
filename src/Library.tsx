@@ -25,7 +25,7 @@ import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
 import { pack, readImport, flattenRoot } from './archive'
 import { download, persist } from './storage'
-import { Brand, RunningPage } from './brand/Brand'
+import { Brand } from './brand/Brand'
 
 export function Modal({
   title,
@@ -195,7 +195,6 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
         </div>
         {!projects.length ? (
           <div className="empty">
-            <RunningPage />
             <h2>Start your first project</h2>
             <p>Choose a template or drop a LaTeX project here.</p>
             <button className="primary" onClick={() => start('New project')}>
