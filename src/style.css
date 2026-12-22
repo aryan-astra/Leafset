@@ -270,7 +270,12 @@ header {
   .asciiPaper {
     font-size: 4px;
     opacity: 0.22;
-    bottom: 4%;
+    bottom: 52px;
+  }
+}
+@media (max-height: 560px) and (max-width: 680px) {
+  .asciiPaper {
+    display: none;
   }
 }
 .welcomeContent {
