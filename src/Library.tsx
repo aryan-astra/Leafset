@@ -1,11 +1,11 @@
+import { Paper } from './Paper'
 import { Actions } from './Actions'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   X,
   FileText,
-  GraduationCap,
-  BriefcaseBusiness,
-  File,
+  HardDrive,
+  Check,
   FolderOpen,
   FolderArchive,
   Files as Stack,
@@ -67,7 +67,6 @@ export function Modal({
 export function zipProject(p: Project) {
   download(p.name + '.zip', pack(p.files), 'application/zip')
 }
-const icons = [File, GraduationCap, BriefcaseBusiness, FileText]
 type LibraryProps = {
   projects: Project[]
   open: (p: Project) => void
@@ -160,12 +159,42 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
       start('')
     })
   }
+  const [dragging, drag] = useState(false)
+  const starters = (inDialog: boolean) => (
+    <div className="templateGrid">
+      {Object.keys(templates).map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-pressed={inDialog ? template === t : undefined}
+          className={inDialog && template === t ? 'chosen' : ''}
+          onClick={() => {
+            if (!inDialog) start('New project')
+            choose(t)
+          }}
+        >
+          <span className="specimen">
+            <Paper name={t} />
+            {inDialog && template === t && <Check className="chosenTick" />}
+          </span>
+          <span>{t}</span>
+        </button>
+      ))}
+    </div>
+  )
   return (
     <div
-      className="library screen"
+      className={'library screen' + (dragging ? ' dropping' : '')}
+      onDragEnter={(e) => {
+        if (e.dataTransfer.types.includes('Files')) drag(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) drag(false)
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
+        drag(false)
         start('Import')
         importFiles([...e.dataTransfer.files])
       }}
@@ -174,30 +203,50 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
         <button onClick={home} aria-label="Leafset">
           <Brand />
         </button>
+        <span className="crumb">Projects</span>
         <span className="fill" />
-        <button onClick={settings} aria-label="Settings">
+        <span className="device wide" title="Projects are saved in this browser">
+          <HardDrive />
+          On this device
+        </span>
+        <button title="Settings" onClick={settings} aria-label="Settings">
           <SlidersHorizontal /> <span className="wide">Settings</span>
         </button>
       </header>
-      <main className="shelf">
+      <main className={projects.length ? 'shelf' : 'shelf fresh'}>
         <div className="row shelfTitle">
-          <h1>Projects</h1>
+          <h1>{projects.length ? 'Projects' : 'Start your first project'}</h1>
+          {projects.length > 0 && <small className="count">{projects.length}</small>}
           <span className="fill" />
-          <button className="outline" onClick={() => start('Import')}>
-            <ArrowUpFromLine />
-            Import
-          </button>
-          <button className="primary" onClick={() => start('New project')}>
+          {projects.length > 0 && (
+            <button className="outline" onClick={() => start('Import')}>
+              <ArrowUpFromLine />
+              Import
+            </button>
+          )}
+          <button
+            className="primary"
+            aria-label={projects.length ? 'New project' : 'Create project'}
+            onClick={() => start('New project')}
+          >
             <Plus />
-            New<span className="wide"> project</span>
+            <span>
+              {projects.length ? 'New' : 'Create'}
+              <span className="wide"> project</span>
+            </span>
           </button>
         </div>
         {!projects.length ? (
           <div className="empty">
-            <h2>Start your first project</h2>
-            <p>Choose a template or drop a LaTeX project here.</p>
-            <button className="primary" onClick={() => start('New project')}>
-              Create project <ArrowRight />
+            <h2>Choose a template</h2>
+            {starters(false)}
+            <button className="dropzone" aria-label="Import" onClick={() => start('Import')}>
+              <ArrowUpFromLine />
+              <span>
+                <strong>Import an existing project</strong>
+                <small>Drop a ZIP, LaTeX files or a PDF here</small>
+              </span>
+              <span className="browse">Browse files</span>
             </button>
           </div>
         ) : (
@@ -207,7 +256,8 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                 <Search />
                 <input
                   aria-label="Find a project"
-                  placeholder="Find a project"
+                  placeholder="Search projects"
+                  type="search"
                   value={query}
                   onChange={(e) => filter(e.target.value)}
                 />
@@ -222,7 +272,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                 {[List, LayoutGrid].map((Icon, i) => (
                   <button
                     key={i}
-                    className={grid === !!i ? 'active' : ''}
+                    aria-pressed={grid === !!i}
                     aria-label={i ? 'Gallery' : 'List'}
                     onClick={() => {
                       view(!!i)
@@ -235,7 +285,15 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
               </div>
             </div>
             <div className="scroll">
-              <div className={grid ? 'gallery' : 'list'}>
+              {!grid && shown.length > 0 && (
+                <div className="columnHead">
+                  <span>Name</span>
+                  <span>Files</span>
+                  <span>Created</span>
+                  <span>Last edited</span>
+                </div>
+              )}
+              <div key={String(grid)} className={grid ? 'gallery' : 'list'}>
                 {shown.map((p) => {
                   const cover = localStorage.getItem('cover:' + p.id)
                   const date = (n: number) =>
@@ -248,22 +306,22 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                     <div key={p.id} className="project">
                       <button className="openProject" onClick={() => open(p)}>
                         <div className="cover">
-                          {cover ? (
-                            <img alt="" src={cover} />
-                          ) : (
-                            <div className="sample">
-                              <b>{p.name}</b>
-                            </div>
-                          )}
+                          {cover ? <img alt="" src={cover} /> : <Paper name="project" title={p.name} />}
                         </div>
                         <div className="meta">
                           <strong>{p.name}</strong>
-                          <small>
-                            Created {date(p.created)} · {Object.keys(p.files).length}{' '}
-                            {Object.keys(p.files).length === 1 ? 'file' : 'files'}
+                          <small className="shortMeta">
+                            {Object.keys(p.files).length}{' '}
+                            {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
                           </small>
                         </div>
-                        {!grid && <small className="wide">Edited {date(p.updated)}</small>}
+                        {!grid && (
+                          <>
+                            <small className="tableCell">{Object.keys(p.files).length}</small>
+                            <small className="tableCell">{date(p.created)}</small>
+                            <small className="tableCell">{date(p.updated)}</small>
+                          </>
+                        )}
                       </button>
                       <Actions
                         label={'Options for ' + p.name}
@@ -293,18 +351,25 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                     </div>
                   )
                 })}
-                {!shown.length && <p>No matching projects.</p>}
+                {!shown.length && (
+                  <div className="noMatch">
+                    <p>No matching projects</p>
+                    <button className="outline" onClick={() => filter('')}>
+                      Clear search
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </>
         )}
-        <p className="localNote">Saved in this browser. Export a ZIP to keep a backup.</p>
+        <p className="localNote">Saved in this browser · Export a ZIP to keep a backup</p>
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>
           {dialog === 'Import' && (
             <div className="choices">
-              <p>Drop files here or choose a source.</p>
+              <p>Choose a source or drop files here.</p>
               <input
                 ref={file}
                 type="file"
@@ -333,7 +398,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                 }}
               >
                 <FolderArchive />
-                Overleaf, Prism or Leafset ZIP
+                <span>Overleaf, Prism or Leafset ZIP</span>
               </button>
               <button onClick={() => folder.current?.click()}>
                 <FolderOpen />
@@ -388,24 +453,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                   onChange={(e) => rename(e.target.value)}
                 />
               </label>
-              {dialog === 'New project' && (
-                <div className="templateGrid">
-                  {Object.keys(templates).map((t, i) => {
-                    const Icon = icons[i]
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        className={t === template ? 'chosen' : ''}
-                        onClick={() => choose(t)}
-                      >
-                        <Icon />
-                        {t}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+              {dialog === 'New project' && starters(true)}
               {dialog === 'Import project' && (
                 <>
                   <label>
