@@ -1,0 +1,253 @@
+.templateGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+.templateGrid button {
+  min-height: 108px;
+  border: 1px solid #414146;
+  flex-direction: column;
+  font-size: 14px;
+  white-space: normal;
+}
+.templateGrid button svg {
+  width: 28px;
+  height: 28px;
+}
+.templateGrid .chosen {
+  background: #303034;
+  border-color: #e3e3df;
+}
+.submit {
+  width: 100%;
+  margin-top: 8px;
+}
+.library {
+  background: #151516;
+}
+.library header {
+  border: 0;
+}
+.shelf {
+  width: min(1050px, 94%);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  margin: clamp(22px, 6vh, 80px) auto 0;
+  padding: 0 18px;
+}
+.shelfTitle {
+  margin-bottom: 24px;
+}
+.shelf h1 {
+  font: 42px Georgia;
+  letter-spacing: -1.6px;
+}
+.shelfTools {
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+}
+.search {
+  color: var(--muted);
+  gap: 2px;
+  min-width: 0;
+}
+.search input:not([type='checkbox']) {
+  border: none;
+  background: none;
+  padding: 9px;
+}
+.switch {
+  gap: 0;
+  padding: 3px;
+  background: #222224;
+  border-radius: 10px;
+}
+.switch button {
+  padding: 7px 10px;
+  color: #aaa;
+}
+.active {
+  background: #323235 !important;
+  color: white !important;
+}
+.scroll {
+  flex: 1;
+  overflow: auto;
+}
+.list .project {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #ffffff12;
+  padding: 6px 0;
+}
+.openProject {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 22px;
+  padding: 12px 8px;
+  text-align: left;
+}
+.meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+.meta strong {
+  font-size: 17px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cover {
+  height: 64px;
+  width: 48px;
+  overflow: hidden;
+  background: #f6f5f2;
+  color: #111;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.sample {
+  padding: 18% 12%;
+  font: 4px Georgia;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sample:after {
+  content: '';
+  display: block;
+  margin: 10% 0;
+  height: 35px;
+  background: repeating-linear-gradient(#bbb 0 1px, transparent 1px 3px);
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
+  gap: 23px 20px;
+  padding: 24px 0;
+}
+.gallery .project {
+  position: relative;
+  min-width: 0;
+}
+.gallery .openProject {
+  flex-direction: column;
+  width: 100%;
+  gap: 14px;
+  padding: 0;
+  background: none;
+  align-items: stretch;
+}
+.gallery .cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1/1.04;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #27272a;
+  border-radius: 13px;
+  transition: background 0.15s;
+}
+.gallery .cover > * {
+  width: 72%;
+  height: 86%;
+  background: white;
+  box-shadow: 0 5px 21px #0005;
+}
+.gallery .openProject:hover .cover {
+  background: #38383b;
+}
+.gallery .sample {
+  font-size: 10px;
+  padding: 16% 8%;
+}
+.gallery .sample:after {
+  height: 110px;
+  background: repeating-linear-gradient(#bbb 0 1px, transparent 1px 5px);
+}
+.gallery .more {
+  position: absolute;
+  right: 0;
+  bottom: 16px;
+}
+.gallery .meta {
+  padding-right: 26px;
+}
+.gallery small {
+  white-space: normal;
+}
+.localNote {
+  padding: 16px 0;
+  font-size: 12px;
+  color: #969699;
+}
+.empty {
+  padding-bottom: 12vh;
+}
+.empty .primary {
+  margin-top: 8px;
+}
+
+@media (max-width: 850px) {
+  .shelf {
+    padding: 0 6px;
+    margin-top: 20px;
+  }
+  .shelfTitle {
+    gap: 7px;
+  }
+  .shelf h1 {
+    font-size: 32px;
+  }
+  .shelfTitle button {
+    font-size: 14px;
+    padding: 9px 11px;
+    gap: 4px;
+  }
+  .shelfTools {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .shelfTools .fill {
+    display: none;
+  }
+  .shelfTools select {
+    max-width: 110px;
+  }
+  .gallery {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 12px;
+  }
+  .meta strong {
+    font-size: 15px;
+  }
+  .meta small {
+    font-size: 11px;
+  }
+  .list .project {
+    gap: 2px;
+  }
+  .openProject {
+    gap: 12px;
+  }
+  .gallery .more {
+    bottom: 25px;
+  }
+  .dialogBody {
+    padding: 17px;
+  }
+}

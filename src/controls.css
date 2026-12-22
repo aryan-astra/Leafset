@@ -1,0 +1,301 @@
+dialog,
+.actionMenu {
+  padding: 0;
+  color: var(--text);
+  background: #1d1d20;
+  border: 1px solid #ffffff21;
+  box-shadow:
+    0 18px 68px #0007,
+    0 3px 12px #0004,
+    inset 0 1px #ffffff04;
+}
+dialog {
+  width: min(414px, calc(100vw - 24px));
+  border-radius: 16px;
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog[open] {
+  animation: unfold 0.2s var(--ease);
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.985);
+  }
+}
+dialog::backdrop {
+  background: #050506a3;
+  backdrop-filter: blur(5px);
+}
+.dialogBody {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.dialogBody > .row:first-child {
+  margin: -3px -6px 0 0;
+}
+.dialogBody > .row:first-child button {
+  padding: 6px;
+  color: var(--muted);
+}
+.dialogBody h2 {
+  line-height: 1.24;
+}
+dialog form,
+.choices {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+dialog form {
+  gap: 16px;
+}
+dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #dedde1;
+}
+dialog label.row {
+  flex-direction: row;
+  align-items: flex-start;
+  font-weight: 420;
+}
+dialog input[type='checkbox'] {
+  flex: none;
+  margin: 2px 0;
+  width: 15px;
+  height: 15px;
+}
+dialog input[type='range'] {
+  width: 100%;
+  margin: 5px 0;
+}
+dialog select {
+  background: #151517;
+  border: 1px solid var(--edge);
+  padding: 9px 11px;
+  justify-content: space-between;
+}
+dialog .choices button {
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 36px;
+  gap: 10px;
+  background: #ffffff08;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  padding: 9px 11px;
+}
+dialog .choices button:hover {
+  background: #ffffff11;
+}
+.choices button svg {
+  color: #c2c1c7;
+}
+.choices button small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.choices p {
+  margin: 0 0 5px;
+}
+dialog pre {
+  max-height: 49dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 11.5px/1.56 var(--mono);
+  user-select: text;
+  background: #131315;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 0;
+}
+dialog[aria-label='Build log'] {
+  width: min(680px, 94vw);
+}
+dialog:has(.templateGrid) {
+  width: min(540px, calc(100vw - 24px));
+}
+dialog[aria-label='History'] button:not(:first-child),
+dialog[aria-label='References'] .choices button {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 1px 10px;
+}
+dialog:is([aria-label='History'], [aria-label='References']) .choices button small {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+dialog[aria-label='Settings'] h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+dialog[aria-label='Settings'] h3 + p {
+  margin-top: -13px;
+}
+dialog[aria-label='Settings'] a {
+  font-size: 12px;
+}
+dialog details {
+  border-radius: 8px;
+  background: #ffffff08;
+}
+summary {
+  cursor: pointer;
+  padding: 10px;
+}
+.submit {
+  width: 100%;
+  min-height: 36px;
+}
+dialog .danger:is(button) {
+  background: #6f302c;
+  color: white !important;
+}
+.actionMenu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border-radius: 11px;
+  min-width: 181px;
+  max-height: calc(100dvh - 12px);
+  padding: 4px;
+  background: #252527;
+  overflow: auto;
+}
+.actionMenu:popover-open {
+  animation: unfold 0.14s var(--ease);
+}
+.actionMenu button[role='menuitem'] {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #e6e5e3;
+  font-weight: 440;
+}
+.actionMenu button:focus-visible {
+  outline: none;
+  background: #ffffff12;
+}
+.actionMenu button.danger {
+  margin-top: 4px;
+  position: relative;
+}
+.actionMenu button.danger:before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 4px;
+  right: 4px;
+  height: 1px;
+  background: #ffffff12;
+}
+.actionMenu button.danger:hover {
+  background: #f2938616;
+}
+select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  color: inherit;
+}
+option {
+  background: #252527;
+  color: var(--text);
+}
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  select::picker-icon {
+    color: #b2b2b7;
+    content: '';
+    height: 6px;
+    width: 6px;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    rotate: 45deg;
+    margin: -3px 3px 0 2px;
+    transition: rotate 0.16s;
+    flex: none;
+  }
+  select:open::picker-icon {
+    rotate: 225deg;
+    margin-top: 3px;
+  }
+  select::picker(select) {
+    background: #252527;
+    color: var(--text);
+    padding: 4px;
+    border-radius: 11px;
+    border: 1px solid #ffffff20;
+    box-shadow: 0 10px 35px #0006;
+    min-width: max(154px, anchor-size(width));
+    max-width: min(400px, 94vw);
+    margin-block: 5px;
+    max-height: min(48dvh, 320px);
+    overscroll-behavior: contain;
+  }
+  select:open::picker(select) {
+    animation: unfold 0.15s var(--ease);
+  }
+  select option {
+    padding: 8px 10px;
+    font: 440 12.5px/1.42 var(--sans);
+    border-radius: 7px;
+    gap: 14px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    content: '✓';
+    font-weight: 600;
+    color: var(--accent);
+  }
+  select option:checked {
+    background: #ffffff09;
+    color: var(--accent);
+  }
+  select option:is(:hover, :focus-visible) {
+    background: #ffffff14;
+    outline: none;
+  }
+}
+@media (max-width: 600px) {
+  .dialogBody {
+    padding: 16px;
+    gap: 14px;
+  }
+  dialog input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+  dialog .choices button,
+  .actionMenu button[role='menuitem'],
+  select option {
+    min-height: 40px;
+  }
+}
