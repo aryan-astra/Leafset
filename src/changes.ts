@@ -41,16 +41,10 @@ export function caution(edits: Edit[]) {
   const check = (text: string) =>
     JSON.stringify(
       text.match(
-        /\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|bibliography)(?:\[[^\]]*\])*\{[^}]*\}|\$[^$]+\$|\d+(?:[.,]\d+)*/g,
+        /\\begin\{(equation\*?|align\*?|math|displaymath|gather\*?)\}[\s\S]*?\\end\{\1\}|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|bibliography|usepackage|documentclass|begin|end)\*?(?:\[[^\]]*\])*\{[^}]*\}|\\[a-zA-Z@]+|\$[^$]+\$|\d+(?:[.,]\d+)*/g,
       ) || [],
     )
-  return edits.some(
-    (e) =>
-      check(e.before) !== check(e.after) ||
-      /\\(?:write|read|openin|openout|directlua|special|catcode|def|newcommand|usepackage|documentclass|input|include)\b/.test(
-        e.after,
-      ),
-  )
+  return edits.some((e) => check(e.before) !== check(e.after))
 }
 // TeX can produce a PDF with [?] for an unknown citation. Check before building.
 export function checkReferences(base: Files, candidate: Files) {

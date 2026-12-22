@@ -78,6 +78,17 @@ test('validation blocks newly broken citations even when TeX would produce a PDF
   assert.throws(() => checkReferences(base, { ...base, 'main.tex': '\\cite{invented}' }))
   assert.throws(() => checkReferences(base, { ...base, 'b.bib': '@book{a,title={Duplicate}}' }))
 })
+test('Autopilot distinguishes unchanged document structure from edits inside math or a citation', () => {
+  const before = '\\documentclass{article}\nSummer \\[x=y\\] \\cite{seed}'
+  for (const [from, to] of [
+    ['seed', 'tree'],
+    ['x', 'z'],
+    ['article', 'report'],
+    ['Summer', '\\input{chapter}'],
+  ])
+    assert.equal(caution([{ before, after: before.replace(from, to) }]), true)
+  assert.equal(caution([{ before, after: before.replace('Summer', 'Winter') }]), false)
+})
 test('sensitive edits require review and unrelated files stay out of excerpts', () => {
   for (const before of ['24 weeks', 'see \\cite{sample}', '$x^2$'])
     assert.equal(caution([{ before, after: 'Other' }]), true)
