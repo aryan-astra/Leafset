@@ -253,10 +253,20 @@ export default function Workspace({
           {p.name}
         </button>
         <span className="fill" />
-        <button className="wide" title="Undo" onClick={() => view.current && undo(view.current)}>
+        <button
+          className="wide"
+          aria-label="Undo"
+          title="Undo"
+          onClick={() => view.current && undo(view.current)}
+        >
           ↶
         </button>
-        <button className="wide" title="Redo" onClick={() => view.current && redo(view.current)}>
+        <button
+          className="wide"
+          aria-label="Redo"
+          title="Redo"
+          onClick={() => view.current && redo(view.current)}
+        >
           ↷
         </button>
         <button aria-label="History" title="History" onClick={() => show('History')}>
