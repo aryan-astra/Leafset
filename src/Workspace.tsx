@@ -1,3 +1,4 @@
+import { Actions } from './Actions'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, lazy, Suspense } from 'react'
 import {
   PanelLeft,
@@ -14,7 +15,9 @@ import {
   FileImage,
   FileCode,
   BookOpen,
-  MoreHorizontal,
+  Pencil,
+  Trash2,
+  FileCheck2,
   ArrowDownToLine,
   Crosshair,
   AlertCircle,
@@ -347,16 +350,47 @@ export default function Workspace({
                     )}
                     <span>{f}</span>
                   </button>
-                  <button
-                    aria-label={'Manage ' + f}
-                    onClick={() => {
-                      pick(f)
-                      rename(f)
-                      show('File options')
-                    }}
-                  >
-                    <MoreHorizontal />
-                  </button>
+                  <Actions
+                    label={'Manage ' + f}
+                    items={[
+                      typeof p.files[f] === 'string' && {
+                        name: 'Rename file',
+                        icon: <Pencil />,
+                        run: () => {
+                          pick(f)
+                          rename(f)
+                          show('Rename file')
+                        },
+                      },
+                      isTex(f) &&
+                        f !== p.main && {
+                          name: 'Use as main document',
+                          icon: <FileCheck2 />,
+                          run: () => change({ main: f }, 'Changed main file'),
+                        },
+                      {
+                        name: 'Download file',
+                        icon: <ArrowDownToLine />,
+                        run: () => {
+                          const value = p.files[f]
+                          download(
+                            f,
+                            typeof value === 'string' ? new TextEncoder().encode(value) : value,
+                            'application/octet-stream',
+                          )
+                        },
+                      },
+                      f !== p.main && {
+                        name: 'Remove file',
+                        danger: true,
+                        icon: <Trash2 />,
+                        run: () => {
+                          pick(f)
+                          show('Remove file')
+                        },
+                      },
+                    ]}
+                  />
                 </div>
               ))}
               <hr />
@@ -699,42 +733,6 @@ export default function Workspace({
                   ))}
               </div>
             </>
-          )}
-          {dialog === 'File options' && (
-            <div className="choices">
-              <p>{selected}</p>
-              {typeof p.files[selected] === 'string' && (
-                <button onClick={() => show('Rename file')}>Rename file</button>
-              )}
-              {isTex(selected) && selected !== p.main && (
-                <button
-                  onClick={() => {
-                    change({ main: selected }, 'Changed main file')
-                    show('')
-                  }}
-                >
-                  Use as main document
-                </button>
-              )}
-              <button
-                onClick={() => {
-                  const value = p.files[selected]
-                  download(
-                    selected,
-                    typeof value === 'string' ? new TextEncoder().encode(value) : value,
-                    'application/octet-stream',
-                  )
-                }}
-              >
-                <ArrowDownToLine />
-                Download file
-              </button>
-              {selected !== p.main && (
-                <button className="danger" onClick={() => show('Remove file')}>
-                  Remove file
-                </button>
-              )}
-            </div>
           )}
           {dialog === 'Remove file' && (
             <>

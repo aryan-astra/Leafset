@@ -1,3 +1,4 @@
+import { Actions } from './Actions'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   X,
@@ -14,7 +15,6 @@ import {
   Search,
   LayoutGrid,
   List,
-  MoreHorizontal,
   Trash2,
   Copy,
   Pencil,
@@ -146,9 +146,8 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
       open(p)
     })
   }
-  function update(action: 'delete' | 'duplicate' | 'rename') {
+  function update(action: 'delete' | 'duplicate' | 'rename', p = selected!) {
     void run(async () => {
-      const p = selected!
       if (action === 'duplicate')
         await persist({ ...project(p.name + ' copy', p.files, p.main), engine: p.engine })
       if (action === 'delete') {
@@ -266,17 +265,31 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                         </div>
                         {!grid && <small className="wide">Edited {date(p.updated)}</small>}
                       </button>
-                      <button
-                        aria-label={'Options for ' + p.name}
-                        className="more"
-                        onClick={() => {
-                          start('Project options')
-                          pick(p)
-                          rename(p.name)
-                        }}
-                      >
-                        <MoreHorizontal />
-                      </button>
+                      <Actions
+                        label={'Options for ' + p.name}
+                        items={[
+                          {
+                            name: 'Rename',
+                            icon: <Pencil />,
+                            run: () => {
+                              start('Rename project')
+                              pick(p)
+                              rename(p.name)
+                            },
+                          },
+                          { name: 'Duplicate', icon: <Copy />, run: () => update('duplicate', p) },
+                          { name: 'Export source ZIP', icon: <Download />, run: () => zipProject(p) },
+                          {
+                            name: 'Delete',
+                            icon: <Trash2 />,
+                            danger: true,
+                            run: () => {
+                              start('Delete project')
+                              pick(p)
+                            },
+                          },
+                        ]}
+                      />
                     </div>
                   )
                 })}
@@ -287,8 +300,8 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
         )}
         <p className="localNote">Saved in this browser. Export a ZIP to keep a backup.</p>
       </main>
-      {dialog && (
-        <Modal title={dialog} close={() => start('')}>
+      {(dialog || error) && (
+        <Modal title={dialog || 'Project'} close={() => start('')}>
           {dialog === 'Import' && (
             <div className="choices">
               <p>Drop files here or choose a source.</p>
@@ -347,27 +360,6 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
               <small>
                 Up to 500 files and 48 MB expanded. A PDF opens alongside an editable document.
               </small>
-            </div>
-          )}
-          {dialog === 'Project options' && selected && (
-            <div className="choices">
-              <p>{selected.name}</p>
-              <button onClick={() => show('Rename project')}>
-                <Pencil />
-                Rename
-              </button>
-              <button onClick={() => update('duplicate')}>
-                <Copy />
-                Duplicate
-              </button>
-              <button onClick={() => zipProject(selected)}>
-                <Download />
-                Export source ZIP
-              </button>
-              <button className="danger" onClick={() => show('Delete project')}>
-                <Trash2 />
-                Delete
-              </button>
             </div>
           )}
           {dialog === 'Delete project' && (
