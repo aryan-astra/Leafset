@@ -36,6 +36,26 @@ export type Output = { pdf: Uint8Array; map: Position[]; log: string; ms: number
 export class Compiler {
   runner?: BusyTexRunner
   reject?: (err: Error) => void
+  ready?: Promise<void>
+  prepare() {
+    if (!this.runner) {
+      const base = '/core/busytex'
+      const runner = new BusyTexRunner({
+        busytexBasePath: base,
+        preloadDataPackages: [base + '/texlive-recommended.js'],
+        initRetries: 0,
+      })
+      this.runner = runner
+      this.ready = runner.initialize().catch((e) => {
+        if (this.runner === runner) {
+          runner.terminate()
+          this.runner = undefined
+        }
+        throw e
+      })
+    }
+    return this.ready!
+  }
   stop() {
     this.runner?.terminate()
     this.runner = undefined
@@ -45,13 +65,9 @@ export class Compiler {
   async build(p: Snapshot): Promise<Output> {
     if (this.reject) throw Error('A build is already running.')
     const start = performance.now()
-    const base = '/core/busytex'
-    this.runner ??= new BusyTexRunner({
-      busytexBasePath: base,
-      preloadDataPackages: [base + '/texlive-recommended.js'],
-      initRetries: 0,
-    })
-    const r = this.runner
+    const ready = this.prepare()
+    const r = this.runner!
+    let completed = false
     const tool = new { pdfLaTeX: PdfLatex, XeLaTeX: XeLatex, LuaLaTeX: LuaLatex }[p.engine](r)
     const files = Object.entries(p.files)
     const source = files
@@ -62,18 +78,21 @@ export class Compiler {
     let timer: number | undefined
     try {
       const result = await Promise.race([
-        tool.compile({
-          input: textOf(p.files, p.main),
-          mainTexPath: p.main,
-          additionalFiles: files
-            .filter(([path]) => path !== p.main)
-            .map(([path, content]) => ({ path, content })),
-          shellEscape: false,
-          remoteEndpoint: '',
-          verbose: 'info',
-          bibtex: /\\bibliography\s*\{/.test(source) && !/\\addbibresource/.test(source),
-          biber: /\\addbibresource/.test(source),
-          rerun: /\\(ref|pageref|eqref|tableofcontents|cite|bibliography|addbibresource)/.test(source),
+        ready.then(() => {
+          if (this.runner !== r) throw Error('Build stopped.')
+          return tool.compile({
+            input: textOf(p.files, p.main),
+            mainTexPath: p.main,
+            additionalFiles: files
+              .filter(([path]) => path !== p.main)
+              .map(([path, content]) => ({ path, content })),
+            shellEscape: false,
+            remoteEndpoint: '',
+            verbose: 'info',
+            bibtex: /\\bibliography\s*\{/.test(source) && !/\\addbibresource/.test(source),
+            biber: /\\addbibresource/.test(source),
+            rerun: /\\(ref|pageref|eqref|tableofcontents|cite|bibliography|addbibresource)/.test(source),
+          })
         }),
         new Promise<never>((_, reject) => {
           this.reject = reject
@@ -83,6 +102,7 @@ export class Compiler {
           )
         }),
       ])
+      completed = true
       const log = (
         result.logs?.map((l) => l.log || l.stdout || l.stderr).join('\n') ||
         result.log ||
@@ -97,8 +117,10 @@ export class Compiler {
         ms: Math.round(performance.now() - start),
       }
     } catch (e) {
-      r.terminate()
-      if (this.runner === r) this.runner = undefined
+      if (!completed) {
+        r.terminate()
+        if (this.runner === r) this.runner = undefined
+      }
       throw e
     } finally {
       clearTimeout(timer)

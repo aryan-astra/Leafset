@@ -54,7 +54,15 @@ export function useBuild(p: Project, latest: React.RefObject<Project>) {
       fail((e as Error).message)
     }
   }
-  useEffect(() => () => compiler.current.stop(), [])
+  useEffect(() => {
+    const worker = compiler.current
+    // Load the local runtime in parallel with editing. Never compile on open.
+    const id = setTimeout(() => void worker.prepare().catch(() => {}), 350)
+    return () => {
+      clearTimeout(id)
+      worker.stop()
+    }
+  }, [])
   useEffect(() => {
     if (!busy && auto && !fresh && !matches(attempted.current, p)) {
       const id = setTimeout(() => void build(), 950)
