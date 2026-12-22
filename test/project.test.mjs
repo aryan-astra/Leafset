@@ -1,0 +1,85 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { strToU8, zipSync } from 'fflate'
+import { decode, pack, unpack, flattenRoot } from '../src/archive.ts'
+import { indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
+import { parseReview, apply, caution, contextFor } from '../src/changes.ts'
+
+test('portable upload preserves files, unicode and binary data', () => {
+  const files = {
+    'paper/main.tex': '\\documentclass{article}\r\n% Δ\n',
+    'paper/references.bib': '@book{a, title={B}}',
+    'paper/images/p.png': new Uint8Array([1, 0, 1, 255]),
+  }
+  assert.deepEqual(unpack(pack(files)), files)
+  const flat = flattenRoot(files)
+  assert.deepEqual(mainCandidates(flat), ['main.tex'])
+  assert.deepEqual(flat['images/p.png'], files['paper/images/p.png'])
+})
+test('reject hidden, traversing, dangerous, ambiguous or oversized projects', () => {
+  for (const s of [
+    '../test.tex',
+    'a/../../b',
+    './.env',
+    'C:/a',
+    '/a',
+    'b//a',
+    'script.bat',
+    'a\\b',
+    '__proto__',
+    'a/.git/config',
+  ])
+    assert.throws(() => safePath(s))
+  assert.throws(() => unpack(zipSync({ '../evil.tex': strToU8('bad') })))
+  assert.throws(() =>
+    decode([
+      ['Main.tex', new Uint8Array()],
+      ['main.tex', new Uint8Array()],
+    ]),
+  )
+  assert.throws(() =>
+    unpack(pack(Object.fromEntries(Array.from({ length: 501 }, (_, i) => [i + '.tex', ''])))),
+  )
+})
+test('main candidates distinguish included fragments and engine preferences', () => {
+  const files = { 'body.tex': 'Text', 'report.tex': '\\documentclass{report}\n\\usepackage{fontspec}' }
+  assert.deepEqual(mainCandidates(files), ['report.tex'])
+  assert.equal(project('t', files, 'report.tex').engine, 'XeLaTeX')
+})
+test('bibliography detects multiple keys, duplicates and absent entries', () => {
+  const i = indexFiles({
+    'a.tex': '\\section{Intro}\n\\cite{a, b}% \\cite{c}',
+    'r.bib': '@book{a,title={One}}\n@book{a,title={Two}}',
+  })
+  assert.equal(i.outline[0].name, 'Intro')
+  assert.deepEqual(i.missing, ['b'])
+  assert.deepEqual(i.duplicates, ['a'])
+})
+test('edit patches use original offsets even if replacement repeats another target', () => {
+  const edits = [
+    { before: 'a', after: 'bc' },
+    { before: 'bc', after: 'z' },
+  ]
+  assert.equal(apply('abc', parseReview(JSON.stringify({ note: 'edit', edits }), 'abc').edits), 'bcz')
+})
+test('ambiguous, absent and overlapping targets fail without applying', () => {
+  for (const keys of [['apples'], ['a'], ['aab', 'ab']]) {
+    assert.throws(() =>
+      parseReview(
+        JSON.stringify({ note: 'x', edits: keys.map((before) => ({ before, after: 'x' })) }),
+        'aab',
+      ),
+    )
+  }
+})
+test('sensitive edits require review and unrelated files stay out of excerpts', () => {
+  for (const before of ['24 weeks', 'see \\cite{sample}', '$x^2$'])
+    assert.equal(caution([{ before, after: 'Other' }]), true)
+  const c = contextFor(
+    { 'paper.tex': 'Shade', 'notes.txt': 'Secret text', 'fig.png': new Uint8Array([1]) },
+    'paper.tex',
+    'Shorten',
+    'Shade',
+  )
+  assert.deepEqual(c.excerpts, [])
+})
