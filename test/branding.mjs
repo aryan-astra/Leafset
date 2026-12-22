@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+const browser = await chromium.launch({ channel: 'chrome' })
+const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 850 },
+    reducedMotion: 'no-preference',
+  })
+  const failures = []
+  page.on('pageerror', (e) => failures.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') failures.push(m.text().slice(0, 180))
+  })
+  page.setDefaultTimeout(8000)
+  await page.goto(host)
+  const mark = page.getByRole('img', { name: 'Leafset' })
+  await mark.waitFor()
+  const pen = page.locator('.pen')
+  assert.equal(await mark.locator('mask').count(), 7)
+  assert.ok((await pen.count()) > 7)
+  await mark.evaluate((el) => {
+    for (const a of el.getAnimations({ subtree: true })) {
+      a.pause()
+      a.currentTime = 0
+    }
+  })
+  const setTime = (t) =>
+    mark.evaluate((el, t) => {
+      for (const a of el.getAnimations({ subtree: true })) a.currentTime = t
+    }, t)
+  const capture = (name) => page.screenshot({ path: '.cache/leafset-' + name + '.png' })
+  const claude = page.getByRole('button', { name: /Continue with Claude/ })
+  assert.equal(await claude.isDisabled(), true)
+  assert.ok(
+    await claude
+      .locator('.claudeSymbol')
+      .evaluate((el) => getComputedStyle(el).maskImage.includes('svg')),
+  )
+  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'), 'data:,')
+  assert.equal(await mark.locator('img').count(), 0)
+  await setTime(609)
+  assert.equal(await pen.last().evaluate((el) => getComputedStyle(el).opacity), '0')
+  await mark.screenshot({ path: '.cache/leafset-mid.png' })
+  await setTime(1850)
+  await page.locator('.welcomeContent').evaluate((el) => el.getAnimations().forEach((a) => a.finish()))
+  await capture('welcome')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await capture('phone')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await page.getByText('Continue locally').click()
+  await page.getByRole('heading', { name: 'Start your first project' }).waitFor()
+  assert.equal(await page.locator('.empty img, .leafset img').count(), 0)
+  await capture('library-phone')
+  await page.setViewportSize({ width: 1440, height: 850 })
+  await capture('library')
+  await page.getByRole('button', { name: 'Leafset' }).click()
+  await mark.waitFor()
+  assert.equal(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await mark.evaluate((el) => (el.style.fontSize = '240px'))
+  await mark.screenshot({ path: '.cache/leafset-proof.png' })
+  assert.deepEqual(failures, [])
+  console.log('Verified Claude, text-only Leafset, mobile and reduced motion.')
+} finally {
+  await browser.close()
+}
