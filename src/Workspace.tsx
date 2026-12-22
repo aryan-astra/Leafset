@@ -399,6 +399,18 @@ export default function Workspace({
                 </div>
               ))}
             <span className="fill" />
+            {selection > 0 && (
+              <button
+                onClick={() => {
+                  switchPanel('Chat')
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(),
+                  )
+                }}
+              >
+                Edit selection
+              </button>
+            )}
             <button
               aria-label="Find in PDF"
               title="Find line in PDF"
