@@ -131,7 +131,8 @@ function App() {
               Continue with ChatGPT
             </button>
             <button className="pill claude" disabled>
-              <span className="sun">✳</span>Continue with Claude <small>Soon</small>
+              <span className="claudeSymbol" aria-hidden="true" />
+              Continue with Claude <small>Soon</small>
             </button>
             <button className="guest" onClick={enter}>
               Continue locally <ArrowRight />

@@ -252,8 +252,13 @@ header {
   color: #43291c;
   font-size: 12px;
 }
-.sun {
-  font-size: 23px;
+/* Official symbol from https://claude.com/icon.svg in the button's foreground color. */
+.claudeSymbol {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  background: currentColor;
+  mask: url('./brand/claude.svg') center / contain no-repeat;
 }
 .guest,
 footer {
