@@ -416,7 +416,7 @@ export default function Workspace({
             <div className="center">Binary file · {active}</div>
           )}
           <Assistant
-            key={active}
+            key={'chat:' + active}
             p={p}
             current={() => latest.current}
             file={active}
