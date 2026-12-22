@@ -175,6 +175,7 @@ export default function Workspace({
         throw Error('A file with that name exists.')
       if (!/\.(tex|cls|sty|bib|txt|md|csv|bst)$/i.test(path))
         throw Error('Use .tex, .bib, .sty, .cls, .bst, .csv, .md or .txt.')
+      if (selected === p.main && !isTex(path)) throw Error('The main document needs a .tex extension.')
       const files = { ...p.files, [path]: selected ? p.files[selected] : '' }
       if (selected) {
         delete files[selected]
