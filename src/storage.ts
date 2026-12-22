@@ -1,0 +1,41 @@
+import type { Project } from './project'
+const db = new Promise<IDBDatabase>((resolve, reject) => {
+  const request = indexedDB.open('leafset-v0', 1)
+  request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error)
+})
+export async function library(): Promise<Project[]> {
+  const request = (await db).transaction('projects').objectStore('projects').getAll()
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result.sort((a, b) => b.updated - a.updated))
+    request.onerror = () => reject(request.error)
+  })
+}
+export async function persist(p: Project, remove = false): Promise<void> {
+  const tx = (await db).transaction('projects', 'readwrite')
+  const store = tx.objectStore('projects')
+  const read = store.get(p.id)
+  return new Promise((resolve, reject) => {
+    read.onsuccess = () => {
+      const revision = read.result?.revision ?? -1
+      if (revision !== p.revision - (remove ? 0 : 1)) {
+        reject(Error('Project changed in another tab. Export this copy as ZIP before reloading.'))
+        tx.abort()
+        return
+      }
+      if (remove) store.delete(p.id)
+      else store.put(p)
+    }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () =>
+      reject(tx.error || Error('Local storage unavailable. Export a ZIP to keep your work.'))
+  })
+}
+export function download(name: string, bytes: Uint8Array, type: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([Uint8Array.from(bytes)], { type }))
+  link.download = name.replace(/[\\/:*?"<>|]/g, '-')
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+}
