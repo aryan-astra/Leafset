@@ -6,7 +6,11 @@ import { download } from './storage'
 const matches = (a: Project | undefined, b: Project) =>
   a?.files === b.files && a.main === b.main && a.engine === b.engine
 type Built = { project: Project; output: Output }
-export function useBuild(p: Project, latest: React.RefObject<Project>) {
+export function useBuild(
+  p: Project,
+  latest: React.RefObject<Project>,
+  change: (delta: Partial<Project>) => void,
+) {
   const compiler = useRef(new Compiler())
   const [built, update] = useState<Built>()
   const [candidate, preview] = useState<Output>()
@@ -19,6 +23,17 @@ export function useBuild(p: Project, latest: React.RefObject<Project>) {
   const output = candidate || built?.output
   function accept(project: Project, output: Output) {
     update({ project, output })
+    if (
+      matches(project, latest.current) &&
+      !latest.current.preview &&
+      output.pdf.length <= 12 * 1024 * 1024 &&
+      output.map.length < 40000
+    ) {
+      const { pdf, ...details } = output
+      change({
+        preview: { pdf: new Blob([Uint8Array.from(pdf)]), details: new Blob([JSON.stringify(details)]) },
+      })
+    }
     fail('')
     preview(undefined)
   }
@@ -54,6 +69,24 @@ export function useBuild(p: Project, latest: React.RefObject<Project>) {
       fail((e as Error).message)
     }
   }
+  useEffect(() => {
+    const cached = p.preview
+    if (!cached) return
+    let live = true
+    Promise.all([cached.pdf.arrayBuffer(), cached.details.text()])
+      .then(([bytes, details]) => {
+        if (live && matches(p, latest.current) && !pending.current) {
+          const output = { ...JSON.parse(details), pdf: new Uint8Array(bytes) }
+          update((current) => current ?? { project: p, output })
+        }
+      })
+      .catch(() => {
+        /* A manual build can always regenerate the preview. */
+      })
+    return () => {
+      live = false
+    }
+  }, [])
   useEffect(() => {
     const worker = compiler.current
     // Load the local runtime in parallel with editing. Never compile on open.

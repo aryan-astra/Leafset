@@ -8,6 +8,7 @@ export type Project = Snapshot & {
   created: number
   updated: number
   revision: number
+  preview?: { pdf: Blob; details: Blob }
   history: (Snapshot & { date: number; why: string })[]
 }
 export function project(name: string, files: Files, main: string): Project {

@@ -16,6 +16,7 @@ export function useProject(initial: Project) {
     if (why) lastCheckpoint.current = date
     const next = {
       ...previous,
+      preview: delta.files || delta.engine || delta.main ? undefined : previous.preview,
       ...delta,
       updated: date,
       history: why ? checkpoint(previous, why) : previous.history,
@@ -30,7 +31,14 @@ export function useProject(initial: Project) {
         while (saved.current !== latest.current) {
           const draft = latest.current
           const revision = saved.current.revision + 1
-          await persist({ ...draft, revision })
+          try {
+            await persist({ ...draft, revision })
+          } catch (e) {
+            // Source takes precedence over a disposable preview if local storage fills up.
+            if (!draft.preview || !(e instanceof DOMException) || e.name !== 'QuotaExceededError')
+              throw e
+            await persist({ ...draft, preview: undefined, revision })
+          }
           saved.current = { ...draft, revision }
           if (latest.current === draft) latest.current = saved.current
         }

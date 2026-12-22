@@ -64,7 +64,7 @@ export default function Workspace({
   account: Account
 }) {
   const { p, latest, change, flush, error } = useProject(initial)
-  const engine = useBuild(p, latest)
+  const engine = useBuild(p, latest, change)
   const [active, setActive] = useState(p.main)
   const [tabs, openTabs] = useState([p.main])
   const [panel, switchPanel] = useState('Source')
@@ -78,7 +78,7 @@ export default function Workspace({
   const [selection, count] = useState(0)
   const [jump, focus] = useState<Jump>()
   const [point, position] = useState<Position>()
-  const [ref, reference] = useState(() => Object.keys(p.files).find(isPdf) || '')
+  const [ref, reference] = useState(() => (p.preview ? '' : Object.keys(p.files).find(isPdf) || ''))
   const view = useRef<EditorView>(null)
   const upload = useRef<HTMLInputElement>(null)
   const cache = useRef<Record<string, { line: number; scroll: number }>>({})
