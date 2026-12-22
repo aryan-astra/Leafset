@@ -39,7 +39,7 @@ Select a passage and click **Edit selection**, or ask for a change to the active
 
 Changes must match unique passages. Leafset checks for newly missing or duplicate citation keys, validates the proposed source with a separate build and rejects stale proposals. Restoring the previous checkpoint reverses an applied edit. The checks cannot verify the truth of a claim, catch every LaTeX issue or guarantee layout quality. The model has no tools for browsing, code execution or editing other files. Live account authorization and model output require an eligible account and separate user testing.
 
-Claude, cloud storage, simultaneous editing, external connectors, project-wide AI writes and job matching are deferred. The logo is undecided. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
+Claude, cloud storage, simultaneous editing, external connectors, project-wide AI writes and job matching are deferred. Use the custom Leafset text alone, with a write-on entrance on the welcome screen and a still version in the workspace. Keep the interface free of a separate emblem or mascot. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
 
 ## Check a build
 
@@ -48,5 +48,6 @@ Run the browser test with Chrome installed and Leafset running on the default po
 ```powershell
 npm test
 node server.mjs --check-store
+node test/branding.mjs
 node test/browser.mjs
 ```
