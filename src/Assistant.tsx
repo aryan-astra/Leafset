@@ -79,8 +79,15 @@ export function Assistant({
     }
     const src = textOf(p.files, file)
     const selection = view.current?.state.selection.main
-    const from = selection && !selection.empty ? selection.from : 0,
-      to = selection && !selection.empty ? selection.to : src.length
+    // CodeMirror counts one character per line break, even in Windows source files.
+    const offset = (position: number) => {
+      if (!src.includes('\r\n')) return position
+      let end = position
+      for (let n = 0; n < end && n < src.length; n++) if (src[n] === '\r' && src[n + 1] === '\n') end++
+      return end
+    }
+    const from = selection && !selection.empty ? offset(selection.from) : 0,
+      to = selection && !selection.empty ? offset(selection.to) : src.length
     const target = src.slice(from, to)
     if (!target.trim() || !question.trim()) {
       reply('Open a non-empty text file and describe your edit.')

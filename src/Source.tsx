@@ -121,7 +121,7 @@ export function Source(props: Props) {
   }, [])
   useLayoutEffect(() => {
     const v = props.view.current
-    if (v && v.state.doc.toString() !== props.text)
+    if (v && v.state.doc.toString() !== props.text.replace(/\r\n?/g, '\n'))
       v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: props.text } })
   }, [props.text, props.view])
   return <div className="source" ref={root} />
