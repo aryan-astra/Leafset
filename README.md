@@ -17,6 +17,14 @@ npm start
 
 Rebuild after editing the frontend. Restart the process for changes to `server.mjs`. The Vite development command serves the frontend alone. Use the production build and the local server for sign-in. The server listens only on IPv4 loopback.
 
+## Navigate the workspace
+
+Pick a template directly from the empty project library or use **Import**. Once you have projects, use the list or gallery controls beside search. The three-dot menu beside a file or project accepts arrow keys, Enter and Escape.
+
+On wider screens drag the divider between the editor and PDF, or focus it and use the left and right arrow keys. Double-click it or press Enter to restore the initial split. The browser remembers your split. On phones use Source, PDF and Chat above the document. The file drawer is beside the back arrow.
+
+The welcome page uses a small ASCII sheet and animated lettering. The system reduced-motion preference disables both animations. See the [interface notes](docs/interface.md).
+
 ## Write and compile
 
 - Start blank, use the multi-file research example or choose either single-column resume. Treat example content as placeholders.
@@ -49,5 +57,6 @@ Run the browser test with Chrome installed and Leafset running on the default po
 npm test
 node server.mjs --check-store
 node test/branding.mjs
+node test/interface.mjs
 node test/browser.mjs
 ```
