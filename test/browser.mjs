@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { unpack, pack } from '../src/archive.ts'
-import { readFile } from 'node:fs/promises'
+import { readFile, mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const b = await chromium.launch({ channel: 'chrome' })
 const page = await b.newPage({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' })
@@ -39,7 +39,7 @@ try {
       const q = route.request().postDataJSON()
       assert.equal(q.confirm, true)
       assert.equal(q.file, 'main.tex')
-      assert.ok(q.target.includes('Summer'))
+      assert.equal(q.target, 'Summer')
       const response = { note: 'Changed one word', edits: [{ before: 'Summer', after: 'Winter' }] }
       return route.fulfill({ json: { text: JSON.stringify(response) } })
     }
@@ -52,7 +52,7 @@ try {
 \begin{document}
 \section{Summer}
 \input{chapters/part}
-\end{document}`,
+\end{document}`.replace(/\r?\n/g, '\r\n'),
     'example/chapters/part.tex': 'Notes on shade.',
     'example/sources.bib': '@book{key, title={Test}}',
     'example/images/raw.bin': new Uint8Array([255, 3, 1]),
@@ -90,6 +90,21 @@ try {
   await match('.result').filter({ hasText: / s$/ }).waitFor({ timeout: 80000 })
   console.log('Recovered', await match('.result').innerText())
   await click('main.tex')
+  await input.focus()
+  for (const key of [
+    'Control+Home',
+    'ArrowDown',
+    'ArrowDown',
+    'End',
+    'ArrowLeft',
+    ...Array(6).fill('Shift+ArrowLeft'),
+  ])
+    await page.keyboard.press(key)
+  await click('Edit selection')
+  assert.equal(
+    await page.getByLabel('Message Leafset').evaluate((el) => el === document.activeElement),
+    true,
+  )
   await page.getByLabel('Message Leafset').fill('Change the season')
   await click('Send message')
   await page.getByRole('checkbox').check()
@@ -127,6 +142,22 @@ try {
   await click('chapters/part.tex')
   assert.match(await input.innerText(), /Added on mobile/)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await click('Back to projects')
+  const folder = await mkdtemp('.cache/project-')
+  await mkdir(folder + '/sections')
+  await writeFile(folder + '/sections/body.tex', 'One paragraph.')
+  await writeFile(
+    folder + '/article.tex',
+    '\\documentclass{article}\\begin{document}\\input{sections/body}\\end{document}',
+  )
+  await click('Import')
+  const directory = page.waitForEvent('filechooser')
+  await click('Project folder')
+  await (await directory).setFiles(folder)
+  await click('Open project')
+  await click('Toggle files')
+  await click('sections/body.tex')
+  assert.match(await input.innerText(), /One paragraph/)
   assert.deepEqual(failures, [])
   console.log(
     'ZIP, PDF, error recovery, mocked ChatGPT, undo, attachment and narrow-screen persistence passed',
