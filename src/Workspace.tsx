@@ -36,6 +36,7 @@ import { useProject } from './useProject'
 import { useBuild } from './useBuild'
 import { Modal, zipProject } from './Library'
 import { Assistant } from './Assistant'
+import { Brand } from './brand/Brand'
 import type { Account } from './main'
 const Pdf = lazy(() => import('./Pdf'))
 const isPdf = (path: string) => /\.pdf$/i.test(path)
@@ -239,7 +240,9 @@ export default function Workspace({
           title="Projects"
         >
           <ChevronLeft />
-          <span className="brand wide">Leafset</span>
+          <span className="wide">
+            <Brand />
+          </span>
         </button>
         <button aria-label="Toggle files" title="Files" onClick={() => toggle(!side)}>
           <PanelLeft />

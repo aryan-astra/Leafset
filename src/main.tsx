@@ -6,6 +6,7 @@ import { library } from './storage'
 import type { Project } from './project'
 import { Library, Modal } from './Library'
 import './style.css'
+import { Brand } from './brand/Brand'
 
 const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean }
@@ -118,7 +119,7 @@ function App() {
       ) : (
         <main className="welcome screen">
           <Field moving={waiting} />
-          <div className="brand">Leafset</div>
+          <Brand write />
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>
             <p>A LaTeX workspace for papers and resumes.</p>
