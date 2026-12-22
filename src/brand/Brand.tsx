@@ -1,5 +1,4 @@
 import { useId } from 'react'
-import page from './running-page.svg'
 import './brand.css'
 
 // The outlines preserve the serif lettering at every scale. The paths inside
@@ -86,15 +85,10 @@ const letters: [letter: Letter, x: number, start: number][] = [
   ],
 ]
 
-export function RunningPage() {
-  return <img src={page} className="runningPage" alt="" />
-}
-
 export function Brand({ write = false }: { write?: boolean }) {
   const id = useId()
   return (
     <span className={write ? 'leafset writing' : 'leafset'} role="img" aria-label="Leafset">
-      <RunningPage />
       <svg
         viewBox="713 329 798 196"
         aria-hidden="true"
