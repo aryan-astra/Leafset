@@ -125,7 +125,13 @@ createServer(async (req, res) => {
     res.statusCode = 403
     res.end()
   }
-  if (req.headers.host !== host || req.headers['sec-fetch-site'] === 'cross-site') return deny()
+  const navigation =
+    req.method === 'GET' &&
+    (url === '/' || url === '/index.html') &&
+    req.headers['sec-fetch-mode'] === 'navigate' &&
+    req.headers['sec-fetch-dest'] === 'document'
+  if (req.headers.host !== host || (req.headers['sec-fetch-site'] === 'cross-site' && !navigation))
+    return deny()
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
