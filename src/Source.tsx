@@ -1,0 +1,128 @@
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { EditorView, basicSetup } from 'codemirror'
+import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { tags } from '@lezer/highlight'
+import { EditorSelection } from '@codemirror/state'
+import { stex } from '@codemirror/legacy-modes/mode/stex'
+import { autocompletion, type CompletionContext } from '@codemirror/autocomplete'
+import type { Citation } from './project'
+
+export type Jump = { file: string; line: number }
+export function lineAt(view: EditorView) {
+  return view.state.doc.lineAt(view.state.selection.main.head).number
+}
+export function selectLine(view: EditorView, n: number) {
+  const line = view.state.doc.line(Math.min(Math.max(n, 1), view.state.doc.lines))
+  view.dispatch({
+    selection: EditorSelection.cursor(line.from),
+    effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+  })
+  view.focus()
+}
+const commands =
+  'begin end section subsection subsubsection chapter label ref eqref pageref cite citep citet textcite parencite input include includegraphics usepackage title author documentclass maketitle tableofcontents footnote textbf textit emph texttt url href item frac sqrt sum alpha beta gamma delta theta mathbb mathrm caption centering bibliography bibliographystyle addbibresource printbibliography'.split(
+    ' ',
+  )
+const theme = EditorView.theme(
+  {
+    '&': {
+      height: '100%',
+      fontSize: 'var(--code-size)',
+      color: '#e5e3df',
+      backgroundColor: 'transparent',
+    },
+    '.cm-content': { padding: '21px 0', caretColor: 'white' },
+    '.cm-line': { padding: '0 20px 0 12px' },
+    '.cm-scroller': { fontFamily: '"Cascadia Mono", Consolas, monospace', lineHeight: '1.7' },
+    '.cm-gutters': {
+      backgroundColor: 'transparent',
+      color: '#79797d',
+      border: 'none',
+      paddingLeft: '6px',
+    },
+    '.cm-activeLineGutter,.cm-activeLine': { backgroundColor: '#ffffff05' },
+    '.cm-activeLineGutter': { color: '#eeeee9' },
+    '&.cm-focused': { outline: 'none' },
+    '.cm-selectionBackground,&.cm-focused .cm-selectionBackground': { background: '#45474d' },
+    '.cm-tooltip': { background: '#28282a', border: '1px solid #414144', color: 'white' },
+    '.cm-panels': { background: '#272729', color: 'white' },
+    '.cm-textfield,.cm-button': { color: 'white', background: '#333337' },
+  },
+  { dark: true },
+)
+const style = syntaxHighlighting(
+  HighlightStyle.define([
+    {
+      tag: [tags.keyword, tags.tagName, tags.macroName, tags.atom, tags.special(tags.variableName)],
+      color: '#b4c8e7',
+    },
+    { tag: [tags.string, tags.number, tags.attributeName], color: '#e5c9a7' },
+    { tag: tags.comment, color: '#969e94', fontStyle: 'italic' },
+    { tag: [tags.bracket, tags.operator], color: '#a9a8b8' },
+  ]),
+)
+type Props = {
+  view: RefObject<EditorView | null>
+  text: string
+  onEdit: (v: string) => void
+  citations: Citation[]
+  onSelect: (n: number) => void
+}
+export function Source(props: Props) {
+  const root = useRef<HTMLDivElement>(null)
+  const latest = useRef(props)
+  latest.current = props
+  useLayoutEffect(() => {
+    const complete = (ctx: CompletionContext) => {
+      const key = ctx.matchBefore(/\\(?:[a-z]*cite[a-z]*|nocite)\{[^}]*$/i)
+      if (key)
+        return {
+          from: key.from + Math.max(key.text.lastIndexOf('{'), key.text.lastIndexOf(',')) + 1,
+          options: latest.current.citations.map((c) => ({
+            label: c.key,
+            detail: c.title.slice(0, 80),
+            info: c.source,
+            type: 'reference',
+          })),
+        }
+      const cmd = ctx.matchBefore(/\\[a-zA-Z]*/)
+      return cmd
+        ? { from: cmd.from + 1, options: commands.map((label) => ({ label, type: 'keyword' })) }
+        : null
+    }
+    const view = new EditorView({
+      parent: root.current!,
+      doc: props.text,
+      extensions: [
+        basicSetup,
+        EditorView.lineWrapping,
+        StreamLanguage.define(stex),
+        theme,
+        style,
+        autocompletion({ override: [complete] }),
+        EditorView.contentAttributes.of({
+          'aria-label': 'LaTeX source',
+          spellcheck: 'false',
+          autocapitalize: 'off',
+          autocorrect: 'off',
+        }),
+        EditorView.updateListener.of((u) => {
+          if (u.docChanged) latest.current.onEdit(u.state.doc.toString())
+          if (u.selectionSet || u.docChanged)
+            latest.current.onSelect(u.state.selection.main.to - u.state.selection.main.from)
+        }),
+      ],
+    })
+    props.view.current = view
+    return () => {
+      view.destroy()
+      props.view.current = null
+    }
+  }, [])
+  useLayoutEffect(() => {
+    const v = props.view.current
+    if (v && v.state.doc.toString() !== props.text)
+      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: props.text } })
+  }, [props.text, props.view])
+  return <div className="source" ref={root} />
+}
