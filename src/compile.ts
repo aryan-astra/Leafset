@@ -1,0 +1,118 @@
+import { BusyTexRunner, PdfLatex, XeLatex, LuaLatex } from 'texlyre-busytex'
+import { type Snapshot, textOf } from './project'
+import { gunzipSync, strFromU8 } from 'fflate'
+
+export type Position = { page: number; line: number; file: string; y: number; x: number }
+export function positions(bytes: Uint8Array | undefined, files: string[]) {
+  const points: Position[] = []
+  if (!bytes) return points
+  const tags = new Map<string, string>()
+  let page = 0,
+    lastY = 0
+  try {
+    const text = strFromU8(bytes[0] === 31 ? gunzipSync(bytes) : bytes)
+    for (const s of text.split('\n')) {
+      if (s.startsWith('Input:')) {
+        const [, tag, ...rest] = s.split(':')
+        const path = rest.join(':').replaceAll('/./', '/')
+        const file = files.find((f) => path === f || path.endsWith('/' + f))
+        if (file) tags.set(tag, file)
+      } else if (s.startsWith('{')) page = Number(s.slice(1))
+      else if (page) {
+        const m = s.match(/^[xkgv(h\[](\d+),(\d+)(?:,\d+)?:(-?\d+),(-?\d+|=)/)
+        if (!m) continue
+        const file = tags.get(m[1])
+        if (m[4] !== '=') lastY = Number(m[4])
+        if (file && Number(m[2]) > 0 && points.length < 180000)
+          points.push({ file, line: Number(m[2]), page, x: +m[3] / 65781.76, y: lastY / 65781.76 })
+      }
+    }
+  } catch {
+    /* An absent map must not discard the PDF. */
+  }
+  return points
+}
+export type Output = { pdf: Uint8Array; map: Position[]; log: string; ms: number }
+export class Compiler {
+  runner?: BusyTexRunner
+  reject?: (err: Error) => void
+  stop() {
+    this.runner?.terminate()
+    this.runner = undefined
+    this.reject?.(Error('Build stopped.'))
+    this.reject = undefined
+  }
+  async build(p: Snapshot): Promise<Output> {
+    if (this.reject) throw Error('A build is already running.')
+    const start = performance.now()
+    const base = '/core/busytex'
+    this.runner ??= new BusyTexRunner({
+      busytexBasePath: base,
+      preloadDataPackages: [base + '/texlive-recommended.js'],
+      initRetries: 0,
+    })
+    const r = this.runner
+    const tool = new { pdfLaTeX: PdfLatex, XeLaTeX: XeLatex, LuaLaTeX: LuaLatex }[p.engine](r)
+    const files = Object.entries(p.files)
+    const source = files
+      .filter(([k, v]) => k.endsWith('.tex') && typeof v === 'string')
+      .map(([, v]) => v)
+      .join('\n')
+      .replace(/%.*/g, '')
+    let timer: number | undefined
+    try {
+      const result = await Promise.race([
+        tool.compile({
+          input: textOf(p.files, p.main),
+          mainTexPath: p.main,
+          additionalFiles: files
+            .filter(([path]) => path !== p.main)
+            .map(([path, content]) => ({ path, content })),
+          shellEscape: false,
+          remoteEndpoint: '',
+          verbose: 'info',
+          bibtex: /\\bibliography\s*\{/.test(source) && !/\\addbibresource/.test(source),
+          biber: /\\addbibresource/.test(source),
+          rerun: /\\(ref|pageref|eqref|tableofcontents|cite|bibliography|addbibresource)/.test(source),
+        }),
+        new Promise<never>((_, reject) => {
+          this.reject = reject
+          timer = window.setTimeout(
+            () => reject(Error('Build timed out after 75 seconds. Check the source and try again.')),
+            75000,
+          )
+        }),
+      ])
+      const log = (
+        result.logs?.map((l) => l.log || l.stdout || l.stderr).join('\n') ||
+        result.log ||
+        ''
+      ).slice(-100000)
+      if (!result.success || !result.pdf?.length)
+        throw Error(log || 'No PDF generated. Check the main file and installed packages.')
+      return {
+        pdf: result.pdf,
+        map: positions(result.synctex, Object.keys(p.files)),
+        log,
+        ms: Math.round(performance.now() - start),
+      }
+    } catch (e) {
+      r.terminate()
+      if (this.runner === r) this.runner = undefined
+      throw e
+    } finally {
+      clearTimeout(timer)
+      this.reject = undefined
+    }
+  }
+}
+export function diagnostic(message: string) {
+  const issue =
+    message.match(/^!\s*(.+)/m)?.[1] ||
+    message.match(/.*:\d+:\s*(.*)/)?.[1] ||
+    message.split('\n').filter(Boolean).at(-1) ||
+    'Compilation failed'
+  const line = Number(message.match(/^l\.(\d+)/m)?.[1] || 0)
+  const file = [...message.split(/^!/m)[0].matchAll(/\((?:\.\/)?([^()\n]+?\.tex)\b/g)].at(-1)?.[1]
+  return { issue, line, file }
+}
