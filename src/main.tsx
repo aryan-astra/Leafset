@@ -20,7 +20,7 @@ function App() {
   const [error, fail] = useState('')
   const [session, auth] = useState<Session>({ status: 'disconnected', sharing: false })
   const [waiting, wait] = useState(false)
-  const [size, font] = useState(Number(localStorage.fontSize) || 15)
+  const [size, font] = useState(Number(localStorage.fontSize) || 13.5)
   async function reload() {
     list(await library())
   }
@@ -135,10 +135,15 @@ function App() {
           {dialog === 'Settings' && (
             <>
               <label>
-                Source text size · {size}px
+                <span className="row">
+                  Source text size
+                  <span className="fill" />
+                  <output>{size}px</output>
+                </span>
                 <input
                   type="range"
-                  min="13"
+                  min="12"
+                  step="0.5"
                   max="22"
                   value={size}
                   onChange={(e) => {
