@@ -1,7 +1,13 @@
+import { Divider } from './Divider'
+import { PreviewArt } from './PreviewArt'
 import { Actions } from './Actions'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, lazy, Suspense } from 'react'
 import {
   PanelLeft,
+  Undo2,
+  Redo2,
+  ChevronDown,
+  ListTree,
   ChevronLeft,
   Plus,
   ArrowUpFromLine,
@@ -21,7 +27,6 @@ import {
   ArrowDownToLine,
   Crosshair,
   AlertCircle,
-  LoaderCircle,
   Check,
   Maximize2,
   Minimize2,
@@ -247,11 +252,17 @@ export default function Workspace({
             <Brand />
           </span>
         </button>
-        <button aria-label="Toggle files" title="Files" onClick={() => toggle(!side)}>
+        <button
+          aria-label="Toggle files"
+          title="Files"
+          aria-pressed={side}
+          onClick={() => toggle(!side)}
+        >
           <PanelLeft />
         </button>
         <button
           className="projectName"
+          title="Rename project"
           onClick={() => {
             rename(p.name)
             show('Rename project')
@@ -266,7 +277,7 @@ export default function Workspace({
           title="Undo"
           onClick={() => view.current && undo(view.current)}
         >
-          ↶
+          <Undo2 />
         </button>
         <button
           className="wide"
@@ -274,8 +285,9 @@ export default function Workspace({
           title="Redo"
           onClick={() => view.current && redo(view.current)}
         >
-          ↷
+          <Redo2 />
         </button>
+        <i className="separator wide" />
         <button aria-label="History" title="History" onClick={() => show('History')}>
           <History />
         </button>
@@ -292,8 +304,8 @@ export default function Workspace({
           onClick={() => build(true)}
           aria-label="Export PDF"
         >
-          <span className="wide">Export PDF</span>
           <Download />
+          <span className="wide">Export PDF</span>
         </button>
       </header>
       {error && (
@@ -306,6 +318,7 @@ export default function Workspace({
         {['Source', 'PDF', 'Chat'].map((v) => (
           <button
             key={v}
+            aria-pressed={panel === v}
             className={panel === v ? 'active' : ''}
             onClick={() => {
               switchPanel(v)
@@ -321,7 +334,12 @@ export default function Workspace({
         {side && (
           <>
             <button className="scrim" aria-label="Close files" onClick={() => toggle(false)} />
-            <aside>
+            <aside
+              aria-label="Project files"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && !e.currentTarget.querySelector(':popover-open')) toggle(false)
+              }}
+            >
               <div className="row">
                 <strong>Files</strong>
                 <span className="fill" />
@@ -400,43 +418,54 @@ export default function Workspace({
                 {!!(idx.missing.length + idx.duplicates.length) && <AlertCircle />}
               </button>
               <hr />
-              <small className="outlineLabel">Outline</small>
-              {idx.outline.map(({ file, name, line, level }, i) => (
-                <button
-                  key={i}
-                  className="outlineItem"
-                  style={{ paddingLeft: 10 + 13 * level }}
-                  title={file}
-                  onClick={() => open(file, line)}
-                >
-                  {name}
-                </button>
-              ))}
+              <details className="outlineTree" open>
+                <summary>
+                  <ListTree />
+                  Outline
+                  <ChevronDown />
+                </summary>
+                {!idx.outline.length && <small>Sections appear here as you write.</small>}
+                {idx.outline.map(({ file, name, line, level }, i) => (
+                  <button
+                    key={i}
+                    className="outlineItem"
+                    style={{ paddingLeft: 10 + 13 * level }}
+                    title={file}
+                    onClick={() => open(file, line)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </details>
             </aside>
           </>
         )}
-        <section className="editing">
+        <section className="editing" aria-label="Source editor">
           <div className="tabs row">
-            {tabs
-              .filter((t) => Object.hasOwn(p.files, t))
-              .map((t) => (
-                <div key={t} className={'row tab ' + (active === t ? 'selected' : '')}>
-                  <button onClick={() => open(t)}>{t}</button>
-                  {tabs.length > 1 && (
-                    <button
-                      aria-label={'Close ' + t}
-                      onClick={() => {
-                        const rest = tabs.filter((f) => f !== t)
-                        openTabs(rest)
-                        if (t === active) open(rest.at(-1)!)
-                      }}
-                    >
-                      <X />
+            <div className="openTabs row">
+              {tabs
+                .filter((t) => Object.hasOwn(p.files, t))
+                .map((t) => (
+                  <div key={t} className={'row tab ' + (active === t ? 'selected' : '')}>
+                    <button title={t} aria-pressed={active === t} onClick={() => open(t)}>
+                      <FileCode />
+                      <span>{t}</span>
                     </button>
-                  )}
-                </div>
-              ))}
-            <span className="fill" />
+                    {tabs.length > 1 && (
+                      <button
+                        aria-label={'Close ' + t}
+                        onClick={() => {
+                          const rest = tabs.filter((f) => f !== t)
+                          openTabs(rest)
+                          if (t === active) open(rest.at(-1)!)
+                        }}
+                      >
+                        <X />
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </div>
             {selection > 0 && (
               <button
                 onClick={() => {
@@ -452,7 +481,7 @@ export default function Workspace({
             <button
               aria-label="Find in PDF"
               title="Find line in PDF"
-              disabled={!engine.fresh}
+              disabled={!engine.fresh || !!engine.candidate}
               onClick={locate}
             >
               <Crosshair />
@@ -494,7 +523,8 @@ export default function Workspace({
             busy={engine.busy}
           />
         </section>
-        <section className="preview">
+        <Divider />
+        <section className="preview" aria-label="PDF preview">
           <div className="row tools">
             <button
               className="build"
@@ -514,6 +544,7 @@ export default function Workspace({
               )}
             </button>
             <button
+              title="Build automatically after editing"
               role="switch"
               aria-checked={engine.auto}
               onClick={() => engine.automatic(!engine.auto)}
@@ -531,7 +562,7 @@ export default function Workspace({
               </select>
             )}
             {!ref && out && (
-              <button className="result" onClick={() => show('Build log')}>
+              <button className="result" title="Build log" onClick={() => show('Build log')}>
                 {engine.candidate ? (
                   'Preview of edit'
                 ) : !engine.fresh ? (
@@ -544,7 +575,12 @@ export default function Workspace({
                 )}
               </button>
             )}
-            <button className="wide" title="Expand preview" onClick={() => expand(!full)}>
+            <button
+              className="wide"
+              aria-label={full ? 'Restore split view' : 'Expand preview'}
+              title={full ? 'Restore split view' : 'Expand preview'}
+              onClick={() => expand(!full)}
+            >
               {full ? <Minimize2 /> : <Maximize2 />}
             </button>
           </div>
@@ -589,20 +625,26 @@ export default function Workspace({
             </Suspense>
           ) : (
             <div className="center emptyPreview">
+              <PreviewArt busy={engine.busy} />
               {engine.busy ? (
                 <>
-                  <LoaderCircle className="spin" />
-                  Building on this device…<small>The first build loads the TeX engine.</small>
+                  <h2 role="status">Building on this device…</h2>
+                  <small>The first build loads the TeX engine.</small>
                 </>
               ) : (
                 <>
-                  <FileText />
                   <h2>PDF preview</h2>
                   <button className="primary" onClick={() => build()}>
                     <Play />
                     Build PDF
                   </button>
-                  <small>{p.engine} · Ctrl + Enter</small>
+                  <small>
+                    {p.engine}
+                    <span className="wide">
+                      {' '}
+                      · <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
+                    </span>
+                  </small>
                 </>
               )}
             </div>
@@ -722,6 +764,10 @@ export default function Workspace({
               {!idx.cites.length && (
                 <p>Add a .bib file or a bibliography with bibitem entries to insert references here.</p>
               )}
+              {idx.cites.length > 0 &&
+                !idx.cites.some((c) =>
+                  (c.key + ' ' + c.title).toLowerCase().includes(find.toLowerCase()),
+                ) && <p>No matching references.</p>}
               <div className="choices">
                 {idx.cites
                   .filter((c) => (c.key + ' ' + c.title).toLowerCase().includes(find.toLowerCase()))
@@ -759,7 +805,7 @@ export default function Workspace({
                 maxLength={150}
                 value={name}
                 onChange={(e) => rename(e.target.value)}
-                placeholder="section.tex"
+                placeholder={dialog === 'Rename project' ? 'Project name' : 'section.tex'}
               />
               {dialog === 'Rename file' && (
                 <p>Update any references to this path in the source after renaming.</p>
