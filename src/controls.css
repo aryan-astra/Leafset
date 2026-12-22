@@ -299,3 +299,11 @@ option {
     min-height: 40px;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  select:open::picker(select) {
+    animation: none;
+  }
+  select::picker-icon {
+    transition: none;
+  }
+}

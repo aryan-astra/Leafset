@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, useEffect, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 
 type Action = { name: string; icon: ReactNode; run: () => void; danger?: boolean }
@@ -8,6 +8,20 @@ export function Actions({ label, items }: { label: string; items: (Action | fals
   const id = useId()
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (e: Event) => {
+      if (e.target instanceof Element && menu.current?.contains(e.target)) return
+      menu.current?.hidePopover()
+    }
+    window.addEventListener('resize', dismiss)
+    document.addEventListener('scroll', dismiss, true)
+    return () => {
+      window.removeEventListener('resize', dismiss)
+      document.removeEventListener('scroll', dismiss, true)
+    }
+  }, [open])
   function place(el: HTMLDivElement) {
     const box = trigger.current!.getBoundingClientRect()
     const below = innerHeight - box.bottom - 10
@@ -50,6 +64,7 @@ export function Actions({ label, items }: { label: string; items: (Action | fals
         aria-label={label}
         onToggle={(e) => {
           const el = e.currentTarget
+          setOpen(el.matches(':popover-open'))
           if (!el.matches(':popover-open')) return
           place(el)
           if (!el.contains(document.activeElement)) focusAt(0)
@@ -68,7 +83,10 @@ export function Actions({ label, items }: { label: string; items: (Action | fals
             e.preventDefault()
             focusAt(positions[e.key])
           } else if (e.key === 'Escape' || e.key === 'Tab') {
-            if (e.key === 'Escape') e.preventDefault()
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+            }
             el.hidePopover()
             trigger.current?.focus()
           } else if (e.key.length === 1 && e.key !== ' ') {
