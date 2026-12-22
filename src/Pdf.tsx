@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState } from 'react'
+import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
+import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
+import type { Position } from './compile'
+GlobalWorkerOptions.workerSrc = worker
+
+function Page({
+  doc,
+  n,
+  width,
+  jump,
+  click,
+}: {
+  doc: PDFDocumentProxy
+  n: number
+  width: number
+  jump?: Position
+  click: (n: number, x: number, y: number) => void
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [visible, set] = useState(false)
+  const [size, resize] = useState([612, 792])
+  const [error, fail] = useState('')
+  useEffect(() => {
+    const observer = new IntersectionObserver(([e]) => set(e.isIntersecting), { rootMargin: '500px' })
+    observer.observe(box.current!)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    if (jump && box.current) {
+      const el = box.current
+      el.parentElement!.scrollTo({
+        top: el.offsetTop + (jump.y * width) / size[0] - el.parentElement!.clientHeight * 0.35,
+        behavior: 'smooth',
+      })
+    }
+  }, [jump])
+  useEffect(() => {
+    if (!visible || width < 1) return
+    let dead = false,
+      cancel = () => {}
+    const el = box.current!
+    async function draw() {
+      const page = await doc.getPage(n)
+      if (dead) return
+      const natural = page.getViewport({ scale: 1 })
+      resize([natural.width, natural.height])
+      const view = page.getViewport({ scale: width / natural.width })
+      const ratio = Math.min(
+        2.5,
+        Math.max(1.5, devicePixelRatio),
+        Math.sqrt(8000000 / (width * view.height)),
+      )
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(width * ratio)
+      canvas.height = Math.ceil(view.height * ratio)
+      const render = page.render({ canvas, viewport: view, transform: [ratio, 0, 0, ratio, 0, 0] })
+      cancel = () => render.cancel()
+      await render.promise
+      if (dead) return
+      fail('')
+      const layer = document.createElement('div')
+      layer.className = 'textLayer'
+      layer.style.setProperty('--total-scale-factor', String(view.scale))
+      layer.style.setProperty('--scale-factor', String(view.scale))
+      el.replaceChildren(canvas, layer)
+      const text = new TextLayer({
+        container: layer,
+        viewport: view,
+        textContentSource: page.streamTextContent(),
+      })
+      cancel = () => text.cancel()
+      await text.render().catch(() => {})
+    }
+    draw().catch(() => {
+      if (!dead) fail('Cannot display page ' + n)
+    })
+    return () => {
+      dead = true
+      cancel()
+    }
+  }, [doc, n, visible, width])
+  useEffect(() => {
+    if (!visible) box.current?.replaceChildren()
+  }, [visible])
+  return (
+    <div
+      className="page"
+      data-n={n}
+      data-error={error}
+      title="Double-click to find source"
+      style={{ width, aspectRatio: size.join('/') }}
+      ref={box}
+      onDoubleClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        click(n, ((e.clientX - r.x) * size[0]) / r.width, ((e.clientY - r.y) * size[1]) / r.height)
+      }}
+    />
+  )
+}
+
+export default function Pdf({
+  bytes,
+  map,
+  jump,
+  locate,
+  stats,
+}: {
+  bytes: Uint8Array
+  map: Position[]
+  jump?: Position
+  locate: (p: Position) => void
+  stats?: (n: number, img: string) => void
+}) {
+  const [doc, set] = useState<PDFDocumentProxy>()
+  const [width, resize] = useState(0)
+  const [zoom, scale] = useState(1)
+  const [current, go] = useState(1)
+  const [error, fail] = useState('')
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = root.current!
+    const observer = new ResizeObserver(() => resize(Math.max(0, el.clientWidth - 16)))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    let live = true
+    const task = getDocument({ data: bytes.slice(), enableXfa: false, maxImageSize: 30000000 })
+    fail('')
+    task.promise
+      .then(async (pdf) => {
+        if (!live) return
+        set(pdf)
+        if (!stats) return
+        const first = await pdf.getPage(1)
+        if (!live) return
+        const viewport = first.getViewport({ scale: 240 / first.getViewport({ scale: 1 }).width })
+        if (viewport.height > 1400) return
+        const c = document.createElement('canvas')
+        c.width = 240
+        c.height = viewport.height
+        await first.render({ canvas: c, viewport }).promise
+        if (live) stats(pdf.numPages, c.toDataURL('image/webp', 0.8))
+      })
+      .catch(() => {
+        if (live) fail('Unable to open this PDF. Check that it is valid and unlocked.')
+      })
+    return () => {
+      live = false
+      void task.destroy()
+    }
+  }, [bytes])
+  function jumpPage(n: number) {
+    root.current?.children[n - 1]?.scrollIntoView({ block: 'start' })
+  }
+  function locatePage(page: number, x: number, y: number) {
+    const distance = (p: Position) => Math.abs(y - p.y) * 4 + Math.abs(x - p.x)
+    const near = map.filter((p) => p.page === page).sort((a, b) => distance(a) - distance(b))[0]
+    if (near) locate(near)
+  }
+  return (
+    <>
+      <div
+        className="pdfscroll"
+        ref={root}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          const match = Array.from(el.children).find((child) => {
+            const item = child as HTMLElement
+            return item.offsetTop + item.offsetHeight > el.scrollTop + el.clientHeight * 0.31
+          })
+          if (match) go(Number(match.getAttribute('data-n')))
+        }}
+      >
+        {error ? (
+          <p className="notice">{error}</p>
+        ) : doc ? (
+          Array.from({ length: doc.numPages }, (_, i) => (
+            <Page
+              key={i}
+              doc={doc}
+              n={i + 1}
+              width={Math.round(width * zoom)}
+              jump={jump?.page === i + 1 ? jump : undefined}
+              click={locatePage}
+            />
+          ))
+        ) : null}
+      </div>
+      {doc && !error && (
+        <div className="zoom row">
+          <button
+            aria-label="Previous page"
+            disabled={current <= 1}
+            onClick={() => jumpPage(current - 1)}
+          >
+            <ChevronLeft />
+          </button>
+          {current} / {doc.numPages}
+          <button
+            aria-label="Next page"
+            disabled={current >= doc.numPages}
+            onClick={() => jumpPage(current + 1)}
+          >
+            <ChevronRight />
+          </button>
+          <i />
+          <button aria-label="Zoom out" onClick={() => scale(Math.max(0.5, zoom - 0.15))}>
+            <Minus />
+          </button>
+          <button title="Fit width" onClick={() => scale(1)}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <button aria-label="Zoom in" onClick={() => scale(Math.min(3, zoom + 0.15))}>
+            <Plus />
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
