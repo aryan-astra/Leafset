@@ -3,7 +3,7 @@ import { safePath, type Files } from './project.ts'
 const max = 48 * 1024 * 1024
 const limit = 500
 const ignored =
-  /(^|\/)(?:__MACOSX|\.git|\.DS_Store|\.idea|\.vscode|node_modules)(\/|$)|\.(?:aux|log|toc|synctex\.gz|fls|fdb_latexmk)$/i
+  /(^|\/)(?:__MACOSX|\.git|\.gitignore|\.gitattributes|\.latexmkrc|\.overleaf|\.DS_Store|\.idea|\.vscode|node_modules)(\/|$)|\.(?:aux|log|toc|synctex\.gz|fls|fdb_latexmk)$/i
 const editable = /\.(tex|bib|bbl|txt|cls|sty|bst|ltx|cfg|clo|tikz|md|csv|def|dtx|dat|bbx|cbx|latex)$/i
 export function pack(files: Files) {
   return zipSync(

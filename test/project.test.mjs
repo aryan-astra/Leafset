@@ -41,6 +41,17 @@ test('reject hidden, traversing, dangerous, ambiguous or oversized projects', ()
     unpack(pack(Object.fromEntries(Array.from({ length: 501 }, (_, i) => [i + '.tex', ''])))),
   )
 })
+test('ignore local editor metadata in project exports without importing hidden secrets', () => {
+  const clean = unpack(
+    zipSync({
+      'main.tex': strToU8('Hello'),
+      '.latexmkrc': strToU8('ignored'),
+      '.gitignore': strToU8('ignored'),
+    }),
+  )
+  assert.deepEqual(clean, { 'main.tex': 'Hello' })
+  assert.throws(() => unpack(zipSync({ '.env': strToU8('ignore') })))
+})
 test('main candidates distinguish included fragments and engine preferences', () => {
   const files = { 'body.tex': 'Text', 'report.tex': '\\documentclass{report}\n\\usepackage{fontspec}' }
   assert.deepEqual(mainCandidates(files), ['report.tex'])
