@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import { Sky } from './Sky'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, LoaderCircle } from 'lucide-react'
 import { api } from './changes'
@@ -11,47 +12,6 @@ import { Brand } from './brand/Brand'
 const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean }
 export type Account = { session: Session; connect: () => void; settings: () => void }
-function Field({ moving }: { moving: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = canvas.current!,
-      ctx = c.getContext('2d')!
-    let id = 0
-    function paint() {
-      const scale = Math.min(devicePixelRatio, 2)
-      const w = innerWidth,
-        h = innerHeight
-      c.width = w * scale
-      c.height = h * scale
-      ctx.scale(scale, scale)
-      ctx.font = '11px Consolas,monospace'
-      const t =
-        moving && !matchMedia('(prefers-reduced-motion:reduce)').matches ? performance.now() / 1100 : 0
-      for (let x = 0; x < w; x += 11) {
-        const y0 = h * (0.59 + 0.14 * Math.sin((x / w) * 6 + t) - 0.1 * Math.cos((x / w) * 4 - t))
-        for (let y = 0; y < h; y += 14) {
-          const wave =
-            Math.sin(x * 0.013 + y * 0.024 + t) +
-            Math.cos(x * 0.008 - y * 0.017 + t) +
-            Math.sin((y - y0) / 42)
-          const alpha = Math.min(1, Math.max(0.02, Math.abs(x / w - 0.5) * 3 - 0.34))
-          const a = Math.exp(-Math.pow((y - y0) / (0.28 * h), 2)) * alpha
-          if (a < 0.015) continue
-          ctx.fillStyle = 'rgba(227,222,209,' + a * (moving ? 0.68 : 0.36) + ')'
-          ctx.fillText('  .·:;+=x%#'[Math.floor(5 + wave * 1.6)] || '.', x, y)
-        }
-      }
-    }
-    paint()
-    if (moving) id = window.setInterval(paint, 80)
-    window.addEventListener('resize', paint)
-    return () => {
-      clearInterval(id)
-      window.removeEventListener('resize', paint)
-    }
-  }, [moving])
-  return <canvas className="ascii" aria-hidden ref={canvas} />
-}
 function App() {
   const [screen, set] = useState(sessionStorage.inside ? 'library' : 'welcome')
   const [projects, list] = useState<Project[]>([])
@@ -118,7 +78,7 @@ function App() {
         <Library projects={projects} reload={reload} settings={settings} open={open} home={home} />
       ) : (
         <main className="welcome screen">
-          <Field moving={waiting} />
+          <Sky busy={waiting} />
           <Brand write />
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>
