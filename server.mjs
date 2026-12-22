@@ -67,7 +67,6 @@ const client = available
       appName: 'Leafset',
       appId: 'leafset.local',
       redirectPort: 0,
-      sendHostId: true,
       credentialEncryption: storage,
     })
   : null
