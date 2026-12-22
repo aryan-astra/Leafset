@@ -655,11 +655,14 @@ kbd {
   display: none;
 }
 @media (max-width: 1050px) {
+  .panes {
+    --drawer-width: min(270px, 84vw);
+  }
   .panes aside {
     position: absolute;
     inset: 0 auto 0 0;
     z-index: 12;
-    width: min(270px, 84vw);
+    width: var(--drawer-width);
     background: #171719;
     padding: 8px 10px 16px;
     border-radius: 0 12px 12px 0;
@@ -677,7 +680,9 @@ kbd {
   .scrim:hover:not(:disabled) {
     display: block;
     position: absolute;
-    inset: 0;
+    inset: 0 0 0 var(--drawer-width);
+    padding: 0;
+    border-radius: 0;
     z-index: 11;
     background: #0007;
     backdrop-filter: blur(2px);
