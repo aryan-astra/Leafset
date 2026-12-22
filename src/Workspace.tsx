@@ -1,0 +1,739 @@
+import { useState, useEffect, useRef, useMemo, useLayoutEffect, lazy, Suspense } from 'react'
+import {
+  PanelLeft,
+  ChevronLeft,
+  Plus,
+  ArrowUpFromLine,
+  History,
+  Settings2,
+  Download,
+  Play,
+  Square,
+  X,
+  FileText,
+  FileImage,
+  FileCode,
+  BookOpen,
+  MoreHorizontal,
+  ArrowDownToLine,
+  Crosshair,
+  AlertCircle,
+  LoaderCircle,
+  Check,
+  Maximize2,
+  Minimize2,
+  Files,
+  Search,
+} from 'lucide-react'
+import { undo, redo } from '@codemirror/commands'
+import type { EditorView } from '@codemirror/view'
+import { Source, selectLine, lineAt, type Jump } from './Source'
+import { safePath, isTex, indexFiles, snapshot, textOf, type Project, type Engine } from './project'
+import { diagnostic, type Position } from './compile'
+import { readImport } from './archive'
+import { download } from './storage'
+import { useProject } from './useProject'
+import { useBuild } from './useBuild'
+import { Modal, zipProject } from './Library'
+import { Assistant } from './Assistant'
+import type { Account } from './main'
+const Pdf = lazy(() => import('./Pdf'))
+const isPdf = (path: string) => /\.pdf$/i.test(path)
+function ImageFile({ data, name }: { data: Uint8Array; name: string }) {
+  const url = useMemo(
+    () =>
+      URL.createObjectURL(
+        new Blob([Uint8Array.from(data)], { type: 'image/' + name.split('.').at(-1) }),
+      ),
+    [data, name],
+  )
+  useEffect(() => () => URL.revokeObjectURL(url), [url])
+  return (
+    <div className="imagefile">
+      <img src={url} alt={name} />
+    </div>
+  )
+}
+export default function Workspace({
+  initial,
+  back,
+  account,
+}: {
+  initial: Project
+  back: () => Promise<void>
+  account: Account
+}) {
+  const { p, latest, change, flush, error } = useProject(initial)
+  const engine = useBuild(p, latest)
+  const [active, setActive] = useState(p.main)
+  const [tabs, openTabs] = useState([p.main])
+  const [panel, switchPanel] = useState('Source')
+  const [side, toggle] = useState(innerWidth > 1050)
+  const [full, expand] = useState(false)
+  const [dialog, show] = useState('')
+  const [name, rename] = useState('')
+  const [selected, pick] = useState('')
+  const [warning, warn] = useState('')
+  const [find, search] = useState('')
+  const [selection, count] = useState(0)
+  const [jump, focus] = useState<Jump>()
+  const [point, position] = useState<Position>()
+  const [ref, reference] = useState(() => Object.keys(p.files).find(isPdf) || '')
+  const view = useRef<EditorView>(null)
+  const upload = useRef<HTMLInputElement>(null)
+  const cache = useRef<Record<string, { line: number; scroll: number }>>({})
+  const idx = useMemo(() => indexFiles(p.files), [p.files])
+  const issue = diagnostic(engine.problem)
+  const pdfs = Object.keys(p.files).filter(isPdf)
+  const bytes = ref ? p.files[ref] : engine.output?.pdf
+  const paths = Object.keys(p.files)
+  const title = typeof p.files[active] === 'string'
+  const mobile = () => window.innerWidth <= 850
+  function open(file: string, line?: number) {
+    if (view.current)
+      cache.current[active] = { line: lineAt(view.current), scroll: view.current.scrollDOM.scrollTop }
+    if (isPdf(file)) {
+      reference(file)
+      switchPanel('PDF')
+    } else {
+      setActive(file)
+      count(0)
+      openTabs((t) => (t.includes(file) ? t : [...t, file]))
+      if (line) focus({ file, line })
+      switchPanel('Source')
+      expand(false)
+    }
+    if (innerWidth <= 1050) toggle(false)
+  }
+  useLayoutEffect(() => {
+    const old = cache.current[active]
+    if (old && view.current) {
+      selectLine(view.current, old.line)
+      view.current.scrollDOM.scrollTop = old.scroll
+    }
+  }, [active])
+  useEffect(() => {
+    if (jump && view.current && jump.file === active) {
+      selectLine(view.current, jump.line)
+      focus(undefined)
+    }
+  }, [jump, active])
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault()
+        build()
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        change({}, 'Saved checkpoint')
+        void flush()
+      }
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  })
+  function build(save = false) {
+    reference('')
+    if (mobile()) switchPanel('PDF')
+    void engine.build(save)
+  }
+  function add() {
+    upload.current?.click()
+  }
+  async function attach(list: File[]) {
+    if (!list.length) return
+    try {
+      const files = await readImport(list)
+      const existing = Object.keys(latest.current.files)
+      for (const path of Object.keys(files))
+        if (existing.some((f) => f.toLowerCase() === path.toLowerCase()))
+          throw Error('A file named ' + path + ' already exists. Rename it before adding this file.')
+      change({ files: { ...latest.current.files, ...files } }, 'Before import')
+      const pdf = Object.keys(files).find(isPdf)
+      if (pdf) open(pdf)
+      else toggle(true)
+    } catch (e) {
+      warn((e as Error).message)
+    }
+  }
+  function createFile() {
+    try {
+      const path = safePath(name.trim())
+      if (paths.some((f) => f.toLowerCase() === path.toLowerCase()))
+        throw Error('A file with that name exists.')
+      if (!/\.(tex|cls|sty|bib|txt|md|csv|bst)$/i.test(path))
+        throw Error('Use .tex, .bib, .sty, .cls, .bst, .csv, .md or .txt.')
+      const files = { ...p.files, [path]: selected ? p.files[selected] : '' }
+      if (selected) {
+        delete files[selected]
+        openTabs((prev) => prev.filter((f) => f !== selected))
+      }
+      change(
+        { files, main: selected === p.main ? path : p.main },
+        selected ? 'Before renaming' : 'Before adding file',
+      )
+      show('')
+      open(path)
+    } catch (e) {
+      warn((e as Error).message)
+    }
+  }
+  function remove() {
+    const files = { ...p.files }
+    delete files[selected]
+    change({ files }, 'Before removal')
+    openTabs((t) => t.filter((f) => f !== selected))
+    if (ref === selected) reference('')
+    if (active === selected) open(p.main)
+    show('')
+  }
+  function locate() {
+    if (!view.current || !engine.output || !engine.fresh) return
+    const n = lineAt(view.current)
+    const target = engine.output.map
+      .filter((pt) => pt.file === active)
+      .sort((a, b) => Math.abs(a.line - n) - Math.abs(b.line - n))[0]
+    if (target) {
+      position({ ...target })
+      reference('')
+      switchPanel('PDF')
+    } else warn('This line has no position in the built PDF.')
+  }
+  function insert(s: string) {
+    const v = view.current
+    if (v) {
+      v.dispatch(v.state.replaceSelection(s))
+      v.focus()
+      switchPanel('Source')
+    }
+    show('')
+  }
+  const problem = engine.problem
+  const out = engine.output
+  const attachButton = (
+    <button onClick={add} title="Add files" aria-label="Add files">
+      <ArrowUpFromLine />
+    </button>
+  )
+  return (
+    <div className={'studio screen ' + (side ? 'side ' : '') + (full ? 'full ' : '') + 'show' + panel}>
+      <header>
+        <button
+          onClick={async () => {
+            if (await flush()) await back()
+          }}
+          aria-label="Back to projects"
+          title="Projects"
+        >
+          <ChevronLeft />
+          <span className="brand wide">Leafset</span>
+        </button>
+        <button aria-label="Toggle files" title="Files" onClick={() => toggle(!side)}>
+          <PanelLeft />
+        </button>
+        <button
+          className="projectName"
+          onClick={() => {
+            rename(p.name)
+            show('Rename project')
+          }}
+        >
+          {p.name}
+        </button>
+        <span className="fill" />
+        <button className="wide" title="Undo" onClick={() => view.current && undo(view.current)}>
+          ↶
+        </button>
+        <button className="wide" title="Redo" onClick={() => view.current && redo(view.current)}>
+          ↷
+        </button>
+        <button aria-label="History" title="History" onClick={() => show('History')}>
+          <History />
+        </button>
+        <button
+          aria-label="Project settings"
+          title="Settings and export"
+          onClick={() => show('Project settings')}
+        >
+          <Settings2 />
+        </button>
+        <button
+          className="primary"
+          disabled={engine.busy}
+          onClick={() => build(true)}
+          aria-label="Export PDF"
+        >
+          <span className="wide">Export PDF</span>
+          <Download />
+        </button>
+      </header>
+      {error && (
+        <div className="unsaved">
+          {error}
+          <button onClick={() => zipProject(p)}>Save ZIP</button>
+        </div>
+      )}
+      <nav className="phoneNav">
+        {['Source', 'PDF', 'Chat'].map((v) => (
+          <button key={v} className={panel === v ? 'active' : ''} onClick={() => switchPanel(v)}>
+            {v}
+          </button>
+        ))}
+      </nav>
+      <main className="panes">
+        {side && (
+          <>
+            <button className="scrim" aria-label="Close files" onClick={() => toggle(false)} />
+            <aside>
+              <div className="row">
+                <strong>Files</strong>
+                <span className="fill" />
+                {attachButton}
+                <button
+                  aria-label="New file"
+                  title="New file"
+                  onClick={() => {
+                    rename('')
+                    pick('')
+                    show('New file')
+                  }}
+                >
+                  <Plus />
+                </button>
+              </div>
+              {paths.map((f) => (
+                <div key={f} className={'row file ' + (f === active ? 'active' : '')}>
+                  <button className="fill" title={f} onClick={() => open(f)}>
+                    {isTex(f) ? (
+                      <FileCode />
+                    ) : typeof p.files[f] === 'string' || isPdf(f) ? (
+                      <FileText />
+                    ) : (
+                      <FileImage />
+                    )}
+                    <span>{f}</span>
+                  </button>
+                  <button
+                    aria-label={'Manage ' + f}
+                    onClick={() => {
+                      pick(f)
+                      rename(f)
+                      show('File options')
+                    }}
+                  >
+                    <MoreHorizontal />
+                  </button>
+                </div>
+              ))}
+              <hr />
+              <button className="citeLink" onClick={() => show('References')}>
+                <BookOpen />
+                References <small>{idx.cites.length}</small>
+                {!!(idx.missing.length + idx.duplicates.length) && <AlertCircle />}
+              </button>
+              <hr />
+              <small className="outlineLabel">Outline</small>
+              {idx.outline.map(({ file, name, line, level }, i) => (
+                <button
+                  key={i}
+                  className="outlineItem"
+                  style={{ paddingLeft: 10 + 13 * level }}
+                  title={file}
+                  onClick={() => open(file, line)}
+                >
+                  {name}
+                </button>
+              ))}
+            </aside>
+          </>
+        )}
+        <section className="editing">
+          <div className="tabs row">
+            {tabs
+              .filter((t) => Object.hasOwn(p.files, t))
+              .map((t) => (
+                <div key={t} className={'row tab ' + (active === t ? 'selected' : '')}>
+                  <button onClick={() => open(t)}>{t}</button>
+                  {tabs.length > 1 && (
+                    <button
+                      aria-label={'Close ' + t}
+                      onClick={() => {
+                        const rest = tabs.filter((f) => f !== t)
+                        openTabs(rest)
+                        if (t === active) open(rest.at(-1)!)
+                      }}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </div>
+              ))}
+            <span className="fill" />
+            <button
+              aria-label="Find in PDF"
+              title="Find line in PDF"
+              disabled={!engine.fresh}
+              onClick={locate}
+            >
+              <Crosshair />
+            </button>
+          </div>
+          {title ? (
+            <Source
+              key={active}
+              view={view}
+              text={textOf(p.files, active)}
+              citations={idx.cites}
+              onSelect={count}
+              onEdit={(value) => {
+                if (value !== latest.current.files[active])
+                  change({ files: { ...latest.current.files, [active]: value } })
+              }}
+            />
+          ) : /\.(png|jpe?g|gif|webp)$/i.test(active) ? (
+            <ImageFile name={active} data={p.files[active] as Uint8Array} />
+          ) : (
+            <div className="center">Binary file · {active}</div>
+          )}
+          <Assistant
+            key={active}
+            p={p}
+            current={() => latest.current}
+            file={active}
+            account={account}
+            view={view}
+            selection={selection}
+            attach={add}
+            validate={engine.validate}
+            preview={engine.preview}
+            accept={(next, out) => {
+              change(snapshot(next), 'Before AI edit')
+              engine.accept(next, out)
+              reference('')
+            }}
+            busy={engine.busy}
+          />
+        </section>
+        <section className="preview">
+          <div className="row tools">
+            <button
+              className="build"
+              title="Build (Ctrl + Enter)"
+              onClick={() => (engine.busy ? engine.stop() : build())}
+            >
+              {engine.busy ? (
+                <>
+                  <Square />
+                  Stop
+                </>
+              ) : (
+                <>
+                  <Play />
+                  Build
+                </>
+              )}
+            </button>
+            <button
+              role="switch"
+              aria-checked={engine.auto}
+              onClick={() => engine.automatic(!engine.auto)}
+            >
+              Auto
+              <i />
+            </button>
+            <span className="fill" />
+            {pdfs.length > 0 && (
+              <select aria-label="Preview file" value={ref} onChange={(e) => reference(e.target.value)}>
+                <option value="">Output</option>
+                {pdfs.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            )}
+            {!ref && out && (
+              <button className="result" onClick={() => show('Build log')}>
+                {engine.candidate ? (
+                  'Preview of edit'
+                ) : !engine.fresh ? (
+                  'Out of date'
+                ) : (
+                  <>
+                    <Check />
+                    {(out.ms / 1000).toFixed(1)} s
+                  </>
+                )}
+              </button>
+            )}
+            <button className="wide" title="Expand preview" onClick={() => expand(!full)}>
+              {full ? <Minimize2 /> : <Maximize2 />}
+            </button>
+          </div>
+          {problem && !ref && (
+            <div className="problem" role="alert">
+              <AlertCircle />
+              <div className="fill">
+                {issue.issue}{' '}
+                {issue.line > 0 && (
+                  <button
+                    onClick={() =>
+                      open(issue.file && paths.includes(issue.file) ? issue.file : p.main, issue.line)
+                    }
+                  >
+                    Line {issue.line}
+                  </button>
+                )}
+                <button onClick={() => show('Build log')}>View log</button>
+              </div>
+            </div>
+          )}
+          {bytes instanceof Uint8Array ? (
+            <Suspense fallback={<div className="center">Opening PDF…</div>}>
+              <Pdf
+                key={ref}
+                bytes={bytes}
+                map={ref || !engine.fresh ? [] : out?.map || []}
+                jump={point}
+                locate={(pt) => open(pt.file, pt.line)}
+                stats={
+                  ref || engine.candidate
+                    ? undefined
+                    : (_, img) => {
+                        try {
+                          localStorage.setItem('cover:' + p.id, img)
+                        } catch {
+                          /* Preview storage is optional. */
+                        }
+                      }
+                }
+              />
+            </Suspense>
+          ) : (
+            <div className="center emptyPreview">
+              {engine.busy ? (
+                <>
+                  <LoaderCircle className="spin" />
+                  Building on this device…<small>The first build loads the TeX engine.</small>
+                </>
+              ) : (
+                <>
+                  <FileText />
+                  <h2>PDF preview</h2>
+                  <button className="primary" onClick={() => build()}>
+                    <Play />
+                    Build PDF
+                  </button>
+                  <small>{p.engine} · Ctrl + Enter</small>
+                </>
+              )}
+            </div>
+          )}
+          {engine.busy && bytes && <div className="progress" />}
+        </section>
+      </main>
+      <input
+        ref={upload}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          void attach([...(e.target.files || [])])
+          e.target.value = ''
+        }}
+      />
+      {dialog && (
+        <Modal title={dialog} close={() => show('')}>
+          {dialog === 'Project settings' && (
+            <>
+              <label>
+                Main file
+                <select
+                  value={p.main}
+                  onChange={(e) => {
+                    change({ main: e.target.value }, 'Changed main file')
+                    reference('')
+                  }}
+                >
+                  {paths.filter(isTex).map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Compiler
+                <select
+                  value={p.engine}
+                  onChange={(e) => change({ engine: e.target.value as Engine }, 'Compiler changed')}
+                >
+                  {['pdfLaTeX', 'XeLaTeX', 'LuaLaTeX'].map((e) => (
+                    <option key={e}>{e}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="choices">
+                <button onClick={() => zipProject(p)}>
+                  <Download />
+                  Export source ZIP
+                </button>
+                <button
+                  onClick={() => {
+                    show('')
+                    account.settings()
+                  }}
+                >
+                  <Settings2 />
+                  Editor and ChatGPT settings
+                </button>
+                <button onClick={() => show('Build log')}>
+                  <Files />
+                  Build log
+                </button>
+              </div>
+            </>
+          )}
+          {dialog === 'Build log' && (
+            <pre>{problem || out?.log || 'Build the project to see diagnostics.'}</pre>
+          )}
+          {dialog === 'History' && (
+            <div className="choices">
+              <p>Restore a local snapshot. The current version will also be saved.</p>
+              <button
+                onClick={() => {
+                  change({}, 'Saved checkpoint')
+                  void flush()
+                }}
+              >
+                <Plus />
+                Save checkpoint
+              </button>
+              {p.history.map((h, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    change(snapshot(h), 'Before restore')
+                    openTabs([h.main])
+                    reference('')
+                    open(h.main)
+                    show('')
+                  }}
+                >
+                  <History />
+                  {h.why}
+                  <small>{new Date(h.date).toLocaleString()}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {dialog === 'References' && (
+            <>
+              <label className="search row">
+                <Search />
+                <input
+                  value={find}
+                  onChange={(e) => search(e.target.value)}
+                  placeholder="Search author, title or key"
+                />
+              </label>
+              {idx.missing.length > 0 && (
+                <p className="danger">Missing keys · {idx.missing.join(', ')}</p>
+              )}
+              {idx.duplicates.length > 0 && (
+                <p className="danger">Duplicate keys · {idx.duplicates.join(', ')}</p>
+              )}
+              {!idx.cites.length && (
+                <p>Add a .bib file or a bibliography with bibitem entries to insert references here.</p>
+              )}
+              <div className="choices">
+                {idx.cites
+                  .filter((c) => (c.key + ' ' + c.title).toLowerCase().includes(find.toLowerCase()))
+                  .map((c, i) => (
+                    <button key={i} disabled={!title} onClick={() => insert('\\cite{' + c.key + '}')}>
+                      <Plus />
+                      {c.key} <small>{c.title || c.source}</small>
+                    </button>
+                  ))}
+              </div>
+            </>
+          )}
+          {dialog === 'File options' && (
+            <div className="choices">
+              <p>{selected}</p>
+              {typeof p.files[selected] === 'string' && (
+                <button onClick={() => show('Rename file')}>Rename file</button>
+              )}
+              {isTex(selected) && selected !== p.main && (
+                <button
+                  onClick={() => {
+                    change({ main: selected }, 'Changed main file')
+                    show('')
+                  }}
+                >
+                  Use as main document
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  const value = p.files[selected]
+                  download(
+                    selected,
+                    typeof value === 'string' ? new TextEncoder().encode(value) : value,
+                    'application/octet-stream',
+                  )
+                }}
+              >
+                <ArrowDownToLine />
+                Download file
+              </button>
+              {selected !== p.main && (
+                <button className="danger" onClick={() => show('Remove file')}>
+                  Remove file
+                </button>
+              )}
+            </div>
+          )}
+          {dialog === 'Remove file' && (
+            <>
+              <p>Remove {selected} from this project?</p>
+              <button onClick={remove} className="danger">
+                Remove
+              </button>
+            </>
+          )}
+          {['New file', 'Rename file', 'Rename project'].includes(dialog) && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (dialog === 'Rename project') {
+                  change({ name: name.trim() })
+                  show('')
+                } else if (!selected || selected !== p.main || isTex(name)) createFile()
+                else warn('The main document must keep its .tex extension.')
+              }}
+            >
+              <input
+                autoFocus
+                aria-label="Name"
+                maxLength={150}
+                value={name}
+                onChange={(e) => rename(e.target.value)}
+                placeholder="section.tex"
+              />
+              {dialog === 'Rename file' && (
+                <p>Update any references to this path in the source after renaming.</p>
+              )}
+              <button className="primary submit" disabled={!name.trim()}>
+                Save
+              </button>
+            </form>
+          )}
+        </Modal>
+      )}
+      {warning && (
+        <Modal title="Check the file" close={() => warn('')}>
+          <p>{warning}</p>
+        </Modal>
+      )}
+    </div>
+  )
+}
