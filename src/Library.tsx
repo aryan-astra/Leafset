@@ -150,7 +150,10 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
       const p = selected!
       if (action === 'duplicate')
         await persist({ ...project(p.name + ' copy', p.files, p.main), engine: p.engine })
-      if (action === 'delete') await persist(p, true)
+      if (action === 'delete') {
+        await persist(p, true)
+        localStorage.removeItem('cover:' + p.id)
+      }
       if (action === 'rename')
         await persist({ ...p, name: name.trim(), updated: Date.now(), revision: p.revision + 1 })
       await reload()
