@@ -100,12 +100,17 @@ export default function Workspace({
   const mobile = () => window.innerWidth <= 850
   useEffect(() => {
     const desktop = matchMedia('(min-width: 1051px)')
+    const phone = matchMedia('(max-width: 850px)')
     const resize = () => {
       toggle(desktop.matches)
       expand(false)
     }
     desktop.addEventListener('change', resize)
-    return () => desktop.removeEventListener('change', resize)
+    phone.addEventListener('change', resize)
+    return () => {
+      desktop.removeEventListener('change', resize)
+      phone.removeEventListener('change', resize)
+    }
   }, [])
   function open(file: string, line?: number) {
     if (view.current)
@@ -125,6 +130,9 @@ export default function Workspace({
     if (innerWidth <= 1050) toggle(false)
   }
   useLayoutEffect(() => {
+    document
+      .querySelector('.openTabs .selected')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     const old = cache.current[active]
     if (old && view.current) {
       selectLine(view.current, old.line)
@@ -262,7 +270,7 @@ export default function Workspace({
         </button>
         <button
           className="projectName"
-          title="Rename project"
+          title={p.name + ' · Rename project'}
           onClick={() => {
             rename(p.name)
             show('Rename project')

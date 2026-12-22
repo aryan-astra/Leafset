@@ -304,7 +304,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                     })
                   return (
                     <div key={p.id} className="project">
-                      <button className="openProject" onClick={() => open(p)}>
+                      <button className="openProject" title={p.name} onClick={() => open(p)}>
                         <div className="cover">
                           {cover ? <img alt="" src={cover} /> : <Paper name="project" title={p.name} />}
                         </div>
