@@ -89,6 +89,15 @@ export default function Workspace({
   const paths = Object.keys(p.files)
   const title = typeof p.files[active] === 'string'
   const mobile = () => window.innerWidth <= 850
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 1051px)')
+    const resize = () => {
+      toggle(desktop.matches)
+      expand(false)
+    }
+    desktop.addEventListener('change', resize)
+    return () => desktop.removeEventListener('change', resize)
+  }, [])
   function open(file: string, line?: number) {
     if (view.current)
       cache.current[active] = { line: lineAt(view.current), scroll: view.current.scrollDOM.scrollTop }
@@ -98,6 +107,7 @@ export default function Workspace({
     } else {
       setActive(file)
       count(0)
+      if (file !== active) engine.preview(undefined)
       openTabs((t) => (t.includes(file) ? t : [...t, file]))
       if (line) focus({ file, line })
       switchPanel('Source')
@@ -277,7 +287,15 @@ export default function Workspace({
       )}
       <nav className="phoneNav">
         {['Source', 'PDF', 'Chat'].map((v) => (
-          <button key={v} className={panel === v ? 'active' : ''} onClick={() => switchPanel(v)}>
+          <button
+            key={v}
+            className={panel === v ? 'active' : ''}
+            onClick={() => {
+              switchPanel(v)
+              toggle(false)
+              expand(false)
+            }}
+          >
             {v}
           </button>
         ))}
