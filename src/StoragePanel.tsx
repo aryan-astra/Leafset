@@ -4,7 +4,8 @@ import { Authorize } from './Connections'
 import { compress, importCopy } from './copies'
 import { api } from './changes'
 import { demo } from './mode'
-import { hosted, localSetup } from './hosted'
+import { hosted } from './hosted'
+import { DeviceLink, useDevice } from './DeviceLink'
 import type { Project } from './project'
 import { storedProject } from './storage'
 import {
@@ -96,6 +97,7 @@ export function StoragePanel({
   setTarget: (d?: Destination) => void
   reload: () => Promise<void>
 }) {
+  const linked = useDevice('storage')
   const [source, pick] = useState(selected || projects[0]?.id)
   const [entries, list] = useState<Entry[]>([]),
     [file, choose] = useState(''),
@@ -217,31 +219,28 @@ export function StoragePanel({
               ? 'Choose a local folder or a folder synced by Google Drive, OneDrive, iCloud, Dropbox, Nextcloud or another desktop sync app.'
               : 'This browser cannot connect to folders. You can still use Import and Export.'}
           </small>
-          {hosted ? (
-            <small>
-              Direct cloud connections require the local Leafset server.{' '}
-              <a href={localSetup} target="_blank" rel="noreferrer">
-                Local setup guide
-              </a>
-            </small>
-          ) : (
-            <>
-              <details>
-                <summary>
-                  <Cloud /> Google Drive
-                </summary>
-                <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
-              </details>
-              {(['Dropbox', 'OneDrive'] as const).map((provider) => (
-                <details key={provider}>
-                  <summary>
-                    <Cloud /> {provider}
-                  </summary>
-                  <CloudToken provider={provider} onConnect={setTarget} />
-                </details>
-              ))}
-            </>
-          )}
+          <details>
+            <summary>
+              <Cloud /> Google Drive
+            </summary>
+            {hosted && !linked ? (
+              <DeviceLink kind="storage" label="Connect to use Google Drive" />
+            ) : (
+              <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
+            )}
+          </details>
+          {(['Dropbox', 'OneDrive'] as const).map((provider) => (
+            <details key={provider}>
+              <summary>
+                <Cloud /> {provider}
+              </summary>
+              {hosted && !linked ? (
+                <DeviceLink kind="storage" label={'Connect to use ' + provider} />
+              ) : (
+                <CloudToken provider={provider} onConnect={setTarget} />
+              )}
+            </details>
+          ))}
         </>
       ) : (
         <>

@@ -39,27 +39,23 @@ export function RouteSettings({
             >
               {task !== 'Illustration' && (
                 <>
-                  {!hosted && (
-                    <>
-                      <option value="Connected">ChatGPT · {chatgpt?.displayName ?? 'your plan'}</option>
-                      {links
-                        .filter((l) => l.model && connectionLabel(l) === 'Connected')
-                        .map((l) => (
-                          <option key={l.provider} value={'Key:' + l.provider}>
-                            {l.provider} · {linkModelName(l)}
-                          </option>
-                        ))}
-                      {rules[task].startsWith('Key:') &&
-                        !links.some(
-                          (l) =>
-                            l.model &&
-                            'Key:' + l.provider === rules[task] &&
-                            connectionLabel(l) === 'Connected',
-                        ) && (
-                          <option value={rules[task]}>{rules[task].slice(4)} · check connection</option>
-                        )}
-                    </>
+                  {(!hosted || chatgpt || rules[task] === 'Connected') && (
+                    <option value="Connected">ChatGPT · {chatgpt?.displayName ?? 'your plan'}</option>
                   )}
+                  {links
+                    .filter((l) => l.model && connectionLabel(l) === 'Connected')
+                    .map((l) => (
+                      <option key={l.provider} value={'Key:' + l.provider}>
+                        {l.provider} · {linkModelName(l)}
+                      </option>
+                    ))}
+                  {rules[task].startsWith('Key:') &&
+                    !links.some(
+                      (l) =>
+                        l.model &&
+                        'Key:' + l.provider === rules[task] &&
+                        connectionLabel(l) === 'Connected',
+                    ) && <option value={rules[task]}>{rules[task].slice(4)} · check connection</option>}
                   <option value="Browser">On this device</option>
                 </>
               )}
@@ -76,9 +72,9 @@ export function RouteSettings({
           </label>
         ))}
         <small>
-          {!hosted && 'Add an API account or local server under AI connections. '}
-          On this device requires an installed browser model. Copy prompt lets you review the request and
-          paste it into the selected app yourself.
+          Add an API account or local server under AI connections. On this device requires an installed
+          browser model. Copy prompt lets you review the request and paste it into the selected app
+          yourself.
         </small>
       </div>
     </details>

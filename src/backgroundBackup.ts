@@ -12,7 +12,6 @@ import {
 } from './backupDestinations'
 import { compressForBackup } from './copies'
 import { demo } from './mode'
-import { hosted } from './hosted'
 import { library, storedProject } from './storage'
 
 export const backupIntervals = [1, 5, 15, 30, 60, 120, 360]
@@ -48,7 +47,7 @@ async function readPlan(): Promise<Plan | undefined> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => {
       const plan: Plan | undefined = request.result
-      resolve(hosted && plan && !('folder' in plan.destination) ? undefined : plan)
+      resolve(plan)
     }
     request.onerror = () => reject(request.error)
   })

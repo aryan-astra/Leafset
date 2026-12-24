@@ -113,6 +113,7 @@ export async function readBackup(target: Destination, entry: Entry) {
 export async function forgetBackupDestination(target: Destination) {
   if (!('folder' in target))
     await api('drive' in target ? 'forget' : 'cloud-forget', {
+      storage: true,
       credential: connection(target).credential,
     })
 }
