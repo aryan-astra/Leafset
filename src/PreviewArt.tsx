@@ -1,36 +1,44 @@
+// An engraved stack of pages with a family of plotted curves.
 export function PreviewArt({ busy }: { busy: boolean }) {
   return (
     <svg
       className={'previewArt' + (busy ? ' drafting' : '')}
-      aria-hidden="true"
-      viewBox="0 0 168 123"
+      viewBox="0 0 200 160"
       fill="none"
+      aria-hidden="true"
     >
-      <g stroke="currentColor" strokeWidth=".7" opacity=".46">
-        <ellipse cx="84" cy="63" rx="78" ry="22" transform="rotate(-19 84 63)" strokeDasharray="2 4" />
-        <path d="M43 23v-9h9m64 0h9v9M43 100v9h9m64 0h9v-9" />
-        <circle cx="141" cy="31" r="2.4" fill="currentColor" />
-        <path d="M15 81h10m-5-5v10M136 85h7m-3.5-3.5v7" />
+      <g stroke="currentColor" strokeWidth=".8">
+        {[-15, -7, 0].map((angle, i) => (
+          <g key={angle} transform={'rotate(' + angle + ' 100 131)'}>
+            <rect
+              x="65"
+              y="15"
+              width="91"
+              height="121"
+              rx="3"
+              fill={['#dfded9', '#eeede9', '#fff'][i]}
+              stroke="#95938f"
+            />
+          </g>
+        ))}
+        <path d="M78 31h38m-38 5h27M78 107h64m-64 5h64m-64 5h44" opacity=".47" />
+        <path d="M78 90h64M78 47v43" opacity=".35" />
+        {Array.from({ length: 18 }, (_, n) => (
+          <path
+            key={n}
+            d={`M78 ${79 + n * 0.39}C${102 - n * 0.4} ${86 - n * 2} ${103 + n * 0.8} ${21 + n * 4} 143 ${63 + n * 1.15}`}
+            strokeWidth=".74"
+            opacity={1 - n * 0.027}
+          />
+        ))}
+        <path
+          className="scan"
+          d="M56 32h110"
+          strokeWidth="1.25"
+          strokeDasharray="2 3"
+          opacity={busy ? 0.75 : 0}
+        />
       </g>
-      <g strokeWidth="1">
-        <rect x="52" y="22" width="64" height="79" rx="4" fill="#252528" stroke="#797779" />
-        <path d="M68 35H100M76 40H92" stroke="#cac6bd" strokeWidth="1.8" />
-        <g stroke="#939092" strokeWidth="1.2">
-          <path d="M62 50h44M62 55h39M62 60h44M62 65h25M62 84h44M62 89h34" />
-        </g>
-      </g>
-      <text
-        x="84"
-        y="78"
-        fontFamily="Georgia"
-        fontStyle="italic"
-        fontSize="11"
-        textAnchor="middle"
-        fill="#ece1d0"
-      >
-        ∫ f(x) dx
-      </text>
-      {busy && <path className="scan" d="M49 29h70" stroke="#fff0d5" strokeWidth="1.4" />}
     </svg>
   )
 }

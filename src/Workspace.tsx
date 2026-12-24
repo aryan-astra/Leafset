@@ -78,6 +78,7 @@ export default function Workspace({
   const [tabs, openTabs] = useState([p.main])
   const [panel, switchPanel] = useState('Source')
   const [side, toggle] = useState(innerWidth > 1050)
+  const [toolbar, mount] = useState<HTMLDivElement | null>(null)
   const [full, expand] = useState(false)
   const [dialog, show] = useState('')
   const [name, rename] = useState('')
@@ -279,23 +280,7 @@ export default function Workspace({
           {p.name}
         </button>
         <span className="fill" />
-        <button
-          className="wide"
-          aria-label="Undo"
-          title="Undo"
-          onClick={() => view.current && undo(view.current)}
-        >
-          <Undo2 />
-        </button>
-        <button
-          className="wide"
-          aria-label="Redo"
-          title="Redo"
-          onClick={() => view.current && redo(view.current)}
-        >
-          <Redo2 />
-        </button>
-        <i className="separator wide" />
+
         <button aria-label="History" title="History" onClick={() => show('History')}>
           <History />
         </button>
@@ -305,15 +290,6 @@ export default function Workspace({
           onClick={() => show('Project settings')}
         >
           <Settings2 />
-        </button>
-        <button
-          className="primary"
-          disabled={engine.busy}
-          onClick={() => build(true)}
-          aria-label="Export PDF"
-        >
-          <Download />
-          <span className="wide">Export PDF</span>
         </button>
       </header>
       {error && (
@@ -349,7 +325,7 @@ export default function Workspace({
               }}
             >
               <div className="row">
-                <strong>Files</strong>
+                <strong>Project files</strong>
                 <span className="fill" />
                 {attachButton}
                 <button
@@ -474,6 +450,22 @@ export default function Workspace({
                   </div>
                 ))}
             </div>
+            <button
+              className="wide"
+              aria-label="Undo"
+              title="Undo"
+              onClick={() => view.current && undo(view.current)}
+            >
+              <Undo2 />
+            </button>
+            <button
+              className="wide"
+              aria-label="Redo"
+              title="Redo"
+              onClick={() => view.current && redo(view.current)}
+            >
+              <Redo2 />
+            </button>
             {selection > 0 && (
               <button
                 onClick={() => {
@@ -561,6 +553,7 @@ export default function Workspace({
               <i />
             </button>
             <span className="fill" />
+            <div className="pagination" ref={mount} />
             {pdfs.length > 0 && (
               <select aria-label="Preview file" value={ref} onChange={(e) => reference(e.target.value)}>
                 <option value="">Output</option>
@@ -591,6 +584,15 @@ export default function Workspace({
             >
               {full ? <Minimize2 /> : <Maximize2 />}
             </button>
+            <button
+              className="export"
+              title="Export PDF"
+              disabled={engine.busy}
+              onClick={() => build(true)}
+              aria-label="Export PDF"
+            >
+              <Download />
+            </button>
           </div>
           {problem && !ref && (
             <div className="problem" role="alert">
@@ -614,6 +616,7 @@ export default function Workspace({
             <Suspense fallback={<div className="center">Opening PDF…</div>}>
               <Pdf
                 key={ref}
+                toolbar={toolbar}
                 bytes={bytes}
                 map={ref || !engine.fresh ? [] : out?.map || []}
                 jump={point}
@@ -641,7 +644,7 @@ export default function Workspace({
                 </>
               ) : (
                 <>
-                  <h2>PDF preview</h2>
+                  <h2>Preview your document</h2>
                   <button className="primary" onClick={() => build()}>
                     <Play />
                     Build PDF

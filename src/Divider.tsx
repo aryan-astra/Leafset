@@ -5,7 +5,7 @@ export function Divider() {
   const [portion, set] = useState(() => bound(Number(localStorage.sourceWidth) || 49))
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const panes = ref.current!.parentElement!
+    const panes = ref.current!.closest<HTMLElement>('.studio')!
     panes.style.setProperty('--portion', String(portion))
     localStorage.sourceWidth = String(portion)
   }, [portion])

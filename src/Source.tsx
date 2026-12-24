@@ -31,16 +31,16 @@ const theme = EditorView.theme(
       color: '#e5e3df',
       backgroundColor: 'transparent',
     },
-    '.cm-content': { padding: '14px 0', caretColor: 'white' },
+    '.cm-content': { padding: '18px 0', caretColor: 'white' },
     '.cm-line': { padding: '0 20px 0 12px' },
-    '.cm-scroller': { fontFamily: 'var(--mono)', fontVariantLigatures: 'none', lineHeight: '1.62' },
+    '.cm-scroller': { fontFamily: 'var(--mono)', fontVariantLigatures: 'none', lineHeight: '1.68' },
     '.cm-gutters': {
       backgroundColor: 'transparent',
-      color: '#89888d',
+      color: '#77787b',
       border: 'none',
-      paddingLeft: '4px',
+      paddingLeft: '9px',
       fontSize: '.88em',
-      lineHeight: '1.84',
+      lineHeight: '1.91',
     },
     '.cm-activeLineGutter,.cm-activeLine': { backgroundColor: '#ffffff05' },
     '.cm-activeLineGutter': { color: '#eeeee9' },
@@ -70,11 +70,11 @@ const style = syntaxHighlighting(
   HighlightStyle.define([
     {
       tag: [tags.keyword, tags.tagName, tags.macroName, tags.atom, tags.special(tags.variableName)],
-      color: '#afc8dd',
+      color: '#a6d3c9',
     },
-    { tag: [tags.string, tags.number, tags.attributeName], color: '#e5c9a7' },
-    { tag: tags.comment, color: '#969e94', fontStyle: 'italic' },
-    { tag: [tags.bracket, tags.operator], color: '#a9a8b8' },
+    { tag: [tags.string, tags.number, tags.attributeName], color: '#ead1a7' },
+    { tag: tags.comment, color: '#949894', fontStyle: 'italic' },
+    { tag: [tags.bracket, tags.operator], color: '#d3b5cd' },
   ]),
 )
 type Props = {

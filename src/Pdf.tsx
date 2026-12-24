@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -101,12 +102,14 @@ function Page({
 }
 
 export default function Pdf({
+  toolbar,
   bytes,
   map,
   jump,
   locate,
   stats,
 }: {
+  toolbar: HTMLDivElement | null
   bytes: Uint8Array
   map: Position[]
   jump?: Position
@@ -116,12 +119,13 @@ export default function Pdf({
   const [doc, set] = useState<PDFDocumentProxy>()
   const [width, resize] = useState(0)
   const [zoom, scale] = useState(1)
+  const [pageNumber, typePage] = useState('')
   const [current, go] = useState(1)
   const [error, fail] = useState('')
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = root.current!
-    const observer = new ResizeObserver(() => resize(Math.max(0, el.clientWidth - 16)))
+    const observer = new ResizeObserver(() => resize(Math.max(0, el.clientWidth - 4)))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -153,6 +157,7 @@ export default function Pdf({
     }
   }, [bytes])
   function jumpPage(n: number) {
+    if (!Number.isInteger(n) || n < 1 || n > (doc?.numPages || 0)) return
     root.current?.children[n - 1]?.scrollIntoView({ block: 'start' })
   }
   function locatePage(page: number, x: number, y: number) {
@@ -189,35 +194,55 @@ export default function Pdf({
           ))
         ) : null}
       </div>
-      {doc && !error && (
-        <div className="zoom row">
-          <button
-            aria-label="Previous page"
-            disabled={current <= 1}
-            onClick={() => jumpPage(current - 1)}
-          >
-            <ChevronLeft />
-          </button>
-          {current} / {doc.numPages}
-          <button
-            aria-label="Next page"
-            disabled={current >= doc.numPages}
-            onClick={() => jumpPage(current + 1)}
-          >
-            <ChevronRight />
-          </button>
-          <i />
-          <button aria-label="Zoom out" onClick={() => scale(Math.max(0.5, zoom - 0.15))}>
-            <Minus />
-          </button>
-          <button title="Fit width" onClick={() => scale(1)}>
-            {Math.round(zoom * 100)}%
-          </button>
-          <button aria-label="Zoom in" onClick={() => scale(Math.min(3, zoom + 0.15))}>
-            <Plus />
-          </button>
-        </div>
-      )}
+      {doc &&
+        !error &&
+        toolbar &&
+        createPortal(
+          <div className="zoom row">
+            <button
+              aria-label="Previous page"
+              disabled={current <= 1}
+              onClick={() => jumpPage(current - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            <input
+              type="text"
+              aria-label="Page number"
+              inputMode="numeric"
+              value={pageNumber || String(current)}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => typePage(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+              onBlur={() => {
+                if (pageNumber) jumpPage(Number(pageNumber))
+                typePage('')
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') typePage('')
+              }}
+            />{' '}
+            <span>of {doc.numPages}</span>
+            <button
+              aria-label="Next page"
+              disabled={current >= doc.numPages}
+              onClick={() => jumpPage(current + 1)}
+            >
+              <ChevronRight />
+            </button>
+            <i />
+            <button aria-label="Zoom out" onClick={() => scale(Math.max(0.5, zoom - 0.15))}>
+              <Minus />
+            </button>
+            <button title="Fit width" onClick={() => scale(1)}>
+              {Math.round(zoom * 100)}%
+            </button>
+            <button aria-label="Zoom in" onClick={() => scale(Math.min(3, zoom + 0.15))}>
+              <Plus />
+            </button>
+          </div>,
+          toolbar,
+        )}
     </>
   )
 }
