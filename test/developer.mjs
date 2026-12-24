@@ -1,3 +1,4 @@
+import { unzipSync, strFromU8 } from 'fflate'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const host = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
@@ -69,7 +70,18 @@ try {
   await p.locator('.proposal').waitFor({ timeout: 120000 })
   await click('Apply 1')
   await p.locator('.page canvas').first().waitFor()
-  const source = await p.locator('.cm-content').innerText()
+  // CodeMirror virtualizes offscreen lines. Compare full exported source instead of visible DOM text.
+  async function exportText() {
+    await click('Project settings')
+    const ready = p.waitForEvent('download')
+    await click('Export source ZIP')
+    const file = await ready
+    const parts = []
+    for await (const bytes of await file.createReadStream()) parts.push(bytes)
+    await click('Close')
+    return strFromU8(unzipSync(Buffer.concat(parts))['main.tex'])
+  }
+  const source = await exportText()
   await click('Toggle conversation')
   await msg.fill('Explain the result')
   await click('Send message')
@@ -85,7 +97,7 @@ try {
   await confirm()
   await p.locator('.turns .katex').first().waitFor()
   await click('Dock chat')
-  assert.equal(await p.locator('.cm-content').innerText(), source)
+  assert.equal(await exportText(), source)
   await click('Back to projects')
   await p.locator('.project').first().waitFor()
   assert.equal(await p.locator('.project').count(), 3)
