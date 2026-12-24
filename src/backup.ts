@@ -1,5 +1,5 @@
 import { pack, unpack, flattenRoot } from './archive.ts'
-import { project, mainCandidates, type Project } from './project.ts'
+import { project, mainCandidates, isTex, type Project } from './project.ts'
 const manifest = 'Leafset-backup.txt'
 export const maxBackup = 48 * 1024 * 1024
 export function backup(p: Project) {
@@ -9,7 +9,7 @@ export function backup(p: Project) {
   const bytes = pack({ ...p.files, [manifest]: meta })
   // A copy that cannot be reopened must never be reported as a successful backup.
   const check = unpack(bytes)
-  if (Object.keys(check).length !== Object.keys(p.files).length + 1 || !check[p.main])
+  if (Object.keys(check).length !== Object.keys(p.files).length + 1 || typeof check[p.main] !== 'string')
     throw Error('Some files cannot be backed up. Check file names and the main document.')
   return bytes
 }
@@ -21,8 +21,14 @@ export function restore(bytes: Uint8Array, filename: string) {
     meta = JSON.parse(info)
     delete files[manifest]
   } else files = flattenRoot(files)
-  const candidates = mainCandidates(files)
-  const main = candidates.includes(meta?.main) ? meta.main : candidates[0]
+  const root: unknown = meta?.main
+  const main =
+    typeof root === 'string' &&
+    isTex(root) &&
+    Object.hasOwn(files, root) &&
+    typeof files[root] === 'string'
+      ? root
+      : mainCandidates(files)[0]
   if (!main) throw Error('No LaTeX document found in this ZIP.')
   const label = typeof meta?.name === 'string' ? meta.name : filename.replace(/\.zip$/i, '')
   const copy = project(label.replace(/[\p{Cc}\p{Cf}]/gu, '').slice(0, 120) + ' (copy)', files, main)

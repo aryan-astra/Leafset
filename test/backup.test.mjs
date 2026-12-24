@@ -19,3 +19,11 @@ test('Backup round trip restores root, compiler and assets under a fresh ID', ()
   assert.throws(() => restore(pack({ 'notes.txt': 'test' }), 'backup.zip'), /No LaTeX/)
   assert.throws(() => backup({ ...p, files: { ...p.files, 'Leafset-backup.txt': 'test' } }), /Rename/)
 })
+test('An empty, explicitly selected root survives alongside another document', () => {
+  const p = project(
+    'Example',
+    { 'draft.tex': '', 'sample.tex': '\\documentclass{article}' },
+    'draft.tex',
+  )
+  assert.equal(restore(backup(p), 'backup.zip').main, 'draft.tex')
+})
