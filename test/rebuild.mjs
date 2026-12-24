@@ -1,0 +1,50 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const b = await chromium.launch({ channel: 'chrome' })
+try {
+  const page = await b.newPage({ viewport: { width: 1290, height: 820 } })
+  page.setDefaultTimeout(100000)
+  await page.addInitScript(() => {
+    window.jobs = 0
+    window.Worker = class extends Worker {
+      constructor(url, options) {
+        super(url, options)
+        this.tex = !String(url).includes('pdf.worker')
+      }
+      postMessage(...args) {
+        if (this.tex) window.jobs++
+        return super.postMessage(...args)
+      }
+    }
+  })
+  await page.goto('http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187) + '/?demo=editor')
+  await page.locator('.cm-content').waitFor()
+  const click = (name) => page.getByRole('button', { name, exact: true }).last().click()
+  async function build(label) {
+    const old = await page.evaluate(() => window.jobs)
+    const start = Date.now()
+    await click('Build')
+    await page
+      .locator('.tools .result')
+      .filter({ hasText: /\d\.\d s/ })
+      .waitFor()
+    await page.locator('.page .textLayer span').first().waitFor()
+    const messages = (await page.evaluate(() => window.jobs)) - old
+    console.log(label, Date.now() - start, 'ms', messages, 'worker messages')
+    return messages
+  }
+  assert.ok((await build('First build')) > 0)
+  await page.locator('.cm-content').focus()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.insertText('% Test exact cache key\n')
+  await page.getByText('Out of date', { exact: true }).waitFor()
+  await build('Changed')
+  await click('Undo')
+  await page.getByText('Out of date', { exact: true }).waitFor()
+  const jobCount = await build('Undo')
+  assert.equal(jobCount, 0)
+  assert.equal(await build('Unchanged'), 0)
+  console.log('Exact build reuse passed')
+} finally {
+  await b.close()
+}
