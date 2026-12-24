@@ -26,6 +26,8 @@ export function Actions({ label, items }: { label: string; items: (Action | fals
     const box = trigger.current!.getBoundingClientRect()
     const below = innerHeight - box.bottom - 10
     const y = below < el.offsetHeight && box.top > below ? box.top - 6 - el.offsetHeight : box.bottom + 6
+    el.style.transformOrigin =
+      (box.right < el.offsetWidth ? 'left ' : 'right ') + (y < box.top ? 'bottom' : 'top')
     el.style.top = Math.max(6, Math.min(y, innerHeight - el.offsetHeight - 6)) + 'px'
     el.style.left =
       Math.max(6, Math.min(innerWidth - el.offsetWidth - 6, box.right - el.offsetWidth)) + 'px'
