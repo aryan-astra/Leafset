@@ -22,10 +22,8 @@ export function useLive(
   const [, refresh] = useState(0)
   const [ending, setEnding] = useState(false)
   const [notice, warn] = useState('')
-  const revision = useRef(0)
   room.changed = () => tick((n) => n + 1)
   room.save = async (fields) => {
-    revision.current++
     remote({ ...fields, shared: room.data.state })
     return flush()
   }
@@ -62,7 +60,7 @@ export function useLive(
     try {
       if (!(await flush())) return false
       for (let i = 0; i < 3; i++) {
-        const at = revision.current
+        const at = latest.current
         const [delivered, backedUp] = await Promise.all([room.drain(), flushBackups(p.id)])
         if (!(await flush())) return false
         if (!force && (!delivered || !backedUp)) {
@@ -73,7 +71,7 @@ export function useLive(
           )
           return false
         }
-        if (at === revision.current || force) {
+        if (at === latest.current || force) {
           room.close()
           room.changed()
           return true
