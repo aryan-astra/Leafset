@@ -1082,7 +1082,7 @@ kbd {
 }
 .threadBar select {
   max-width: 50%;
-  display: block;
+  display: inline-flex;
   text-overflow: ellipsis;
 }
 .threadBar button[aria-expanded='false'] svg {
@@ -1132,7 +1132,9 @@ kbd {
   display: none;
 }
 @media (min-width: 851px) {
-  .assistant:not(:has(.turns, .proposal, .reply, .threadBar button[aria-expanded])) .threadBar {
+  .editing:not(.conversation)
+    .assistant:not(:has(.turns, .proposal, .reply, .threadBar button[aria-expanded]))
+    .threadBar {
     display: none;
   }
   .editing.conversation > .source,
@@ -1231,7 +1233,7 @@ kbd {
   }
   .composer select {
     min-width: 58px;
-    display: block;
+    display: inline-flex;
   }
   .composer .modelPicker {
     min-width: 58px;
