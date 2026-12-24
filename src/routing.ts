@@ -26,10 +26,40 @@ export type Link = {
   credential: string
   provider: string
   model: string
+  effort?: string
   models: string[]
+  modelMetadata?: Record<string, ModelMetadata>
   expires: number
   state?: 'restoring' | 'unavailable' | 'reconnect'
 }
+export type ModelMetadata = {
+  displayName?: string
+  reasoningSupported?: boolean
+  reasoningEfforts?: string[]
+  defaultReasoningEffort?: string
+}
+export type Model = ModelMetadata & { slug: string; displayName: string }
+
+export function supportedEffort(efforts: string[] | undefined, effort: string | undefined) {
+  return effort && efforts?.includes(effort) ? effort : undefined
+}
+
+export function selectLinkModel(link: Link, model: string, effort?: string): Link {
+  const selected = link.models.includes(model) ? model : (link.models[0] ?? '')
+  return {
+    ...link,
+    model: selected,
+    effort:
+      selected === model
+        ? supportedEffort(link.modelMetadata?.[selected]?.reasoningEfforts, effort)
+        : undefined,
+  }
+}
+
+export function linkModelName(link: Link, model = link.model) {
+  return link.modelMetadata?.[model]?.displayName || model
+}
+
 export function isLocalProvider(provider: string) {
   return provider === 'Ollama' || provider === 'LM Studio'
 }
