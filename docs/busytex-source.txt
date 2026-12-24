@@ -31,8 +31,9 @@ Leafset packaging changes (2026-12-24)
 
 Leafset includes the recommended TeX Live collection and Biber. To fit the
 static file size limit it splits busytex.wasm and texlive-recommended.data
-into parts. The worker imports leafset-asset-parts.js to read these parts
-as streams. busytex_pipeline.js and texlive-recommended.js use this loader
+into parts. Each part is also offered as gzip when smaller. The worker
+imports leafset-asset-parts.js to restore these parts as streams using
+DecompressionStream when supported and the raw parts otherwise. busytex_pipeline.js and texlive-recommended.js use this loader
 at their original fetch sites. The engine binaries and package bytes are
 identical to those in the pinned upstream archive.
 

@@ -1,3 +1,4 @@
+import { createGzip } from 'node:zlib'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
@@ -85,10 +86,15 @@ export function createBusyTexAssetFetch(assets, workerUrl, fetchPart) {
     let index = 0
     const bytes = new ReadableStream({
       async pull(controller) {
-        const [path, size] = asset.parts[index++]
+        const [raw, size, packed] = asset.parts[index++]
+        const compressed = packed && typeof DecompressionStream === 'function'
+        const path = compressed ? packed : raw
         const response = await fetchPart(new URL(path, directory), { redirect: 'error' })
         if (!response.ok) throw Error(`BusyTeX part ${path} returned HTTP ${response.status}`)
-        const part = new Uint8Array(await response.arrayBuffer())
+        const data = compressed
+          ? new Response(response.body.pipeThrough(new DecompressionStream('gzip')))
+          : response
+        const part = new Uint8Array(await data.arrayBuffer())
         if (part.byteLength !== size) throw Error(`BusyTeX part ${path} has the wrong size`)
         controller.enqueue(part)
         if (index === asset.parts.length) controller.close()
@@ -116,7 +122,18 @@ async function stageAssets(target) {
         createReadStream(file, { start, end: start + length - 1 }),
         createWriteStream(join(target, path)),
       )
-      parts.push([path, length])
+      // Keep raw URLs for older browsers and open tabs running the previous loader.
+      const compressed = path.slice(0, -4) + '.gzip.bin'
+      await pipeline(
+        createReadStream(join(target, path)),
+        createGzip({ level: 6 }),
+        createWriteStream(join(target, compressed)),
+      )
+      if ((await stat(join(target, compressed))).size < length) parts.push([path, length, compressed])
+      else {
+        await rm(join(target, compressed))
+        parts.push([path, length])
+      }
     }
     manifest[name] = { size, type, parts }
     await rm(file)
