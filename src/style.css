@@ -323,15 +323,15 @@ header {
   font-weight: 540;
   gap: 11px;
 }
-.claude:disabled {
+.welcome .pill.claude {
   opacity: 1;
   background: #d78d6d;
   color: #1a1513;
   margin: 13px 0 15px;
 }
-.claude small {
-  color: #43291c;
-  font-size: 12px;
+.welcome .pill.claude:hover:not(:disabled) {
+  background: #e99d78;
+  color: #181210;
 }
 /* Official symbol from https://claude.com/icon.svg in the button's foreground color. */
 .claudeSymbol {
