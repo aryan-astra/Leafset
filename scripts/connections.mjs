@@ -1,0 +1,195 @@
+import { randomUUID, randomBytes, createHash } from 'node:crypto'
+import { check, failure, catalog, complete, remote } from './providers.mjs'
+const links = new Map()
+const pending = new Map()
+function purge() {
+  for (const map of [links, pending])
+    for (const [id, item] of map) if (item.expires <= Date.now()) map.delete(id)
+}
+setInterval(purge, 60000).unref()
+function register(link, models = []) {
+  const credential = randomUUID()
+  const expires = Date.now() + Math.min(3600, link.seconds ?? 3600) * 1000
+  links.set(credential, { ...link, expires })
+  return { credential, provider: link.provider, expires, models }
+}
+function start({ provider, clientId, clientSecret }, host) {
+  const google = provider === 'Drive'
+  check(google || provider === 'OpenRouter', 'Choose a supported connection.')
+  if (google)
+    check(
+      typeof clientId === 'string' && /^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId),
+      'Enter your Google desktop client ID.',
+    )
+  const verifier = randomBytes(48).toString('base64url')
+  const state = randomUUID(),
+    ticket = randomUUID()
+  const redirect = google
+    ? 'http://' + host + '/'
+    : 'http://' + host.replace('127.0.0.1', 'localhost') + '/authorize/' + state
+  const url = new URL(
+    google ? 'https://accounts.google.com/o/oauth2/v2/auth' : 'https://openrouter.ai/auth',
+  )
+  const params = google
+    ? {
+        client_id: clientId,
+        redirect_uri: redirect,
+        response_type: 'code',
+        state,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+      }
+    : { callback_url: redirect }
+  url.search = new URLSearchParams({
+    ...params,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+  })
+  pending.set(ticket, {
+    state,
+    verifier,
+    redirect,
+    provider,
+    clientId,
+    clientSecret,
+    expires: Date.now() + 300000,
+  })
+  return { ticket, url: url.href }
+}
+export async function callback(url) {
+  purge()
+  const code = url.searchParams.get('code')
+  const flow = Array.from(pending.values()).find(
+    (p) =>
+      !p.used &&
+      p.redirect === url.origin + url.pathname &&
+      (p.provider !== 'Drive' || p.state === url.searchParams.get('state')),
+  )
+  if (!flow) return false
+  flow.used = true
+  try {
+    check(code && !url.searchParams.has('error'), 'Authorization cancelled.')
+    const options = { method: 'POST' }
+    if (flow.provider === 'Drive') {
+      const grant = await remote('https://oauth2.googleapis.com/token', {
+        ...options,
+        body: new URLSearchParams({
+          client_id: flow.clientId,
+          ...(flow.clientSecret ? { client_secret: flow.clientSecret } : {}),
+          code,
+          code_verifier: flow.verifier,
+          grant_type: 'authorization_code',
+          redirect_uri: flow.redirect,
+        }),
+      })
+      check(grant.access_token && grant.expires_in > 0, 'No Drive access granted.')
+      flow.link = { provider: 'Drive', key: grant.access_token, seconds: grant.expires_in }
+    } else {
+      const grant = await remote('https://openrouter.ai/api/v1/auth/keys', {
+        ...options,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, code_verifier: flow.verifier, code_challenge_method: 'S256' }),
+      })
+      const link = { provider: 'OpenRouter', key: grant.key }
+      flow.models = await catalog(link)
+      flow.link = link
+    }
+    return true
+  } catch (error) {
+    flow.error = failure(error)
+    return false
+  } finally {
+    delete flow.clientSecret
+    delete flow.verifier
+  }
+}
+export async function connection(route, data, signal, host, prompt) {
+  purge()
+  try {
+    if (route === 'add-key') {
+      const link = { provider: data.provider, key: data.key }
+      return register(link, await catalog(link, signal))
+    }
+    if (route === 'start-auth') return start(data, host)
+    if (route === 'auth-result' || route === 'stop-auth') {
+      const flow = pending.get(data.ticket)
+      check(flow, 'Authorization expired. Start again.')
+      if (route === 'auth-result' && !flow.link && !flow.error) return { waiting: true }
+      pending.delete(data.ticket)
+      if (route === 'stop-auth') return {}
+      return flow.error ?? register(flow.link, flow.models)
+    }
+    if (route === 'forget') {
+      links.delete(data.credential)
+      return {}
+    }
+    const link = links.get(data.credential)
+    check(link, 'Connection expired. Reconnect in Settings.')
+    if (route.startsWith('drive-')) {
+      check(link.provider === 'Drive', 'Connect Google Drive first.')
+      return await drive(link.key, route, data, signal)
+    }
+    check(
+      link.provider !== 'Drive' &&
+        data.confirm === true &&
+        prompt &&
+        (route === 'ask' || route === 'edit'),
+      'Review this request before sending.',
+    )
+    return await complete(link, data.model, prompt.instructions, prompt.input, signal)
+  } catch (error) {
+    return failure(error)
+  }
+}
+async function drive(key, route, data, signal) {
+  const base = 'https://www.googleapis.com/drive/v3/files'
+  const headers = { Authorization: 'Bearer ' + key }
+  if (route === 'drive-list') {
+    const params = new URLSearchParams({
+      q: "trashed=false and mimeType='application/zip'",
+      orderBy: 'modifiedTime desc',
+      pageSize: '100',
+      fields: 'nextPageToken,files(id,name,size)',
+      pageToken: data.page || '',
+    })
+    return await remote(base + '?' + params, { headers }, signal)
+  }
+  if (route === 'drive-read') {
+    check(typeof data.id === 'string' && /^[\w-]+$/.test(data.id), 'Select a Drive backup.')
+    const zip = await remote(base + '/' + data.id + '?alt=media', { headers }, signal, true)
+    return { bytes: zip.toString('base64') }
+  }
+  check(
+    route === 'drive-save' &&
+      data.confirm === true &&
+      typeof data.name === 'string' &&
+      data.name.endsWith('.zip'),
+    'Confirm a ZIP backup first.',
+  )
+  const zip = Buffer.from(data.bytes, 'base64')
+  check(zip.length <= 48 * 1024 * 1024 && zip[0] === 80 && zip[1] === 75, 'Choose a ZIP under 48 MB.')
+  const boundary = randomUUID()
+  const meta = JSON.stringify({ name: data.name, mimeType: 'application/zip' })
+  const body = Buffer.concat([
+    Buffer.from(
+      '--' +
+        boundary +
+        '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+        meta +
+        '\r\n--' +
+        boundary +
+        '\r\nContent-Type: application/zip\r\n\r\n',
+    ),
+    zip,
+    Buffer.from('\r\n--' + boundary + '--\r\n'),
+  ])
+  const file = await remote(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+    {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'multipart/related; boundary=' + boundary },
+      body,
+    },
+    signal,
+  )
+  return { id: file.id }
+}
