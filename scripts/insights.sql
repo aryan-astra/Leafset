@@ -29,3 +29,16 @@ SELECT datetime(ts,'unixepoch') AS time, release, event, reason,
   json_extract(detail,'$.engine') AS engine, json_extract(detail,'$.count') AS files,
   json_extract(detail,'$.bytes') AS bytes, detail
 FROM events WHERE reason!='ok' AND ts > unixepoch()-2592000 ORDER BY ts DESC;
+-- Aggregates have no identifiers. Re-enrollment after expiry counts as a new opt-in.
+CREATE TABLE IF NOT EXISTS totals (
+  id INTEGER PRIMARY KEY CHECK(id=1), enrollments INTEGER NOT NULL, visits INTEGER NOT NULL,
+  builds INTEGER NOT NULL, errors INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO totals VALUES(1,0,0,0,0);
+CREATE TRIGGER IF NOT EXISTS tally_enrollments AFTER INSERT ON visitors BEGIN
+  UPDATE totals SET enrollments=enrollments+1 WHERE id=1;
+END;
+CREATE TRIGGER IF NOT EXISTS tally_events AFTER INSERT ON events WHEN NEW.event IN ('built','visit') OR (NEW.reason!='ok' AND NEW.event!='report') BEGIN
+  UPDATE totals SET visits=visits+(NEW.event='visit'), builds=builds+(NEW.event='built'),
+    errors=errors+(NEW.reason!='ok') WHERE id=1;
+END;

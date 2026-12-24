@@ -102,5 +102,7 @@ test('Reports stay private, count browsers once, throttle bursts and delete on r
   assert.equal(await send({ event: 'forget', id: sample.id }), 204)
   assert.equal(one('events'), undefined)
   assert.equal(one('visitors'), undefined)
+  assert.equal(one('totals').enrollments, 2)
+  assert.equal(one('totals').builds, 1)
   db.close()
 })
