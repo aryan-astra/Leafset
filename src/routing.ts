@@ -8,7 +8,26 @@ export const apps = {
 }
 export type App = keyof typeof apps
 export type Task = 'Edit' | 'Chat' | 'Illustration'
-export type Route = App | 'Connected' | 'Browser'
+export const providers = [
+  'OpenAI',
+  'Claude',
+  'Gemini',
+  'OpenRouter',
+  'DeepSeek',
+  'Perplexity',
+  'Grok',
+  'Groq',
+  'Mistral',
+  'Compatible',
+]
+export type Link = {
+  credential: string
+  provider: string
+  model: string
+  models: string[]
+  expires: number
+}
+export type Route = App | 'Connected' | 'Browser' | `Key:${string}`
 export type Rules = Record<Task, Route>
 export const defaults: Rules = { Edit: 'Connected', Chat: 'Connected', Illustration: 'ChatGPT' }
 export function savedRules(): Rules {
@@ -20,7 +39,7 @@ export function savedRules(): Rules {
       if (
         key === 'Illustration'
           ? !['ChatGPT', 'Gemini', 'Grok'].includes(r)
-          : !Object.hasOwn(apps, r) && r !== 'Browser'
+          : !Object.hasOwn(apps, r) && r !== 'Browser' && !providers.some((p) => r === 'Key:' + p)
       )
         continue
       result[key] = r
@@ -60,9 +79,7 @@ export function packagePrompt(job: Job) {
 }
 type LanguageModel = {
   availability: () => Promise<string>
-  create: (o: {
-    signal: AbortSignal
-  }) => Promise<{
+  create: (o: { signal: AbortSignal }) => Promise<{
     prompt: (text: string, options: { signal: AbortSignal }) => Promise<string>
     destroy: () => void
   }>

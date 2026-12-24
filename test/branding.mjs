@@ -36,8 +36,8 @@ try {
       for (const a of el.getAnimations({ subtree: true })) a.currentTime = t
     }, t)
   const capture = (name) => page.screenshot({ path: '.cache/leafset-' + name + '.png' })
-  const claude = page.getByRole('button', { name: /Continue with Claude/ })
-  assert.equal(await claude.isDisabled(), true)
+  const claude = page.getByRole('button', { name: /Use Claude API key/ })
+  assert.equal(await claude.isEnabled(), true)
   assert.ok(
     await claude
       .locator('.claudeSymbol')

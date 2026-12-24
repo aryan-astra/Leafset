@@ -176,7 +176,7 @@ export async function api(route: string, body: unknown = {}, signal?: AbortSigna
     signal,
   })
   if (!res.ok || !res.headers.get('content-type')?.includes('application/json'))
-    throw Error('ChatGPT requires the local Leafset server. You can still edit and build offline.')
+    throw Error('Connections require the local Leafset server. You can still edit and build offline.')
   const data = await res.json()
   if (data.error) throw Error(data.error)
   return data

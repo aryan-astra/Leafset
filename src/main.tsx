@@ -1,4 +1,6 @@
-import { savedRules, type Rules } from './routing'
+import { Connections } from './Connections'
+import { KeyRound, ChevronRight } from 'lucide-react'
+import { savedRules, type Rules, type Link } from './routing'
 import { RouteSettings } from './RouteSettings'
 import { PortraitPicker } from './PortraitPicker'
 import { PageOrbit } from './PreviewArt'
@@ -31,6 +33,8 @@ const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean; avatarSeed?: number }
 type Model = { slug: string; displayName: string }
 export type Account = {
+  links: Link[]
+  connections: () => void
   rules: Rules
   models: Model[]
   model?: Model
@@ -144,7 +148,19 @@ function App() {
   }
   const settings = () => show('Settings')
   const [rules, assign] = useState(savedRules)
+  const [links, update] = useState<Link[]>([])
+  const [preferred, prefer] = useState('')
+  const connections = () => {
+    prefer('')
+    show('AI connections')
+  }
+  const save = (next: Rules) => {
+    assign(next)
+    localStorage.leafsetRoutes = JSON.stringify(next)
+  }
   const account = {
+    links,
+    connections,
     rules,
     models,
     model,
@@ -199,9 +215,15 @@ function App() {
               )}
               {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
             </button>
-            <button className="pill claude" disabled>
+            <button
+              className="pill claude"
+              onClick={() => {
+                prefer('Claude')
+                show('AI connections')
+              }}
+            >
               <span className="claudeSymbol" aria-hidden="true" />
-              Continue with Claude <small>Soon</small>
+              Use Claude API key
             </button>
             <button className="guest" onClick={enter}>
               Continue locally <ArrowRight />
@@ -225,12 +247,25 @@ function App() {
       )}
       {dialog && (
         <Modal title={dialog} close={() => show('')}>
+          {dialog === 'AI connections' && (
+            <Connections
+              links={links}
+              update={update}
+              rules={rules}
+              save={save}
+              initial={preferred}
+              proceed={() => {
+                if (screen === 'welcome') enter()
+                else settings()
+              }}
+            />
+          )}
           {dialog === 'Privacy' && (
             <p>
               This browser stores your projects. Export a ZIP before clearing site data. Compilation
-              stays on this device. ChatGPT receives only the request you approve. Searching a catalog
-              sends your query to that service. Pairing shares one file and its comments with connected
-              editors. Leafset has no analytics or cloud storage.
+              stays on this device. Your chosen model provider receives only the request you approve.
+              Searching a catalog sends your query to that service. Pairing shares one file and its
+              comments with connected editors. Leafset has no analytics or cloud storage.
             </p>
           )}
           {dialog === 'Terms' && (
@@ -271,13 +306,12 @@ function App() {
                 <span className="fill">Storage</span>
                 <small>This browser</small>
               </div>
-              <RouteSettings
-                rules={rules}
-                save={(next) => {
-                  assign(next)
-                  localStorage.leafsetRoutes = JSON.stringify(next)
-                }}
-              />
+              <button className="setting" onClick={connections}>
+                <KeyRound />
+                <span className="fill">AI connections</span>
+                <ChevronRight />
+              </button>
+              <RouteSettings rules={rules} save={save} links={links} />
               <div className="providerSettings">
                 <div className="setting">
                   <MessagesSquare />

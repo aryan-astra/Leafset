@@ -1,5 +1,5 @@
 import { AlignLeft, Radical, Feather, ArrowUpRight, MessagesSquare } from 'lucide-react'
-import { classify, writingRequest, onDevice, packagePrompt, type Route } from './routing'
+import { classify, writingRequest, onDevice, packagePrompt, type Route, type App } from './routing'
 import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
 import { present } from './inline'
@@ -25,6 +25,7 @@ import type { EditorView } from '@codemirror/view'
 import { diagnostic, type Output } from './compile'
 
 type Request = {
+  credential?: string
   route: Route
   image?: boolean
   proseOnly?: boolean
@@ -92,6 +93,8 @@ export function Assistant({
   } = chat
   const task = classify(question, chatting),
     route = account.rules[task]
+  const link = account.links.find((l) => route === 'Key:' + l.provider)
+  const keyed = route.startsWith('Key:')
   const [note, reply] = useState('')
   const [proposal, review] = useState<Proposal>()
   const [job, confirm] = useState<Request>()
@@ -150,6 +153,10 @@ export function Assistant({
       })
       return
     }
+    if (keyed && (!link?.model || link.expires <= Date.now())) {
+      account.connections()
+      return
+    }
     if (route === 'Connected' && !account.session.sharing) {
       account.connect()
       return
@@ -168,9 +175,11 @@ export function Assistant({
           : { text: '', partial: false }
         confirm({
           route,
-          model: account.model?.slug ?? '',
-          display:
-            route === 'Connected'
+          credential: link?.credential,
+          model: link?.model ?? account.model?.slug ?? '',
+          display: link
+            ? link.provider + ' · ' + link.model
+            : route === 'Connected'
               ? account.model!.displayName
               : route === 'Browser'
                 ? 'On this device'
@@ -219,9 +228,11 @@ export function Assistant({
       proseOnly: !chatting && writingRequest(question) !== question,
       partial: target !== original,
       route,
-      model: account.model?.slug ?? '',
-      display:
-        route === 'Connected'
+      credential: link?.credential,
+      model: link?.model ?? account.model?.slug ?? '',
+      display: link
+        ? link.provider + ' · ' + link.model
+        : route === 'Connected'
           ? account.model!.displayName
           : route === 'Browser'
             ? 'On this device'
@@ -294,6 +305,7 @@ export function Assistant({
                 'ask',
                 {
                   model: j.model,
+                  credential: j.credential,
                   file: j.file,
                   request: j.request,
                   target: j.target,
@@ -322,6 +334,7 @@ export function Assistant({
                 'edit',
                 {
                   model: j.model,
+                  credential: j.credential,
                   file: j.file,
                   request,
                   target: j.target,
@@ -588,8 +601,12 @@ export function Assistant({
           ) : (
             <>
               {route !== 'Connected' ? (
-                <button className="provider" title="AI routing" onClick={account.settings}>
-                  {route === 'Browser' ? 'On device' : route}
+                <button
+                  className="provider"
+                  title={link?.model || 'AI routing'}
+                  onClick={keyed ? account.connections : account.settings}
+                >
+                  {keyed ? route.slice(4) : route === 'Browser' ? 'On device' : route}
                 </button>
               ) : account.session.sharing && account.model ? (
                 <select
@@ -642,10 +659,10 @@ export function Assistant({
             </a>
           </div>
         ))}
-      {job && job.route !== 'Browser' && job.route !== 'Connected' ? (
+      {job && !job.credential && job.route !== 'Browser' && job.route !== 'Connected' ? (
         <Modal title={'Use ' + job.route} close={() => confirm(undefined)}>
           <Handoff
-            app={job.route}
+            app={job.route as App}
             image={!!job.image}
             prompt={job.image ? job.request : packagePrompt(job)}
             chat={!!job.readOnly}
@@ -677,11 +694,13 @@ export function Assistant({
               <p>
                 {job.route === 'Browser'
                   ? 'Review every on-device change before applying.'
-                  : mode === 'Autopilot'
-                    ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
-                    : mode === 'Manual'
-                      ? 'Approve each edit individually.'
-                      : 'Review a batch and choose which edits to apply.'}{' '}
+                  : job.credential
+                    ? 'Review suggested edits before applying them.'
+                    : mode === 'Autopilot'
+                      ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
+                      : mode === 'Manual'
+                        ? 'Approve each edit individually.'
+                        : 'Review a batch and choose which edits to apply.'}{' '}
                 {job.route === 'Connected'
                   ? 'Leafset validates in a separate build and can make up to two repair requests.'
                   : ''}
@@ -698,7 +717,11 @@ export function Assistant({
                 ? 'Runs locally with your installed browser model.'
                 : demo
                   ? 'This preview uses a sample response. No sign-in required.'
-                  : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
+                  : job.credential
+                    ? 'One request goes to ' +
+                      job.route.slice(4) +
+                      '. Your provider may charge for usage.'
+                    : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
             </p>
             <label className="row">
               <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
@@ -706,10 +729,18 @@ export function Assistant({
                 ? 'Use the local model for this request.'
                 : demo
                   ? 'Preview this request locally. No content will be sent.'
-                  : 'I checked my plan allowance and disabled extra credit use.'}
+                  : job.credential
+                    ? 'Use my API account for this request.'
+                    : 'I checked my plan allowance and disabled extra credit use.'}
             </label>
             <button className="primary submit" disabled={!allowed} onClick={() => send(job)}>
-              {job.route === 'Browser' ? 'Run locally' : demo ? 'Simulate response' : 'Send to ChatGPT'}{' '}
+              {job.route === 'Browser'
+                ? 'Run locally'
+                : demo
+                  ? 'Simulate response'
+                  : job.credential
+                    ? 'Send to ' + job.route.slice(4)
+                    : 'Send to ChatGPT'}{' '}
               <ArrowUp />
             </button>
           </Modal>

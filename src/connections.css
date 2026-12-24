@@ -1,0 +1,56 @@
+.connectStack,
+.connectStack label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.connectStack label {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.connectStack small,
+.connectStack p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.connectStack input,
+.connectStack select,
+.connectStack > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+.connectStack input {
+  padding: 0 12px;
+}
+.connectStack small[role='alert'] {
+  color: #ffac9a;
+}
+.connectStack small svg {
+  height: 1em;
+  width: 1em;
+  vertical-align: -0.1em;
+}
+button.setting {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: inherit;
+}
+button.setting svg:last-child {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.connectStack .row {
+  flex-wrap: wrap;
+}
+.connectStack a {
+  overflow-wrap: anywhere;
+}
