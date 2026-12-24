@@ -7,7 +7,7 @@ import {
   type Files,
   type SharedState,
 } from './project.ts'
-import type { Note } from './WritingRoom'
+import type { Note } from './project.ts'
 
 type Entry = Y.Map<unknown>
 export type SharedFields = Pick<Project, 'name' | 'files' | 'comments' | 'main' | 'engine'>

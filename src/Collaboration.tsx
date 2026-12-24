@@ -3,7 +3,7 @@ import { useState, type RefObject } from 'react'
 import type { EditorView } from '@codemirror/view'
 import { createPortal } from 'react-dom'
 import { Users, MessageSquareText, Check } from 'lucide-react'
-import type { Note } from './WritingRoom'
+import type { Note } from './project'
 import { Modal } from './Library'
 import { type Project } from './project'
 type Props = {

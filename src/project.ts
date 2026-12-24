@@ -1,3 +1,4 @@
+export type Note = { id: string; author: string; line: number; quote: string; body: string }
 export type Contents = string | Uint8Array
 export type Files = Record<string, Contents>
 export type Engine = 'pdfLaTeX' | 'XeLaTeX' | 'LuaLaTeX'
@@ -5,7 +6,7 @@ export type Snapshot = { files: Files; main: string; engine: Engine }
 export type SharedState = { id: string; updates: Uint8Array[]; lastWriter: string; lastSync?: number }
 export type Project = Snapshot & {
   shared?: SharedState
-  comments?: Record<string, import('./WritingRoom').Note[]>
+  comments?: Record<string, Note[]>
   id: string
   name: string
   created: number
