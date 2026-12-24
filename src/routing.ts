@@ -101,8 +101,9 @@ export function savedRules(): Rules {
           ? !['ChatGPT', 'Gemini', 'Grok'].includes(r)
           : !Object.hasOwn(apps, r) &&
             r !== 'Browser' &&
-            r !== 'Connected' &&
-            !providers.some((p) => r === 'Key:' + p)
+            // A hosted page reload closes its pairing window. Do not present
+            // the old local plan or API connection as still available.
+            (hosted || (r !== 'Connected' && !providers.some((p) => r === 'Key:' + p)))
       )
         continue
       result[key] = r
