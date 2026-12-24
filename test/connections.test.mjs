@@ -169,7 +169,10 @@ test('Local models are discovered and served only by the chosen loopback server'
           ...(url.includes(':11434') ? [{ id: 'example:cloud' }] : []),
         ],
       })
-    assert.equal(JSON.parse(o.body).model, 'example/local:latest')
+    const { model, response_format } = JSON.parse(o.body)
+    assert.equal(model, 'example/local:latest')
+    assert.equal(response_format.type, 'json_schema')
+    assert.deepEqual(response_format.json_schema.schema.required, ['note', 'edits'])
     return Response.json({ choices: [{ message: { content: '<think>reasoning</think>answer' } }] })
   })
   for (const provider of ['Ollama', 'LM Studio']) {

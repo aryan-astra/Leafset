@@ -15,6 +15,30 @@ const bases = {
 const custom = process.env.LEAFSET_COMPATIBLE_URL
 if (custom && /^https:\/\//.test(custom)) bases.Compatible = custom.replace(/\/+$/, '')
 const sonarModels = ['sonar', 'sonar-pro', 'sonar-reasoning-pro', 'sonar-deep-research']
+const reviewFormat = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'leafset_review',
+    strict: true,
+    schema: {
+      type: 'object',
+      properties: {
+        note: { type: 'string' },
+        edits: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { before: { type: 'string' }, after: { type: 'string' } },
+            required: ['before', 'after'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['note', 'edits'],
+      additionalProperties: false,
+    },
+  },
+}
 export function isLocal(provider) {
   return provider === 'Ollama' || provider === 'LM Studio'
 }
@@ -168,7 +192,9 @@ export async function complete(link, model, system, input, signal) {
           .join('')
       : content
   }
-  if (provider === 'Claude') {
+  if (isLocal(provider)) {
+    body.response_format = reviewFormat
+  } else if (provider === 'Claude') {
     path = '/messages'
     body = { model, system, messages: [user], max_tokens: 4096 }
     extract = (r) =>
