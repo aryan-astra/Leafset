@@ -88,7 +88,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [query, filter] = useState('')
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
-  const [grid, view] = useState(localStorage.view !== 'list')
+  const [grid, view] = useState(localStorage.projectLayout === 'grid')
   const [sort, order] = useState('Last edited')
   const file = useRef<HTMLInputElement>(null),
     folder = useRef<HTMLInputElement>(null)
@@ -292,50 +292,57 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           </div>
         ) : (
           <>
-            <div className="row shelfTitle">
-              <h1>{section}</h1>
-              <span className="fill" />
-              <button className="outline" onClick={() => start('Import')}>
-                <ArrowUpFromLine />
-                Import
-              </button>
-              <button className="primary" aria-label="New project" onClick={() => start('New project')}>
-                <Plus />
-                New<span className="wide">project</span>
-              </button>
-            </div>
-            <div className="row shelfTools">
-              <label className="row search">
-                <Search />
-                <input
-                  aria-label="Find a project"
-                  placeholder="Search"
-                  title="Find a project or file"
-                  type="search"
-                  value={query}
-                  onChange={(e) => filter(e.target.value)}
-                />
-              </label>
-              <span className="fill" />
-              <select value={sort} onChange={(e) => order(e.target.value)} aria-label="Sort projects">
-                {['Last edited', 'Created', 'Name'].map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-              <div className="switch row">
-                {[List, LayoutGrid].map((Icon, i) => (
-                  <button
-                    key={i}
-                    aria-pressed={grid === !!i}
-                    aria-label={i ? 'Gallery' : 'List'}
-                    onClick={() => {
-                      view(!!i)
-                      localStorage.view = i ? 'grid' : 'list'
-                    }}
-                  >
-                    <Icon />
-                  </button>
-                ))}
+            <div className="libraryTools">
+              <div className="row shelfTitle">
+                <h1>{section}</h1>
+                <span className="tally">{shown.length}</span>
+                <span className="fill" />
+                <button className="outline" onClick={() => start('Import')}>
+                  <ArrowUpFromLine />
+                  Import
+                </button>
+                <button
+                  className="primary"
+                  aria-label="New project"
+                  onClick={() => start('New project')}
+                >
+                  <Plus />
+                  New<span className="wide">project</span>
+                </button>
+              </div>
+              <div className="row shelfTools">
+                <label className="row search">
+                  <Search />
+                  <input
+                    aria-label="Find a project"
+                    placeholder="Search projects or files"
+                    title="Find a project or file"
+                    type="search"
+                    value={query}
+                    onChange={(e) => filter(e.target.value)}
+                  />
+                </label>
+                <span className="fill" />
+                <select value={sort} onChange={(e) => order(e.target.value)} aria-label="Sort projects">
+                  {['Last edited', 'Created', 'Name'].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <div className="switch row">
+                  {[List, LayoutGrid].map((Icon, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={grid === !!i}
+                      aria-label={i ? 'Gallery' : 'List'}
+                      onClick={() => {
+                        view(!!i)
+                        localStorage.projectLayout = i ? 'grid' : 'list'
+                      }}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="scroll">
@@ -432,7 +439,6 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             </div>
           </>
         )}
-        <p className="localNote">Projects stay in this browser. Export a ZIP to keep a backup.</p>
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>
@@ -516,6 +522,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 Project name
                 <input
                   autoFocus
+                  onFocus={(e) => e.target.select()}
                   maxLength={90}
                   value={name}
                   placeholder={template}

@@ -81,8 +81,6 @@
     gap: 2px;
   }
   .recent h2 {
-    color: #aaa9ad;
-    font-size: 12px;
     letter-spacing: 0;
     font-weight: 460;
     padding: 9px 9px 4px;
@@ -104,35 +102,35 @@
   }
 }
 .shelf {
-  width: min(1150px, 100%);
+  width: 100%;
+  container-type: inline-size;
   margin: 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: clamp(30px, 8vh, 86px) clamp(24px, 5vw, 72px) 0;
+  padding: 22px clamp(18px, 2.1vw, 38px) 12px;
   animation: appear 0.25s var(--ease);
 }
 .shelf.fresh {
-  padding-top: 0;
+  padding-top: 22px;
   overflow-y: auto;
 }
 .fresh .empty {
-  margin-block: auto;
-  padding: 20px 0;
+  max-width: 960px;
+  padding: 5px 0;
 }
 .shelfTitle {
-  margin-bottom: 30px;
+  margin-bottom: 16px;
 }
 .shelfTitle h1 {
-  font:
-    normal clamp(34px, 3vw, 46px)/1.14 Georgia,
-    serif;
+  font: 560 22px/1.3 var(--sans);
   letter-spacing: -0.048em;
 }
 .shelfTitle button {
-  border-radius: 10px;
-  min-height: 36px;
+  border-radius: 9px;
+  min-height: 32px;
+  font-size: 12.5px;
 }
 .shelfTitle button .wide {
   margin-left: -4px;
@@ -143,7 +141,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: clamp(145px, 21vh, 240px);
+  min-height: 70px;
   overflow: hidden;
   margin-bottom: 16px;
 }
@@ -151,8 +149,8 @@
   mask-image: linear-gradient(90deg, transparent 18%, #000 60%);
 }
 .vista p {
-  margin-top: 12px;
-  font-size: 14px;
+  margin-top: 6px;
+  font-size: 13px;
 }
 .star {
   color: #a8a9ae;
@@ -237,7 +235,7 @@
   height: 104%;
   width: auto;
   max-width: 78%;
-  transform: translateY(19%) rotate(-4deg);
+  transform: translateY(16%);
   box-shadow:
     0 0 0 1px #ffffff20,
     0 10px 36px #0005,
@@ -253,12 +251,6 @@
 .openProject:hover .cover {
   background-color: #28282b;
   border-color: #ffffff36;
-}
-.templateGrid button:hover .paper,
-.openProject:hover .cover > * {
-  transform: translateY(10%) rotate(0);
-  background: #fffcf7;
-  opacity: 1;
 }
 .templateGrid button.chosen .specimen {
   border-color: #e6d7c1;
@@ -291,8 +283,8 @@ dialog .specimen {
 }
 .dropzone {
   width: 100%;
-  margin-top: 32px;
-  padding: 21px 24px;
+  margin-top: 20px;
+  padding: 16px;
   border: 1px dashed #45454a;
   background: #ffffff02;
   border-radius: 11px;
@@ -423,7 +415,7 @@ dialog .specimen {
   min-width: 0;
   flex: 1;
   justify-content: flex-start;
-  padding: 10px;
+  padding: 7px 10px;
   text-align: left;
   gap: 14px;
 }
@@ -433,7 +425,11 @@ dialog .specimen {
 .columnHead,
 .list .openProject {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 9% 17% 17%;
+  grid-template-columns: minmax(0, 1fr) clamp(52px, 9%, 112px) clamp(94px, 17%, 208px) clamp(
+      94px,
+      17%,
+      208px
+    );
   gap: 12px;
   align-items: center;
 }
@@ -441,7 +437,7 @@ dialog .specimen {
   color: var(--dim);
   font-size: 11.5px;
   font-weight: 530;
-  padding: 9px 82px 9px 10px;
+  padding: 8px 76px 8px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   border-radius: 7px;
@@ -450,8 +446,8 @@ dialog .specimen {
   z-index: 1;
 }
 .list .cover {
-  width: 32px;
-  height: 41px;
+  width: 25px;
+  height: 32px;
   overflow: hidden;
   position: absolute;
   left: 10px;
@@ -464,8 +460,8 @@ dialog .specimen {
   gap: 3px;
 }
 .list .meta {
-  padding-left: 48px;
-  min-height: 43px;
+  padding-left: 37px;
+  min-height: 34px;
   justify-content: center;
 }
 .meta strong {
@@ -560,7 +556,7 @@ dialog .specimen {
     margin-top: 12px;
   }
   .shelf h1 {
-    font-size: 28px;
+    font-size: 22px;
   }
   .shelfTitle {
     margin-bottom: 16px;
@@ -615,11 +611,11 @@ dialog .specimen {
     font-size: 12px;
   }
   .shelf h1 {
-    font-size: 26px;
+    font-size: 20px;
     letter-spacing: -0.9px;
   }
   .fresh .shelfTitle h1 {
-    font-size: clamp(24px, 6.4vw, 30px);
+    font-size: 22px;
   }
   .templateGrid,
   .gallery {
@@ -705,5 +701,122 @@ dialog .specimen {
     min-height: 0;
     overflow: auto;
     grid-auto-rows: min-content;
+  }
+}
+.tally {
+  color: #999ba1;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: #ffffff0a;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.columnHead > span:first-child {
+  padding-left: 37px;
+}
+.list .project > :is(.star, .more) {
+  flex: 0 0 30px;
+  width: 30px;
+}
+.project .openProject:active {
+  transform: none;
+}
+.list .project:hover {
+  background: #ffffff08;
+  border-radius: 8px;
+}
+.shelf .search {
+  height: 32px;
+  border: 1px solid #ffffff12;
+  border-radius: 9px;
+  background: #ffffff06;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.shelf .search:focus-within {
+  background: #ffffff09;
+  border-color: #ffffff40;
+}
+.shelf .search input[type='search'] {
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+  padding: 5px 0;
+  outline: none;
+  box-shadow: none;
+}
+.shelfTools .switch {
+  background: #ffffff06;
+  border: 0;
+  border-radius: 9px;
+  padding: 3px;
+}
+.shelfTools .switch button {
+  padding: 5px 7px;
+}
+.shelfTools .switch button[aria-pressed='true'] {
+  background: #ffffff14;
+  box-shadow: 0 1px 2px #0003;
+}
+@container (min-width:825px) {
+  .libraryTools {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 18px;
+  }
+  .libraryTools .shelfTitle {
+    display: contents;
+  }
+  .libraryTools .shelfTitle .fill,
+  .shelfTools .fill {
+    display: none;
+  }
+  .libraryTools .shelfTitle h1 {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+  .tally {
+    display: none;
+  }
+  .libraryTools .shelfTools {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    gap: 9px;
+  }
+  .libraryTools .shelfTools .search {
+    width: clamp(200px, 22cqw, 310px);
+  }
+  .libraryTools .shelfTitle .outline {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .libraryTools .shelfTitle .primary {
+    grid-column: 4;
+    grid-row: 1;
+    margin-left: -7px;
+  }
+}
+@container (max-width:520px) {
+  .tally {
+    display: none;
+  }
+  .shelfTitle .wide {
+    display: none;
+  }
+}
+@container (max-width:360px) {
+  .shelf .search input::placeholder {
+    color: transparent;
+  }
+  .shelf .search:focus-within {
+    width: 100%;
+  }
+  .shelfTools:has(input:focus) :is(.switch, select) {
+    display: none;
   }
 }
