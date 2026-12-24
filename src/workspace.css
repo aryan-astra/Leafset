@@ -1439,3 +1439,63 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 .buildIndicator .pageTurn {
   font-size: 8px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .turns > div:last-child,
+  .record,
+  .editing.conversation .chatIntro,
+  .outlineTree[open] .outlineItem,
+  .answer,
+  .buildIndicator {
+    animation: slideContent 0.23s var(--ease);
+  }
+  @keyframes slideContent {
+    from {
+      opacity: 0;
+      translate: 0 3px;
+    }
+  }
+  .composer .send {
+    transition:
+      background-color 0.18s,
+      scale 0.18s var(--ease),
+      opacity 0.18s;
+  }
+  .composer .send:enabled:hover {
+    scale: 1.06;
+  }
+  .composer .send:disabled {
+    scale: 0.95;
+  }
+  .openTabs .tab {
+    transition:
+      background-color 0.18s,
+      color 0.18s;
+  }
+}
+@media (max-width: 850px) {
+  .studio .phoneNav {
+    position: relative;
+    isolation: isolate;
+  }
+  .studio .phoneNav:before {
+    content: '';
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: calc((100% - 10px) / 3);
+    background: #37383b;
+    border-radius: 7px;
+    z-index: -1;
+    box-shadow: 0 2px 3px #0002;
+    transition: translate 0.23s var(--ease);
+  }
+  .studio .phoneNav:has(button:nth-child(2).active):before {
+    translate: calc(100% + 2px) 0;
+  }
+  .studio .phoneNav:has(button:nth-child(3).active):before {
+    translate: calc(200% + 4px) 0;
+  }
+  .studio .phoneNav button.active {
+    background: transparent;
+    box-shadow: none;
+  }
+}

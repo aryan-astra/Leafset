@@ -110,7 +110,6 @@
   flex-direction: column;
   flex: 1;
   padding: 22px clamp(18px, 2.1vw, 38px) 12px;
-  animation: appear 0.25s var(--ease);
 }
 .shelf.fresh {
   padding-top: 22px;
@@ -393,7 +392,7 @@ dialog .specimen {
 }
 .list,
 .gallery {
-  animation: appear 0.2s var(--ease);
+  animation: shelfFade 0.18s ease-out;
 }
 .project {
   position: relative;
@@ -808,5 +807,76 @@ dialog .specimen {
   }
   .shelfTools:has(input:focus) :is(.switch, select) {
     display: none;
+  }
+}
+@keyframes shelfFade {
+  from {
+    opacity: 0;
+  }
+}
+.library .switch {
+  position: relative;
+  isolation: isolate;
+}
+.library .switch:before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 4px);
+  border-radius: 6px;
+  background: #ffffff14;
+  box-shadow: 0 1px 2px #0003;
+  z-index: -1;
+  transition: translate 0.23s var(--ease);
+}
+.library .switch:has(button:last-child[aria-pressed='true']):before {
+  translate: calc(100% + 2px) 0;
+}
+.library .switch button[aria-pressed='true'] {
+  background: transparent;
+  box-shadow: none;
+}
+.library nav button,
+.recent button {
+  transition:
+    background-color 0.17s,
+    color 0.17s;
+}
+.star[aria-pressed='true'] svg,
+.chosenTick {
+  animation: stamp 0.23s var(--ease);
+}
+@keyframes stamp {
+  from {
+    scale: 0.75;
+    opacity: 0.6;
+  }
+  65% {
+    scale: 1.09;
+  }
+}
+@media (min-width: 851px) {
+  .library nav {
+    position: relative;
+    isolation: isolate;
+  }
+  .library nav:before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc((100% - 6px) / 3);
+    z-index: -1;
+    background: #ffffff10;
+    border-radius: 9px;
+    transition: translate 0.24s var(--ease);
+  }
+  .library nav:has(button:nth-child(2)[aria-pressed='true']):before {
+    translate: 0 calc(100% + 3px);
+  }
+  .library nav:has(button:nth-child(3)[aria-pressed='true']):before {
+    translate: 0 calc(200% + 6px);
+  }
+  .library nav button[aria-pressed='true'] {
+    background: transparent;
   }
 }

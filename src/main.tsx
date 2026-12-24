@@ -2,6 +2,7 @@ import { PageTurn } from './PreviewArt'
 import { demo } from './mode'
 import { Sky } from './Sky'
 import { useState, useEffect, lazy, Suspense } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
@@ -34,6 +35,15 @@ export type Account = {
   session: Session
   connect: () => void
   settings: () => void
+}
+// Keep navigation immediate when transitions are unavailable or motion is reduced.
+function navigate(direction: 'forward' | 'back', render: () => void) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    render()
+    return
+  }
+  document.documentElement.dataset.direction = direction
+  document.startViewTransition(() => flushSync(render))
 }
 function App() {
   const [screen, set] = useState(
@@ -101,12 +111,14 @@ function App() {
   }, [])
   function enter() {
     if (!demo) sessionStorage.inside = 'yes'
-    set('library')
-    show('')
+    navigate('forward', () => {
+      set('library')
+      show('')
+    })
   }
   function home() {
     if (!demo) sessionStorage.removeItem('inside')
-    set('welcome')
+    navigate('back', () => set('welcome'))
   }
   async function signIn() {
     wait(true)
@@ -154,12 +166,18 @@ function App() {
             account={account}
             back={async () => {
               await reload()
-              open(undefined)
+              navigate('back', () => open(undefined))
             }}
           />
         </Suspense>
       ) : screen === 'library' ? (
-        <Library projects={projects} reload={reload} account={account} open={open} home={home} />
+        <Library
+          projects={projects}
+          reload={reload}
+          account={account}
+          open={(p) => navigate('forward', () => open(p))}
+          home={home}
+        />
       ) : (
         <main className="welcome screen">
           <Sky />
