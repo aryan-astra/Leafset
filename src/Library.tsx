@@ -473,16 +473,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                   />
                 </label>
                 <span className="fill" />
-                <button
-                  className="selectProjects"
-                  aria-label="Select projects"
-                  aria-pressed={selection.active}
-                  title="Select projects"
-                  disabled={!shown.length || busy}
-                  onClick={() => (selection.active ? selection.reset() : selection.selectAll(true))}
-                >
-                  <ListChecks />
-                </button>
+
                 <select value={sort} onChange={(e) => order(e.target.value)} aria-label="Sort projects">
                   {['Last edited', 'Created', 'Name'].map((s) => (
                     <option key={s}>{s}</option>
@@ -508,16 +499,18 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             <div className={selection.active ? 'scroll selecting' : 'scroll'}>
               {(!grid || selection.active) && shown.length > 0 && (
                 <div className={grid ? 'columnHead galleryHeading' : 'columnHead'}>
-                  <button
-                    className="allProjects"
-                    aria-label={selection.all ? 'Deselect all' : 'Select all'}
-                    aria-pressed={selection.all}
-                    disabled={busy}
-                    title={selection.all ? 'Deselect all' : 'Select all'}
-                    onClick={() => selection.selectAll(selection.all)}
-                  >
-                    {selection.all ? <SquareCheck /> : count ? <SquareMinus /> : <Square />}
-                  </button>
+                  {selection.active && (
+                    <button
+                      className="allProjects"
+                      aria-label={selection.all ? 'Deselect all' : 'Select all'}
+                      aria-pressed={selection.all}
+                      disabled={busy}
+                      title={selection.all ? 'Deselect all' : 'Select all'}
+                      onClick={() => selection.selectAll(selection.all)}
+                    >
+                      {selection.all ? <SquareCheck /> : <SquareMinus />}
+                    </button>
+                  )}
                   <span>{grid ? 'Select all' : 'Name'}</span>
                   {!grid && (
                     <>
@@ -598,6 +591,11 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                             },
                           },
                           { name: 'Duplicate', icon: <Copy />, run: () => batch('duplicate', [p]) },
+                          {
+                            name: 'Select',
+                            icon: <ListChecks />,
+                            run: () => selection.toggle(p.id, false),
+                          },
                           { name: 'Export source ZIP', icon: <Download />, run: () => zipProject(p) },
                           {
                             name: 'Delete',

@@ -22,11 +22,11 @@ export function useProjectSelection(shown: Project[], busy: boolean) {
       else next.add(id)
       anchor.current = id
     }
-    setIds(next)
+    setIds(next.size ? next : null)
   }
   function selectAll(clear = false) {
     anchor.current = ''
-    setIds(new Set(clear ? [] : shown.map((p) => p.id)))
+    setIds(clear || !shown.length ? null : new Set(shown.map((p) => p.id)))
   }
   useEffect(() => {
     if (!ids || busy) return
@@ -46,5 +46,13 @@ export function useProjectSelection(shown: Project[], busy: boolean) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [ids, busy, shown])
-  return { active: !!ids, items, all, has: (id: string) => !!ids?.has(id), reset, toggle, selectAll }
+  return {
+    active: items.length > 0,
+    items,
+    all,
+    has: (id: string) => !!ids?.has(id),
+    reset,
+    toggle,
+    selectAll,
+  }
 }

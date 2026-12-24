@@ -874,22 +874,6 @@ dialog .specimen {
     background: transparent;
   }
 }
-.shelfTools .selectProjects {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  padding: 0;
-  color: var(--muted);
-  border-radius: 10px;
-}
-.selectProjects svg {
-  width: 18px;
-  height: 18px;
-}
-.selectProjects[aria-pressed='true'] {
-  color: white;
-  background: #ffffff16;
-}
 .pickProject {
   position: absolute;
   left: 6px;
@@ -995,9 +979,7 @@ dialog .specimen {
   grid-template-columns: 1fr;
   margin-bottom: 10px;
 }
-.libraryTools:has(.batchBar) .selectProjects {
-  display: none;
-}
+
 @container (min-width:1420px) {
   .batchBar button span {
     display: inline;
