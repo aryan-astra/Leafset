@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { ArrowUpRight, Check, KeyRound, LogOut } from 'lucide-react'
 import { api } from './changes'
 import { demo } from './mode'
+import { DeviceLink, useDevice } from './DeviceLink'
 import { hosted } from './hosted'
 import {
   connectionLabel,
@@ -25,6 +26,7 @@ export function refreshConnectionStatus() {
 }
 
 export function useConnections() {
+  const paired = useDevice('models')
   const [links, update] = useState<Link[]>(() => {
     if (hosted || demo) return []
     try {
@@ -65,9 +67,12 @@ export function useConnections() {
       // Connections still work with storage blocked.
     }
   }, [links])
+  useEffect(() => {
+    if (hosted && !paired) update([])
+  }, [paired])
   const handles = links.map((link) => link.credential).join(',')
   useEffect(() => {
-    if (hosted || demo || !handles) return
+    if ((hosted && !paired) || demo || !handles) return
     const credentials = handles.split(',')
     let active: AbortController | undefined
     async function restore(event?: Event) {
@@ -119,7 +124,7 @@ export function useConnections() {
       window.removeEventListener(linkChange, restore)
       window.removeEventListener('leafset:refresh-catalog', restore)
     }
-  }, [handles])
+  }, [handles, paired])
   return [links, update] as const
 }
 
@@ -169,7 +174,7 @@ export function Authorize({
       setURL(flow.url)
       while (!signal.aborted) {
         await new Promise((resolve) => setTimeout(resolve, 1300))
-        const result = await api('auth-result', { ticket }, signal)
+        const result = await api('auth-result', { ticket, storage: google }, signal)
         if (!result.waiting) {
           ticket = ''
           done(result)
@@ -179,7 +184,7 @@ export function Authorize({
     } catch (e) {
       if (!signal.aborted) warn((e as Error).message)
     } finally {
-      if (ticket) void api('stop-auth', { ticket }).catch(() => {})
+      if (ticket) void api('stop-auth', { ticket, storage: google }).catch(() => {})
       setURL('')
       wait(false)
     }
@@ -247,6 +252,7 @@ export function Connections({
   proceed?: () => void
   initial?: string
 }) {
+  const linked = useDevice('models')
   function assigned(provider: string) {
     const chat = rules.Chat === 'Key:' + provider,
       edit = rules.Edit === 'Key:' + provider
@@ -363,7 +369,7 @@ export function Connections({
       <p>
         {demo
           ? 'Preview connections use sample replies. Keys stay disabled here.'
-          : 'Connect your API account or a local model server. Keys stay in server memory and expire after an hour of inactivity.'}
+          : 'Connect your API account or a local model server. Keys stay in local server memory and expire after an hour of inactivity.'}
       </p>
       <label>
         Provider
@@ -401,7 +407,9 @@ export function Connections({
           </button>
         </div>
       )}
-      {current && status !== 'Reconnect' ? (
+      {hosted && !linked ? (
+        <DeviceLink kind="models" label={'Connect to use ' + provider} />
+      ) : current && status !== 'Reconnect' ? (
         <>
           {!demo && status !== 'Checking…' && (
             <button className="outline" disabled={busy} onClick={() => void checkConnection(current)}>

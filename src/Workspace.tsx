@@ -159,13 +159,7 @@ export default function Workspace({
         switchPanel('PDF')
         expand(v === 'expand' && !mobile())
       } else if (v === 'files' || v === 'hide files') toggle(v === 'files')
-      else if (hosted && (v === 'ai connections' || v === 'agent')) {
-        account.projectSettings(latest.current)
-        return (
-          'Opened Settings. See the local setup guide for ' +
-          (v === 'agent' ? 'MCP.' : 'API connections.')
-        )
-      } else if (v === 'ai connections') account.connections(undefined, latest.current)
+      else if (v === 'ai connections') account.connections(undefined, latest.current)
       else if (v === 'comments' || v === 'collaborate')
         showCollaboration(v === 'comments' ? 'Comments' : 'Collaborate')
       else
@@ -920,7 +914,7 @@ export default function Workspace({
       />
       {dialog && (
         <Modal title={dialog} close={() => show('')}>
-          {!hosted && dialog === 'Local agent' && agent.controls}
+          {dialog === 'Local agent' && agent.controls}
           {dialog === 'Project settings' && (
             <>
               <label>
@@ -963,12 +957,10 @@ export default function Workspace({
                   <Settings2 />
                   Editor and AI settings
                 </button>
-                {!hosted && (
-                  <button onClick={() => show('Local agent')}>
-                    <Cable />
-                    Local agent · MCP{agent.enabled ? ' · On' : ''}
-                  </button>
-                )}
+                <button onClick={() => show('Local agent')}>
+                  <Cable />
+                  Local agent · MCP{agent.enabled ? ' · On' : ''}
+                </button>
                 <button onClick={() => show('Build log')}>
                   <Files />
                   Build log

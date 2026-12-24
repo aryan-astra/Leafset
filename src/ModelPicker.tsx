@@ -95,7 +95,7 @@ export function ModelPicker({
   const effort = chatgpt ? account.effort : connectedLink?.effort
   const caption = model
     ? `${provider} · ${model}${effort ? ' · ' + effortLabel(effort) : ''}`
-    : hosted && route !== 'Browser'
+    : hosted && !keyed && !chatgpt && route !== 'Browser'
       ? provider + ' · copy prompt'
       : provider
   const signIn = chatgpt && !account.session.sharing

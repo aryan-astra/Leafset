@@ -1,5 +1,18 @@
 # Leafset connections and evidence
 
+## Connect the web edition to this computer
+
+On [Leafset](https://leafset.pages.dev), **Continue with ChatGPT** and **Continue with Claude** let you open the provider’s site and choose it for questions and edits. Review and copy the prompt there, then paste the reply into Leafset. Signing in on the provider’s site alone grants Leafset no account access. **Continue locally** opens your library without changing your routing choices.
+
+For direct connections, [run the latest local build](local-setup.md#run-the-prepared-copy) at `http://127.0.0.1:4173` on the same computer. Open the connection in your web tab, allow the pop-up and check its address before approving it. Keep the window open. Your project stays in the web library.
+
+- **ChatGPT** → **Connect my ChatGPT plan** opens the local sign-in prompt. The local service manages plan authorization. To remove its saved sign-in, disconnect in the local edition.
+- **Claude** → **Use Claude API key** or **Settings → AI connections** lets you connect your own provider after approval. A Claude API key has separate billing from a Claude subscription.
+- **Settings → Storage** connects Google Drive, Dropbox or OneDrive. You can still pick a folder without pairing.
+- **Project settings → Local agent · MCP** requires both device approval and enabling access for that project.
+
+The browser pairs only the requesting tab and its local window. The web tab handles keys and tokens you type and sends them to the local window through a browser message channel. Cloudflare does not receive them. Each window grants a separate permission. Close it or select Disconnect there to end access. Reloading the web tab requires pairing again. Reconnect and resume cloud backups after a disconnection.
+
 ## What runs in this pilot
 
 Choose **Settings → AI routing**. Questions and edits have separate destinations. Image requests use a separate prompt handoff. The user-authorized ChatGPT connection uses the local ChatGPT DevKit. It retrieves available models for the session and checks the selected slug again before inference. The page receives connection state, plan-sharing status, a numeric portrait seed when a profile is available, model names and model identifiers. Leafset combines that seed with a random browser-local value to draw a mathematical portrait. Each browser profile remembers the chosen variation locally. The page receives no name, email address or raw profile ID. The adapter consumes generated text. It does not receive a reliable plan balance, remaining messages, token history or monthly usage. Use [ChatGPT usage](https://chatgpt.com/settings/usage) for account limits. Leave paid overages disabled.

@@ -33,7 +33,11 @@ await writeFile(
 )
 await writeFile(
   join(outDir, '_routes.json'),
-  JSON.stringify({ version: 1, include: ['/api/insights', '/api/repository'], exclude: [] }),
+  JSON.stringify({
+    version: 1,
+    include: ['/api/insights', '/api/repository', '/api/literature'],
+    exclude: [],
+  }),
 )
 await copyFile('scripts/pages-headers.txt', join(outDir, '_headers'))
 const stars = await readStars()

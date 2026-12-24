@@ -189,14 +189,25 @@ export function Policies({ privacy }: { privacy: boolean }) {
             <p>
               Review each request before sending it to a model. The selected service receives the
               displayed text and instructions. Check your provider’s retention and usage policies. In the
-              web edition, copying a prompt lets you choose where to share it. Literature links open
-              external catalogs. The desktop server can submit search queries to the selected catalog.
+              web edition, you can also copy the prompt and share it yourself.
             </p>
             <p>
-              In the local edition, API keys stay in local server memory and go to the provider you
-              choose. This tab remembers temporary connection handles. Windows protects saved ChatGPT
-              credentials. A local agent you authorize can access the shared project while the connection
-              is enabled. Its own settings determine where it processes your data.
+              You can pair a web tab with Leafset on this computer. Approve each type of access in the
+              local window. The web tab passes the keys, storage tokens, requests or backups you provide
+              directly to that window. These transfers stay off Leafset’s hosting servers. The local
+              server holds API keys in memory and sends them to the selected provider. Windows protects
+              saved ChatGPT credentials. Closing the local window ends access for that tab. To sign out
+              of a saved ChatGPT connection, disconnect in local Settings.
+            </p>
+            <p>
+              A local agent you authorize can access the shared project while the connection is enabled.
+              The agent’s settings determine where it processes your data.
+            </p>
+            <h2>Literature search</h2>
+            <p>
+              Pressing Search sends your query to Crossref or arXiv. In the web edition, a Leafset
+              function on Cloudflare forwards the query. The function does not save it in the diagnostics
+              database. Review the search box before submitting.
             </p>
             <h2>Sharing with other people</h2>
             <p>
@@ -225,8 +236,8 @@ export function Policies({ privacy }: { privacy: boolean }) {
           <>
             <p>
               Leafset is a browser workspace for writing, reviewing and compiling documents. The web
-              edition runs on Cloudflare. The local edition adds integrations that depend on a desktop
-              server. Keep backup copies and check your final output.
+              edition runs on Cloudflare. You can authorize a local Leafset window for integrations that
+              need a desktop server. Keep backup copies and check your final output.
             </p>
             <h2>Your work</h2>
             <p>

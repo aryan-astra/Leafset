@@ -346,12 +346,21 @@ footer {
   color: #bcbab7;
   font-size: 14px;
 }
-.welcome a.guest {
-  display: inline-flex;
+.connectStack a.providerVisit {
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  min-height: 44px;
-  margin-top: 8px;
+  border-radius: var(--radius, 12px);
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 40px;
+  background: var(--text, #f1efeb);
+  color: #111;
+  text-decoration: none;
+}
+.connectStack a.providerVisit:hover {
+  opacity: 0.9;
 }
 footer {
   justify-content: center;

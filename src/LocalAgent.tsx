@@ -7,6 +7,8 @@ import type { Output } from './compile'
 import { Modal } from './Library'
 import { demo } from './mode'
 import { hosted } from './hosted'
+import { localOrigin } from './device'
+import { useDevice, DeviceLink } from './DeviceLink'
 type Link = { handle: string; token: string }
 type Proposal = { base: Project; candidate: Project; file: string; edit: Edit }
 
@@ -69,14 +71,15 @@ export function useLocalAgent(
   const pending = useRef<Proposal | undefined>(undefined)
   const processing = useRef<AbortController | null>(null)
   const [activity, note] = useState('')
-  const endpoint = location.origin + '/mcp'
+  const paired = useDevice('agent')
+  const endpoint = (hosted ? localOrigin : location.origin) + '/mcp'
   function clear() {
     pending.current = undefined
     show(undefined)
     warn('')
   }
   useEffect(() => {
-    if (hosted || !link) return
+    if (!link) return
     const { handle } = link
     const controller = new AbortController()
     const signal = controller.signal
@@ -154,6 +157,8 @@ export function useLocalAgent(
         <small>
           Use the local server on port 4173 for agent access. The developer preview stays isolated.
         </small>
+      ) : hosted && !paired ? (
+        <DeviceLink kind="agent" label="Connect for MCP" />
       ) : !link ? (
         <button
           className="primary"
