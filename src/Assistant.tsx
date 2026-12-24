@@ -6,7 +6,7 @@ import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { useState, useRef, useEffect } from 'react'
-import { ArrowUp, Paperclip, Square, Check, X, LoaderCircle } from 'lucide-react'
+import { ArrowUp, Plus, Square, Check, X, LoaderCircle } from 'lucide-react'
 import {
   passages,
   apply,
@@ -516,7 +516,7 @@ export function Assistant({
         />
         <div className="row">
           <button title="Add files to project" aria-label="Attach files" onClick={attach}>
-            <Paperclip />
+            <Plus />
           </button>
           <InputTools
             key={chat.current.id}
@@ -558,6 +558,7 @@ export function Assistant({
               {['Manual', 'Assisted', 'Autopilot'].map((m) => (
                 <option
                   key={m}
+                  value={m}
                   data-note={
                     m === 'Manual'
                       ? 'Approve each change'

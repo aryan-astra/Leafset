@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Mic, ImagePlus, Square } from 'lucide-react'
+import { Mic, ScanText, Square } from 'lucide-react'
 import { Modal } from './Library'
 import type { EditorView } from '@codemirror/view'
 
@@ -196,7 +196,7 @@ export function InputTools({
         disabled={disabled}
         onClick={() => (view.current ? show(true) : notify('Open a source file first.'))}
       >
-        <ImagePlus />
+        <ScanText />
       </button>
       <button
         title={listening ? 'Stop dictation' : 'Dictate a message locally'}

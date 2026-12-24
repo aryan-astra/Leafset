@@ -619,20 +619,21 @@ kbd {
   flex-shrink: 0;
 }
 .composer {
-  border-radius: 17px;
-  background: #1b1c1e;
-  border: 1px solid #ffffff1b;
-  padding: 8px 7px 6px;
+  border-radius: 22px;
+  background: #101010;
+  border: 1px solid #ffffff21;
+  padding: 11px 9px 8px;
   flex-shrink: 0;
-  box-shadow: 0 2px 12px #0001;
+  box-shadow:
+    inset 0 1px #ffffff03,
+    0 5px 16px #0003;
   transition:
     border-color 0.2s,
     background 0.2s;
 }
 .composer:focus-within {
-  border-color: #ffffff40;
-  box-shadow: 0 0 0 3px #ffffff04;
-  background: #202123;
+  border-color: #ffffff38;
+  background: #131313;
 }
 .composer small {
   margin-left: 7px;
@@ -650,7 +651,7 @@ kbd {
   padding: 3px 6px;
   outline: 0;
   height: auto;
-  min-height: 29px;
+  min-height: clamp(36px, 5.8dvh, 52px);
   max-height: 14dvh;
   field-sizing: content;
   line-height: 1.5;
@@ -658,18 +659,39 @@ kbd {
   border-radius: 0;
 }
 .composer .row {
-  gap: 2px;
-  color: #cccbd0;
+  gap: 3px;
+  color: #c8c8c8;
 }
 .composer button,
 .composer select {
-  padding: 5px 7px;
-  font-size: 11.8px;
-  gap: 5px;
+  padding: 6px 8px;
+  min-height: 31px;
+  font-size: 12px;
+  gap: 6px;
+  border-radius: 16px;
 }
 .composer select {
-  background: #ffffff07;
-  font-weight: 490;
+  background: transparent;
+  font-weight: 480;
+}
+.composer button[aria-label='Attach files'] {
+  border: 1px solid #ffffff1a;
+  background: #ffffff06;
+  padding: 5px;
+  width: 31px;
+}
+.composer button[aria-label='Attach files'] svg {
+  width: 18px;
+  height: 18px;
+}
+.composer button[aria-label='Attach files']:hover {
+  background: #ffffff15;
+}
+.composer select:open {
+  background: #ffffff0d;
+}
+.composer .modelPicker {
+  color: #bbb;
 }
 .composer select option {
   display: grid;
@@ -688,9 +710,9 @@ kbd {
   grid-row: 1;
 }
 .composer button.send {
-  width: 27px;
-  min-height: 27px;
-  height: 27px;
+  width: 31px;
+  min-height: 31px;
+  height: 31px;
   border-radius: 50%;
   margin-left: 4px;
 }
@@ -1003,7 +1025,7 @@ kbd {
     margin-top: auto;
   }
   .showChat .composer textarea {
-    min-height: 64px;
+    min-height: 70px;
     max-height: 30dvh;
   }
   .showSource .assistant {
@@ -1011,7 +1033,7 @@ kbd {
   }
   .composer textarea {
     font-size: 14px;
-    min-height: 34px;
+    min-height: 42px;
   }
   .composer select,
   .composer button {
@@ -1350,6 +1372,9 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   }
   .composer .row button.send {
     margin-left: auto;
+    width: 29px;
+    min-height: 29px;
+    height: 29px;
   }
 }
 @container (max-width:315px) {
