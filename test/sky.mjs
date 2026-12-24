@@ -29,7 +29,8 @@ try {
         return rotate.call(this, angle)
       }
       CanvasRenderingContext2D.prototype.drawImage = function (source, ...rest) {
-        if (this.canvas.matches('.sky canvas:nth-child(2)') && source.width === 86) {
+        if (this.canvas.matches('.sky canvas:nth-child(2)') && this.burstAngle) {
+          window.skyPaint.shell = { source, matrix: this.getTransform() }
           window.skyPaint.bursts.push({
             x: this.burstOrigin[0],
             y: this.burstOrigin[1],
@@ -116,6 +117,26 @@ try {
       assert.ok((await blueAt(...there)) < next * 0.54, 'The gas must also move at the next position')
       if (process.env.LEAFSET_SHOTS) await page.screenshot({ path: '.cache/sky-gas.png' })
     }
+    async function shellShape() {
+      return page.evaluate(() => {
+        // Measure the gas in the shell's own coordinates, independent of screen drift and age.
+        const { source, matrix } = window.skyPaint.shell
+        const size = source.width
+        const { data } = source.getContext('2d').getImageData(0, 0, size, size)
+        let total = 0,
+          sum = 0,
+          square = 0
+        for (let i = 0; i < size * size; i++) {
+          const x =
+            ((i % size) + 0.5 - size / 2) * matrix.a + (Math.floor(i / size) + 0.5 - size / 2) * matrix.c
+          const light = data[4 * i + 3] * (data[4 * i] + data[4 * i + 2])
+          total += light
+          sum += light * x
+          square += light * x * x
+        }
+        return { center: sum / total, spread: Math.sqrt(square / total - (sum / total) ** 2) }
+      })
+    }
     if (!narrow) {
       await clearedCore()
       await partGalaxy()
@@ -129,6 +150,36 @@ try {
     if (process.env.LEAFSET_SHOTS) {
       await page.waitForTimeout(150)
       await page.screenshot({ path: `.cache/sky-click-${width}.png` })
+    }
+    if (!narrow) {
+      const first = await shellShape()
+      await page.waitForTimeout(320)
+      const still = await shellShape()
+      await page.mouse.move(x + 15, y)
+      await page.waitForTimeout(270)
+      const right = await shellShape()
+      await page.mouse.move(x - 20, y)
+      await page.waitForTimeout(245)
+      const left = await shellShape()
+      await page.mouse.move(x + 175, y)
+      await page.waitForTimeout(180)
+      const away = await shellShape()
+      assert.ok(
+        Math.abs(first.center - still.center) < 0.01,
+        'A resting cursor must leave ignition alone',
+      )
+      assert.ok(
+        right.center < still.center && left.center > still.center,
+        'The plume must part away from the moving cursor',
+      )
+      assert.ok(
+        Math.max(Math.abs(right.spread - still.spread), Math.abs(left.spread - still.spread)) > 0.02,
+        'The shape of the shell must change',
+      )
+      assert.ok(
+        Math.abs(away.center - still.center) < 0.01 && Math.abs(away.spread - still.spread) < 0.01,
+        'The original profile must return once the cursor leaves',
+      )
     }
     await click(x + 36, y + 50)
     await page.waitForFunction(
@@ -156,7 +207,7 @@ try {
     await page.close()
   }
   console.log(
-    'Click and touch novas, star and gas displacement and reduced motion passed at desktop and phone widths',
+    'Click and touch novas, delayed shell bending, star and gas displacement and reduced motion passed',
   )
 } finally {
   await browser.close()
