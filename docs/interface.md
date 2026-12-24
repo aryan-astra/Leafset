@@ -1,14 +1,18 @@
 # Leafset interface
 
-The welcome page uses the Leafset wordmark without an emblem. Leave the background plain at rest. Compute a grain texture and the falloff of grazing light from scratch in Canvas 2D. Follow the pointer with eased motion and clear the canvas after 1.65 seconds without input. Respect reduced motion. Keep the heading, sign-in buttons and footer unobstructed. The [earlier ASCII studies](Leafset-ASCII.html) are archived experiments.
+The welcome page uses the Leafset wordmark without an emblem. Draw the star field in Canvas 2D. A worker prepares the dust lane, which curves from upper left toward lower right. The blue fades near the headline. Foreground stars cover the screen. Drift upward along the arc and brighten individual stars on a timer. A bright core fades into irregular filaments inspired by [Cassiopeia A](https://science.nasa.gov/resource/cassiopeia-a-supernova-remnant/). The effect compresses time for visual interest. Pointer motion displaces nearby stars by less than three pixels. Pause when hidden and show a still frame under reduced motion. Keep the heading, sign-in buttons and footer unobstructed. The [earlier ASCII studies](Leafset-ASCII.html) are archived experiments.
 
 ## Find a project
 
 Use the list by default. Preserve the selected layout and sidebar width on this device. Keep column headings aligned with their data, and thumbnails still on hover. The library and editor share the account control. Use the lower left on desktop and the account button or file drawer on narrow screens.
 
+Keep the main canvas black. Dock the sidebar against the left edge and separate its single-line profile row with a hairline. The same generated portrait appears throughout one browser profile. Menus use icon alignment, a check for the current choice and a divider before destructive actions. Design references include [OpenAI’s UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines), [Claude’s navigation](https://support.claude.com/en/articles/18694317-get-started-with-the-new-look-in-claude), [Apple’s menu guidance](https://developer.apple.com/design/human-interface-guidelines/menus) and [Linear’s redesign](https://linear.app/now/how-we-redesigned-the-linear-ui).
+
+Keep selections when switching between list and gallery. Clear them when the search or section changes. Confirm permanent deletion with a list of project names. Check revisions in one local transaction before committing a batch of deletions.
+
 ## Work with a document
 
-Keep source beside a full-height paper preview. The navigation rail and editor split have separate draggable dividers. Arrow keys adjust them. Enter or a double click restores the initial size. Data-heavy surfaces scroll inside the viewport. Switch to Source, PDF and Chat tabs on phones. Place build controls above the preview and keep pagination available at narrow widths. Auto-build starts off.
+Keep source beside a full-height paper preview. The navigation rail and editor split have separate draggable dividers. Arrow keys adjust them. Enter or a double click restores the initial size. Data-heavy surfaces scroll inside the viewport. Switch to Source, PDF and Chat tabs on phones. Place build controls above the preview and keep pagination available at narrow widths. Auto-build starts off. Seven small sheets rotate clockwise during compilation. A rebuild keeps the previous PDF visible and uses a compact indicator.
 
 The source composer edits the active file or selection. The conversation tab answers questions without applying edits. Keep the mode and exact material visible before transmission. Allow separate threads and render math locally. Always offer a way to undo proposed source changes.
 
