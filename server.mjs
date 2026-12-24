@@ -4,7 +4,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const port = Number(process.env.LEAFSET_PORT || 4173)
@@ -90,7 +90,11 @@ async function api(route, data, signal) {
       route === 'signin'
         ? await client.signIn({ signal, reconsent: data.reconsent === true })
         : await client.getSession()
-    return { status: state.status, sharing: state.sharing }
+    const avatarSeed =
+      state.status === 'connected' && state.profileId
+        ? createHash('sha256').update(state.profileId).digest().readUInt32LE(0)
+        : undefined
+    return { status: state.status, sharing: state.sharing, avatarSeed }
   }
   if (route === 'models') {
     const state = await client.getSession()

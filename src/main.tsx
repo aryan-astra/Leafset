@@ -27,7 +27,7 @@ import './style.css'
 import { Brand } from './brand/Brand'
 
 const Workspace = lazy(() => import('./Workspace'))
-export type Session = { status: string; sharing: boolean }
+export type Session = { status: string; sharing: boolean; avatarSeed?: number }
 type Model = { slug: string; displayName: string }
 export type Account = {
   rules: Rules
