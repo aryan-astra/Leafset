@@ -1,53 +1,80 @@
-import { clouds, generator, fade } from './galaxy'
+import { generator, fade } from './galaxy'
 import { Nova } from './Sky'
 
-// A minute dust lane in the button's own coordinates. The text sits in the dark gap.
-function field(width: number, height: number) {
-  const scale = 3
+// A tiny landscape cut from a one-pixel grid. Keep the center clear for the label.
+function field(width: number, height: number, compact: boolean) {
   const plate = document.createElement('canvas')
-  plate.width = width * scale
-  plate.height = height * scale
+  plate.width = width
+  plate.height = height
   const g = plate.getContext('2d')!
-  const pixels = g.createImageData(plate.width, plate.height)
   const rng = generator(9367)
-  for (let i = 0; i < plate.width * plate.height; i++) {
-    const u = (i % plate.width) / plate.width,
-      v = Math.floor(i / plate.width) / plate.height
-    const right = u > 0.5,
-      side = right ? 1 - u : u
-    const x = (side * width) / height
-    const y = (right ? v : 1 - v) - 0.97 + 0.8 * x - 0.24 * x * x
-    const haze = clouds(2.8 * x + 7, 3 * y + (right ? 1 : 13))
-    const r = y + haze * 0.24
-    const grain = clouds(6 * x, 15 * y + 2 * haze)
-    const brightness = Math.max(0, 0.75 + haze * 0.69 + grain * 0.58 + rng() * 0.36)
-    const light =
-      (1 - fade((side - 0.035) / 0.34)) *
-      (0.36 * Math.exp(-r * r * 5) + 0.79 * Math.exp(-Math.abs(r) * 13)) *
-      brightness
-    pixels.data[4 * i] = 10 + (right ? 134 : 71) * light + 42 * light * light
-    pixels.data[4 * i + 1] = 13 + (right ? 97 : 131) * light + 33 * light * light
-    pixels.data[4 * i + 2] = 25 + 193 * light + 14 * haze
-    pixels.data[4 * i + 3] = 255
+  const night = g.createLinearGradient(0, 0, 0, height)
+  night.addColorStop(0, '#211a29')
+  night.addColorStop(0.55, compact ? '#322332' : '#412842')
+  night.addColorStop(1, compact ? '#4d303f' : '#a65b68')
+  g.fillStyle = night
+  g.fillRect(0, 0, width, height)
+  if (!compact) {
+    // Gold crescent, with the same stepped silhouette as the horizon.
+    g.fillStyle = '#ffe4aa'
+    for (let y = -6; y <= 6; y++)
+      for (let x = -6; x <= 6; x++) {
+        if (x * x + y * y <= 37 && (x - 3) ** 2 + (y + 2) ** 2 > 30) g.fillRect(24 + x, 14 + y, 1, 1)
+      }
+    for (const [layer, color] of ['#92546a', '#62374f', '#342135', '#1d1825'].entries()) {
+      g.fillStyle = color
+      for (let x = 0; x < width; x++) {
+        const distance = Math.min(x, width - x)
+        const ridge = 2.3 * Math.sin(x * 0.22 + layer * 3) + 1.7 * Math.sin(x * 0.47 + layer)
+        const edge = 16 + layer * 4 + distance * 0.29 + ridge + rng() * 2
+        g.fillRect(x, Math.floor(edge), 1, height)
+      }
+    }
+    const dusk = g.createLinearGradient(0, 0, width, 0)
+    for (const stop of [0, 0.17, 0.39, 0.61, 0.83, 1])
+      dusk.addColorStop(stop, stop > 0.2 && stop < 0.8 ? '#211725dc' : '#21172500')
+    g.fillStyle = dusk
+    g.fillRect(0, 0, width, height)
+    for (let i = 0; i < 55; i++) {
+      const x = 9 + Math.floor(rng() * 31)
+      g.fillStyle = ['#ffdcaa', '#cb8a8e', '#d984a2'][i % 3]
+      g.fillRect(i % 2 ? x : width - x, Math.floor(24 + 0.19 * x + rng() * 8), 1, 1)
+    }
+  } else {
+    const outline = [
+      '011000110',
+      '100101001',
+      '100010001',
+      '100000001',
+      '010000010',
+      '001000100',
+      '000101000',
+      '000010000',
+    ]
+    g.fillStyle = '#ffd9c1'
+    outline.forEach((row, y) =>
+      [...row].forEach((p, x) => {
+        if (p === '1') g.fillRect(8 + x * 2, 9 + y * 2, 2, 2)
+      }),
+    )
   }
-  g.putImageData(pixels, 0, 0)
   return plate
 }
 
 export function donationSky(link: HTMLAnchorElement, canvas: HTMLCanvasElement, compact: boolean) {
   const width = compact ? 34 : 158,
     height = compact ? 34 : 38
-  const bg = field(width, height)
-  canvas.width = bg.width
-  canvas.height = bg.height
+  const bg = field(width, height, compact)
+  canvas.width = width * 3
+  canvas.height = height * 3
   const ctx = canvas.getContext('2d')!
   ctx.scale(3, 3)
   const rng = generator(4079)
-  const stars = Array.from({ length: compact ? 38 : 167 }, () => ({
+  const stars = Array.from({ length: compact ? 18 : 64 }, () => ({
     x: rng() * width,
-    y: rng() * height,
+    y: rng() * height * (compact ? 1 : 0.76),
     phase: rng() * 6.28,
-    size: 0.14 + rng() ** 5 * 0.68,
+    size: 0.5 + rng() ** 4 * 0.88,
   }))
   const motion = matchMedia('(prefers-reduced-motion: no-preference)')
   const events = new AbortController()
@@ -58,29 +85,11 @@ export function donationSky(link: HTMLAnchorElement, canvas: HTMLCanvasElement, 
     last = 0,
     until = 0,
     elapsed = 0
-  function gleam(x: number, y: number, r: number) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(0.18)
-    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2)
-    gradient.addColorStop(0, '#fff')
-    gradient.addColorStop(0.14, '#bcdfff9c')
-    gradient.addColorStop(1, '#6676ff00')
-    ctx.fillStyle = gradient
-    ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4)
-    ctx.fillStyle = '#fff9ed'
-    ctx.beginPath()
-    ctx.moveTo(0, -r)
-    for (let i = 0; i < 4; i++) {
-      ctx.quadraticCurveTo(0.07 * r, -0.07 * r, r, 0)
-      ctx.rotate(Math.PI / 2)
-    }
-    ctx.fill()
-    ctx.restore()
-  }
   function paint() {
+    ctx.imageSmoothingEnabled = false
     ctx.drawImage(bg, 0, 0, width, height)
-    ctx.fillStyle = '#fff'
+    ctx.imageSmoothingEnabled = true
+    ctx.fillStyle = '#fff3d9'
     for (const star of stars) {
       const dx = star.x - pointer.x,
         dy = star.y - pointer.y
@@ -88,18 +97,16 @@ export function donationSky(link: HTMLAnchorElement, canvas: HTMLCanvasElement, 
       const pull = (pointer.weight * fade(1 - d / 24) * 6) / Math.max(1, d)
       ctx.globalAlpha =
         (0.68 + 0.32 * Math.sin(elapsed * 2.7 + star.phase)) *
-        (compact || Math.abs(star.x - width / 2) > 34 ? 1 : 0.23)
-      ctx.beginPath()
-      ctx.arc(star.x + dx * pull, star.y + dy * pull, star.size, 0, Math.PI * 2)
-      ctx.fill()
+        (compact
+          ? Math.hypot(star.x - 17, star.y - 17) > 10
+            ? 0.85
+            : 0.16
+          : Math.abs(star.x - width / 2) > 34
+            ? 1
+            : 0.15)
+      ctx.fillRect(star.x + dx * pull, star.y + dy * pull, star.size, star.size)
     }
     ctx.globalAlpha = 1
-    if (compact) gleam(17, 17, 9 + Math.sin(3 * elapsed))
-    else {
-      gleam(24, 14, 4.3 + Math.sin(3 * elapsed))
-      gleam(width - 29, 25, 3.5 + Math.sin(3 * elapsed + 2))
-      gleam(width - 16, 11, 1.9)
-    }
     if (burst && !burst.paint(ctx, elapsed, pointer)) burst = undefined
   }
   function tick(now: number) {
@@ -131,12 +138,30 @@ export function donationSky(link: HTMLAnchorElement, canvas: HTMLCanvasElement, 
     burst = new Nova(x, compact ? 17 : 20, elapsed, compact ? 17 : 25, 'click', rng)
     wake()
   }
+  let timer: number | undefined
+  function schedule(first = false) {
+    window.clearTimeout(timer)
+    if (!motion.matches || document.hidden) return
+    timer = window.setTimeout(
+      () => {
+        if (!burst) {
+          const inset = 16 + Math.random() * 23
+          const x = compact ? 13 + Math.random() * 8 : Math.random() < 0.5 ? width - inset : inset
+          const y = compact ? 13 + Math.random() * 7 : 8 + Math.random() * 13
+          burst = new Nova(x, y, elapsed, (compact ? 14 : 18) + Math.random() * 7, 'click', rng)
+          wake()
+        }
+        schedule()
+      },
+      first ? 1500 + Math.random() * 1500 : 5500 + Math.random() * 4900,
+    )
+  }
   function reset() {
     cancelAnimationFrame(frame)
     frame = last = pointer.weight = 0
     burst = undefined
     paint()
-    wake()
+    schedule(true)
   }
   link.addEventListener(
     'pointerenter',
@@ -161,6 +186,7 @@ export function donationSky(link: HTMLAnchorElement, canvas: HTMLCanvasElement, 
   reset()
   return () => {
     events.abort()
+    window.clearTimeout(timer)
     cancelAnimationFrame(frame)
   }
 }

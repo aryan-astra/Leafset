@@ -73,15 +73,12 @@
   width: 158px;
   height: 38px;
   border-radius: 100px;
-  background: #0b0c16;
-  color: #fcfaff;
+  background: #211a29;
+  color: #fff7eb;
   letter-spacing: -0.02em;
   font-weight: 590;
   font-size: 14px;
-  box-shadow: 0 2px 17px #525aa423;
-  transition:
-    transform 0.25s var(--ease),
-    box-shadow 0.3s;
+  transition: transform 0.25s var(--ease);
 }
 .donate::before {
   content: '';
@@ -93,13 +90,12 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow:
-    inset 0 0 0 1px #d1d9ff42,
-    inset 0 1px #fff2;
+  border: 1px solid #f7d8cd38;
+  transition: border-color 0.2s;
   pointer-events: none;
 }
-.donate:is(:hover, :focus-visible) {
-  box-shadow: 0 2px 21px #8eabff47;
+.donate:is(:hover, :focus-visible)::after {
+  border-color: #ffe4ce80;
 }
 .donationSky {
   position: absolute;
@@ -111,7 +107,6 @@
 }
 .donationLabel {
   position: relative;
-  text-shadow: 0 1px 4px #010217;
 }
 @media (max-width: 639px) {
   .welcomeLinks nav .donate {
@@ -120,13 +115,13 @@
     min-width: 90px;
     gap: 4px;
     padding: 0 11px 0 4px;
-    background: #131321;
+    background: #261d27;
   }
   .welcomeLinks .donationSky {
     position: relative;
     width: 27px;
     height: 27px;
-    mix-blend-mode: screen;
+    border-radius: 50%;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -145,9 +140,9 @@
   position: relative;
 }
 .profileLine .donate.compact {
-  width: 33px;
-  border-radius: 50%;
-  height: 33px;
+  width: 34px;
+  border-radius: 10px;
+  height: 34px;
   flex: none;
   justify-content: center;
   padding: 0;
