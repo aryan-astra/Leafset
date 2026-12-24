@@ -536,6 +536,10 @@ export default function Workspace({
           <Assistant
             key={'chat:' + active}
             chat={chat}
+            insert={(s) => {
+              chat.expand(false)
+              insert(s)
+            }}
             p={p}
             current={() => latest.current}
             file={active}

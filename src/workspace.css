@@ -1213,3 +1213,44 @@ kbd {
 .reviewHead button {
   padding: 4px 6px;
 }
+.composer {
+  container-type: inline-size;
+}
+.composer button[aria-pressed='true'] {
+  color: #f8b1a5;
+}
+@container (max-width:460px) {
+  .composer button,
+  .composer select {
+    padding-inline: 5px;
+  }
+  .composer .provider {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+  }
+  .composer select {
+    min-width: 58px;
+    display: block;
+  }
+  .composer .modelPicker {
+    min-width: 58px;
+    max-width: 33%;
+  }
+  .composer .row {
+    gap: 1px;
+  }
+}
+.whiteboard {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 24vh;
+  object-fit: contain;
+}
+dialog[aria-label='Whiteboard to LaTeX'] .row {
+  flex-wrap: wrap;
+}
+dialog[aria-label='Whiteboard to LaTeX'] textarea {
+  font: 12px/1.6 var(--mono);
+}

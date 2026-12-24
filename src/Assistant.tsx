@@ -1,3 +1,4 @@
+import { InputTools } from './InputTools'
 import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
@@ -24,6 +25,7 @@ type Request = {
 }
 type Proposal = Review & { job: Request }
 type Props = {
+  insert: (s: string) => void
   chat: Threads
   p: Project
   account: Account
@@ -39,6 +41,7 @@ type Props = {
 }
 export function Assistant({
   chat,
+  insert,
   p,
   file,
   view,
@@ -336,6 +339,17 @@ export function Assistant({
           <button title="Add files to project" aria-label="Attach files" onClick={attach}>
             <Paperclip />
           </button>
+          <InputTools
+            key={chat.current.id}
+            view={view}
+            insert={insert}
+            dictate={(s) => {
+              ask((question + ' ' + s).trim())
+              prompt.current?.focus()
+            }}
+            notify={reply}
+            disabled={!!proposal || !!working}
+          />
           <select
             disabled={!!proposal || !!working}
             value={mode}
