@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
-import { EditorSelection } from '@codemirror/state'
+import { EditorSelection, Transaction } from '@codemirror/state'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete'
 import type { Citation } from './project'
@@ -79,6 +79,7 @@ const style = syntaxHighlighting(
   ]),
 )
 type Props = {
+  remote: boolean
   view: RefObject<EditorView | null>
   text: string
   onEdit: (v: string) => void
@@ -125,7 +126,8 @@ export function Source(props: Props) {
           autocorrect: 'off',
         }),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) latest.current.onEdit(u.state.doc.toString())
+          if (u.docChanged && !u.transactions.some((t) => t.annotation(Transaction.remote)))
+            latest.current.onEdit(u.state.doc.toString())
           if (u.selectionSet || u.docChanged)
             latest.current.onSelect(u.state.selection.main.to - u.state.selection.main.from)
         }),
@@ -139,8 +141,23 @@ export function Source(props: Props) {
   }, [])
   useLayoutEffect(() => {
     const v = props.view.current
-    if (v && v.state.doc.toString() !== props.text.replace(/\r\n?/g, '\n'))
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: props.text } })
+    if (!v) return
+    const before = v.state.doc.toString(),
+      after = props.text.replace(/\r\n?/g, '\n')
+    if (before === after) return
+    // Map the cursor through remote changes without making them local undo steps.
+    let from = 0,
+      suffix = 0
+    while (from < before.length && before[from] === after[from]) from++
+    while (
+      suffix < Math.min(before.length, after.length) - from &&
+      before.at(-1 - suffix) === after.at(-1 - suffix)
+    )
+      suffix++
+    v.dispatch({
+      changes: { from, to: before.length - suffix, insert: after.slice(from, after.length - suffix) },
+      annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(!props.remote)],
+    })
   }, [props.text, props.view])
   return <div className="source" ref={root} />
 }

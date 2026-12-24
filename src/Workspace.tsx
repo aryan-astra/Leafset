@@ -79,6 +79,7 @@ export default function Workspace({
   account: Account
 }) {
   const { p, latest, change, flush, error } = useProject(initial)
+  const peerFiles = useRef<Project['files'] | null>(null)
   const chat = useThreads()
   const engine = useBuild(p, latest, change)
   const [active, setActive] = useState(p.main)
@@ -308,7 +309,10 @@ export default function Workspace({
           active={active}
           view={view}
           open={open}
-          change={change}
+          change={(delta, why) => {
+            if (delta.files) peerFiles.current = delta.files
+            change(delta, why)
+          }}
         />
         <button aria-label="History" title="History" onClick={() => show('History')}>
           <History />
@@ -540,6 +544,7 @@ export default function Workspace({
             <Source
               key={active}
               view={view}
+              remote={peerFiles.current === p.files}
               text={textOf(p.files, active)}
               citations={idx.cites}
               onSelect={count}
