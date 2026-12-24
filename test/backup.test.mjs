@@ -1,0 +1,21 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { project } from '../src/project.ts'
+import { backup, restore } from '../src/backup.ts'
+import { pack } from '../src/archive.ts'
+test('Backup round trip restores root, compiler and assets under a fresh ID', () => {
+  const p = project(
+    'Example',
+    { 'main.tex': 'hello', 'notes.tex': 'notes', 'assets/test.pdf': new Uint8Array([2, 3]) },
+    'notes.tex',
+  )
+  p.engine = 'LuaLaTeX'
+  const copy = restore(backup(p), 'backup.zip')
+  assert.notEqual(p.id, copy.id)
+  assert.equal(copy.main, p.main)
+  assert.equal(copy.engine, p.engine)
+  assert.deepEqual(copy.files, p.files)
+  assert.equal(copy.name, 'Example (copy)')
+  assert.throws(() => restore(pack({ 'notes.txt': 'test' }), 'backup.zip'), /No LaTeX/)
+  assert.throws(() => backup({ ...p, files: { ...p.files, 'Leafset-backup.txt': 'test' } }), /Rename/)
+})
