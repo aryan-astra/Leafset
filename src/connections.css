@@ -172,3 +172,22 @@ button.setting svg:last-child {
     max-width: 100%;
   }
 }
+.deviceWindow {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  overflow: auto;
+  max-height: 100dvh;
+}
+.deviceWindow .connectStack {
+  width: min(100%, 360px);
+}
+.deviceWindow h1 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  margin-top: 16px;
+}
+.deviceWindow .leafset {
+  font-size: 34px;
+}

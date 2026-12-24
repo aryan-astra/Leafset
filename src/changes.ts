@@ -1,4 +1,5 @@
 import { type Files, indexFiles } from './project.ts'
+import { deviceRequest } from './device.ts'
 import { hosted } from './hosted.ts'
 export type Edit = { before: string; after: string }
 export type Review = { note: string; edits: Edit[]; action?: unknown }
@@ -195,18 +196,22 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
   }
 }
 export async function api(route: string, body: unknown = {}, signal?: AbortSignal) {
-  if (hosted) throw Error('This feature requires the local Leafset server.')
+  if (hosted && route !== 'literature') return deviceRequest(route, body, signal)
   if (import.meta.env?.DEV && (await import('./mode')).demo)
     return (await import('./demo')).simulate(route, body)
   const res = await fetch('/api/' + route, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    keepalive: ['agent-stop', 'forget', 'cloud-forget', 'stop-auth', 'cancel'].includes(route),
     signal,
   })
-  if (!res.ok || !res.headers.get('content-type')?.includes('application/json'))
-    throw Error('Connections require the local Leafset server. You can still edit and build offline.')
+  const unavailable = hosted
+    ? 'The literature search is unavailable. Try the catalog directly.'
+    : 'Connections require the local Leafset server. You can still edit and build offline.'
+  if (!res.headers.get('content-type')?.includes('application/json')) throw Error(unavailable)
   const data = await res.json()
   if (data.error) throw Error(data.error)
+  if (!res.ok) throw Error(unavailable)
   return data
 }
