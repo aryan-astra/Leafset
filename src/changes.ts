@@ -140,8 +140,25 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
   const links = new Set(
     Array.from(target.matchAll(/\\(?:input|include)\{([^}]+)\}/g), (m) => m[1].replace(/\.tex$/i, '')),
   )
+  // A named file may have no words in common with the question. Search it first
+  // so it still gets considered in projects with hundreds of matching passages.
+  const query = prompt.normalize('NFC').toLowerCase()
+  const named = new Set(
+    Object.keys(files).filter((path) => {
+      const name = path.toLowerCase()
+      for (let at = query.indexOf(name); at >= 0 && name; at = query.indexOf(name, at + name.length)) {
+        if (
+          !/[\p{L}\p{N}_./-]/u.test(query[at - 1] ?? '') &&
+          !/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}])/u.test(query.slice(at + name.length))
+        )
+          return true
+      }
+      return false
+    }),
+  )
   const seen = new Set<string>()
-  for (const [path, text] of Object.entries(files)) {
+  for (const path of new Set([...named, ...Object.keys(files)])) {
+    const text = files[path]
     if (typeof text !== 'string' || !/\.(tex|sty|txt|md|cls)$/i.test(path)) continue
     if (path === file && source === target) continue
     const linked = links.has(path.replace(/\.tex$/i, ''))
@@ -149,7 +166,9 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
     for (const block of text.split(/\n\s*\n/)) {
       const item = block.trim().slice(0, 800)
       if (!item || seen.has(item) || target.includes(item)) continue
-      const rank = score(item) + (linked && i++ === 0 ? 4 : 0)
+      const rank =
+        score(item) + (named.has(path) ? (i === 0 ? 36 : 12) : 0) + (linked && i === 0 ? 4 : 0)
+      i++
       if (!rank) continue
       seen.add(item)
       pieces.push({ path, item, rank })
@@ -163,7 +182,11 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
     files: [...new Set([file, ...best.map((p) => p.path)])],
     outline: outline.slice(0, 26).map((s) => [s.name.slice(0, 96), s.file, s.line]),
     citations: cites
-      .filter((c) => target.includes(c.key) || prompt.includes(c.key) || score(c.title) > 0)
+      .filter(
+        (c) =>
+          c.key.length <= 160 &&
+          (target.includes(c.key) || prompt.includes(c.key) || score(c.title) > 0),
+      )
       .sort((a, b) => Number(target.includes(b.key)) - Number(target.includes(a.key)))
       .slice(0, 10)
       .map((c) => [c.key, c.title.slice(0, 160)]),

@@ -204,3 +204,19 @@ test('batch ZIP contains separate importable archives for identically named proj
   assert.deepEqual(unpack(entries[names[0]]), a.files)
   assert.deepEqual(unpack(entries[names[1]]), b.files)
 })
+test('An explicit project path gets priority even without a matching passage', () => {
+  const result = contextFor(
+    {
+      'main.tex': 'Start',
+      'notes.tex': 'Unrelated file',
+      'draft/notes.tex': 'Outline for tomorrow',
+      'other.tex': 'Notes\n\nEdit notes\n\nDraft\n\nShorten notes',
+    },
+    'main.tex',
+    'Please edit draft/notes.tex.',
+    'Start',
+  )
+  assert.equal(result.excerpts[0], 'draft/notes.tex: Outline for tomorrow')
+  assert.ok(!result.files.includes('notes.tex'))
+  assert.ok(result.excerpts.length <= 4)
+})
