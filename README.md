@@ -19,13 +19,15 @@ Rebuild after editing the frontend. Restart the process for changes to `server.m
 
 ## Developer preview
 
-Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/developer.mjs`, `node test/batch.mjs`, `node test/collaboration.mjs`, `node test/inputs.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
+Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/developer.mjs`, `node test/batch.mjs`, `node test/portraits.mjs`, `node test/collaboration.mjs`, `node test/inputs.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
 
 ## Navigate the workspace
 
 Pick a template directly from the empty project library or use **Import**. Once you have projects, use the list or gallery controls beside search. The three-dot menu beside a file or project accepts arrow keys, Enter and Escape.
 
 Choose **Select projects** beside search or hold Ctrl or Command as you click a project. Shift-click extends a range. With selection active, Ctrl+A or Command+A selects all visible projects and Escape exits. Star, unstar, duplicate, export or delete the selection. For multiple exports, unzip the outer archive first, then import each project ZIP separately. A duplicate starts with the source files and compiler setting. Its history starts empty.
+
+Open **Settings → Profile picture** to choose a mathematical avatar. **Shuffle** generates six more options. Select one to save it in this browser. **Restore original** returns to your initial design.
 
 On wider screens drag the divider between the editor and PDF, or focus it and use the left and right arrow keys. Double-click it or press Enter to restore the initial split. The browser remembers your split. On phones use Source, PDF and Chat above the document. The file drawer is beside the back arrow.
 
