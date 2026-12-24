@@ -1,0 +1,86 @@
+.metricNotice {
+  position: fixed;
+  z-index: 8;
+  right: 20px;
+  bottom: 20px;
+  max-width: min(358px, calc(100vw - 32px));
+  color: var(--text, #f5f4ef);
+  background: color-mix(in srgb, var(--panel, #151515) 96%, transparent);
+  border: 1px solid #ffffff20;
+  box-shadow: 0 8px 40px #0007;
+  border-radius: 18px;
+  padding: 16px 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  backdrop-filter: blur(18px);
+}
+.metricNotice strong,
+.metricPanel strong {
+  font-weight: 550;
+}
+.metricNotice p {
+  margin: 4px 0 10px;
+  color: #c0bfc3;
+  font-size: 12px;
+}
+.metricNotice a,
+.metricPanel a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.metricNotice > div,
+.metricPanel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.metricNotice > div {
+  justify-content: flex-end;
+}
+.metricNotice > div button {
+  border: 1px solid #ffffff24;
+  border-radius: 24px;
+  font-size: 12px;
+  padding: 6px 12px;
+  color: inherit;
+}
+.metricPanel,
+.metricPanel > section {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.metricPanel label {
+  cursor: pointer;
+}
+.metricPanel section {
+  border-top: 1px solid #ffffff18;
+  padding-top: 14px;
+}
+.metricPanel pre,
+.metricPanel ul {
+  margin: 0;
+  max-height: 22vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border: 1px solid #ffffff1b;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.metricPanel ul {
+  list-style: none;
+}
+.metricPanel > section button {
+  justify-self: start;
+}
+@media (max-width: 520px) {
+  .metricNotice {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: 16px;
+    padding: 14px;
+  }
+}

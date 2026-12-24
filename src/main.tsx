@@ -1,3 +1,5 @@
+import { DiagnosticsNotice, DiagnosticsSettings, DiagnosticsLink } from './DiagnosticsSettings'
+import { record } from './diagnostics'
 import { Hanami } from './Hanami'
 import { savedBackupFolder } from './backgroundBackup'
 import { StoragePanel, destinationName, type Destination } from './StoragePanel'
@@ -104,7 +106,10 @@ function App() {
         if (demo === 'editor') open(data.find((p) => p.files['methods.tex']) ?? data[0])
       } else await reload()
     }
-    initial().catch(() => fail('Browser storage unavailable. Please enable site data.'))
+    initial().catch((error) => {
+      record('startup', error)
+      fail('Browser storage unavailable. Please enable site data.')
+    })
     if (!hosted)
       api('session')
         .then(auth)
@@ -273,6 +278,7 @@ function App() {
           </footer>
         </main>
       )}
+      {hosted && !active && !dialog && screen === 'library' && <DiagnosticsNotice />}
       {!hosted && waiting && (
         <Modal title="Connecting to ChatGPT" close={() => void api('cancel')}>
           <p className="row">
@@ -291,6 +297,7 @@ function App() {
             capture(undefined)
           }}
         >
+          {hosted && dialog === 'Diagnostics' && <DiagnosticsSettings />}
           {dialog === 'Storage' && (
             <StoragePanel
               projects={
@@ -438,6 +445,7 @@ function App() {
                   )}
                 </div>
               )}
+              {hosted && <DiagnosticsLink open={() => show('Diagnostics')} />}
             </div>
           )}
           {!hosted && dialog === 'Connect ChatGPT' && (
@@ -475,7 +483,15 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, {
+  onUncaughtError(error) {
+    record('application', error)
+    console.error(error)
+  },
+  onRecoverableError(error) {
+    record('application', error)
+  },
+}).render(
   ['/privacy', '/terms'].includes(location.pathname) ? (
     <Policies privacy={location.pathname === '/privacy'} />
   ) : (

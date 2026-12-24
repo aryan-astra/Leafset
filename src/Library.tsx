@@ -1,3 +1,5 @@
+import { hosted } from './hosted'
+import { record } from './diagnostics'
 import { Hanami } from './Hanami'
 import { lazy, Suspense } from 'react'
 import { HardDrive, KeyRound, Cable } from 'lucide-react'
@@ -216,6 +218,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     try {
       await work()
     } catch (e) {
+      record('library', e)
       fail((e as Error).message)
     } finally {
       wait(false)
@@ -690,7 +693,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 }}
               >
                 <HardDrive />
-                Drive or backup folder
+                {hosted ? 'Backup folder' : 'Drive or backup folder'}
               </button>
               <button onClick={() => start('Join live project')}>
                 <Users />
