@@ -24,11 +24,21 @@ try {
     const old = await page.evaluate(() => window.jobs)
     const start = Date.now()
     await click('Build')
+    if (label === 'First build') {
+      const loader = page.locator('.emptyPreview .pageOrbit')
+      await loader.waitFor({ timeout: 8000 })
+      assert.equal(await loader.locator('g').count(), 7)
+      const rotation = await loader.evaluate(
+        (el) => el.getAnimations()[0]?.effect.getKeyframes().at(-1).transform,
+      )
+      assert.match(rotation, /rotate\((360deg|1turn)\)/)
+    }
     await page
       .locator('.tools .result')
       .filter({ hasText: /\d\.\d s/ })
       .waitFor()
     await page.locator('.page .textLayer span').first().waitFor()
+    assert.equal(await page.locator('.preview .pageOrbit').count(), 0)
     const messages = (await page.evaluate(() => window.jobs)) - old
     console.log(label, Date.now() - start, 'ms', messages, 'worker messages')
     return messages
