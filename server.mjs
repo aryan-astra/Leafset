@@ -148,6 +148,8 @@ async function api(route, data, signal) {
       }),
     }
     if (keyed) return await connection(route, data, signal, host, prompt)
+    if (data.effort !== undefined)
+      return { error: 'This ChatGPT connection uses the model’s default reasoning settings.' }
     const models = await client.listModels({ signal })
     if (!models.length) return { error: 'No models were offered for this ChatGPT plan.' }
     const model = models.find((m) => m.slug === data.model)
