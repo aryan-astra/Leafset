@@ -47,23 +47,24 @@ try {
       Array.from(c.getContext('2d').getImageData(205, 191, 24, 24).data).reduce((a, b) => a + b, 0),
     )
   const before = await sampleStars()
+  const contents = () =>
+    sky.evaluate((c) => {
+      const pixels = c.getContext('2d').getImageData(c.width * 0.9, 0, 100, c.height).data
+      return pixels.some(Boolean)
+    })
+  assert(await contents(), 'stars extend across the entire viewport')
+  await p.waitForTimeout(520)
+  assert.notEqual(await sampleStars(), before, 'foreground drifts without input')
+  assert.notDeepEqual(await layout(), sample, 'clouds follow the curve')
   await p.mouse.move(217, 203)
-  await p.waitForFunction(
-    (initial) => {
-      const c = document.querySelector('.sky canvas:last-child')
-      const pixels = c.getContext('2d').getImageData(205, 191, 24, 24).data
-      return pixels.reduce((a, b) => a + b, 0) > initial + 4000
-    },
-    before,
-    { timeout: 4500 },
-  )
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await p.waitForTimeout(450)
-  const frozen = await sampleStars()
+  const frozen = await sampleStars(),
+    still = await layout()
   await p.mouse.move(208, 189)
   await p.waitForTimeout(300)
   assert.equal(await sampleStars(), frozen)
-  assert.deepEqual(await layout(), sample)
+  assert.deepEqual(await layout(), still)
   await p.emulateMedia({ reducedMotion: 'no-preference' })
   await click('Open developer preview')
   await p.locator('.list .project').first().waitFor()
