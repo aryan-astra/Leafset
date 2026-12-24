@@ -1,3 +1,4 @@
+import { AlignLeft, Radical, Feather, ArrowUpRight, MessagesSquare } from 'lucide-react'
 import { classify, writingRequest, onDevice, packagePrompt, type Route } from './routing'
 import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
@@ -445,22 +446,34 @@ export function Assistant({
                     : file
                   : 'Chat history only'}
             </p>
-            {(scope === 'General'
-              ? ['Explain a concept', 'Help me with LaTeX']
-              : ['Summarize this paper', 'Verify this equation', 'Tighten the writing']
-            ).map((label) => (
-              <button
-                key={label}
-                className="outline"
-                onClick={() => {
-                  if (label === 'Tighten the writing') editSource()
-                  ask(label)
-                  prompt.current?.focus()
-                }}
-              >
-                {label}
-              </button>
-            ))}
+            <div className="chatPrompts">
+              {(scope === 'General'
+                ? ['Explain a concept', 'Help me with LaTeX']
+                : ['Summarize this paper', 'Verify this equation', 'Tighten the writing']
+              ).map((label, index) => (
+                <button
+                  key={label}
+                  aria-label={label}
+                  onClick={() => {
+                    if (label === 'Tighten the writing') editSource()
+                    ask(label)
+                    prompt.current?.focus()
+                  }}
+                >
+                  {scope === 'General' ? (
+                    <MessagesSquare />
+                  ) : index === 0 ? (
+                    <AlignLeft />
+                  ) : index === 1 ? (
+                    <Radical />
+                  ) : (
+                    <Feather />
+                  )}
+                  <span>{label}</span>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </div>
           </div>
         )}
       <div className="composer">

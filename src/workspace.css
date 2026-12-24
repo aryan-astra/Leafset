@@ -1499,3 +1499,60 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
     box-shadow: none;
   }
 }
+.chatIntro .chatPrompts {
+  display: grid;
+  width: min(100%, 292px);
+  gap: 3px;
+  padding: 3px;
+}
+.chatIntro .chatPrompts button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 11px;
+  background: transparent;
+  border-radius: 10px;
+  font-weight: 430;
+  color: #c3c3c7;
+  text-align: left;
+  padding: 10px 12px;
+}
+.chatIntro .chatPrompts button:hover {
+  background: #ffffff0b;
+  color: white;
+}
+.chatPrompts button span {
+  flex: 1;
+}
+.chatPrompts button svg:first-child {
+  color: #a6a6a8;
+}
+.chatPrompts button svg:last-child {
+  width: 14px;
+  height: 14px;
+  opacity: 0.46;
+  transition:
+    translate 0.16s var(--ease),
+    opacity 0.16s;
+}
+.chatPrompts button:hover svg:last-child {
+  translate: 2px -2px;
+  opacity: 1;
+}
+.chatIntro h2 {
+  font-weight: 400;
+}
+.chatIntro p {
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+@media (min-width: 851px) {
+  .editing.conversation .tabs > button {
+    display: none;
+  }
+}
+.dialogBody select {
+  justify-content: flex-start;
+}
+.dialogBody select::picker-icon {
+  margin-left: auto;
+}
