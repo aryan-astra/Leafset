@@ -17,6 +17,13 @@ try {
     await page.route('**/api/repository', (r) =>
       r.fulfill({ json: { slug: 'aryan-astra/Leafset', stars: width === 320 ? 12345 : 0 } }),
     )
+    await page.addInitScript(() => {
+      const { createRadialGradient } = CanvasRenderingContext2D.prototype
+      CanvasRenderingContext2D.prototype.createRadialGradient = function (...args) {
+        if (this.canvas.matches('.donationSky')) this.canvas.dataset.burst = 'true'
+        return createRadialGradient.apply(this, args)
+      }
+    })
     const shot = async (name) => {
       if (!process.env.LEAFSET_SHOTS) return
       await page.waitForTimeout(1750)
@@ -42,8 +49,15 @@ try {
     await page.locator('.donationSky').waitFor()
     const donate = page.getByRole('link', { name: 'Donate' })
     assert.equal(await donate.getAttribute('href'), 'https://buymeacoffee.com/ryanlovescaffeine')
+    await donate.hover()
+    const burst = page.locator('.donationSky[data-burst]')
+    if (width === 320) {
+      await page.waitForTimeout(230)
+      assert.equal(await burst.count(), 0)
+    } else await burst.waitFor()
     await layout()
     await button('Open developer preview').click()
+    if (width === 1440) await page.locator('.profileLine .donationSky[data-burst]').waitFor()
     await button('Settings').click()
     await button('Theme').click()
     assert.equal(await page.locator('.themeGrid button').count(), 6)
@@ -56,8 +70,32 @@ try {
     }
     assert.equal(colors.size, 6)
     await button('Hanami').click()
+    const sample = page.locator('.themeSample .spray')
+    await sample.waitFor()
+    const checkBloom = async (selector) => {
+      const flower = page.locator(selector + ' .openingPetal').first()
+      const animations = await flower.evaluate((el) => el.getAnimations().map((a) => a.animationName))
+      assert.deepEqual(animations, width === 320 ? [] : ['unfurl', 'paperFold'])
+      if (width === 320) return
+      assert.ok(
+        await flower.evaluate((el) => {
+          const [initial, repeat] = el.getAnimations()
+          initial.finish()
+          repeat.pause()
+          const delay = Number(repeat.effect.getTiming().delay)
+          repeat.currentTime = delay + 800
+          const folded = el.getBoundingClientRect().width
+          repeat.currentTime = delay + 3000
+          const open = el.getBoundingClientRect().width
+          repeat.play()
+          return open > folded * 1.6
+        }),
+      )
+    }
+    await checkBloom('.themeSample .spray')
     await shot('theme')
     await button('Close').click()
+    await checkBloom('.spray-library')
     await shot('garden')
     await page.goto(base + '/?demo=editor')
     await page.locator('.cm-content').waitFor()
@@ -68,6 +106,7 @@ try {
     await page.locator('.sky.lit').waitFor()
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'hanami')
     await layout()
+    await checkBloom('.blossomSky .spray-left')
     await shot('blossoms')
     console.log('Theme switching, repository, persistence, layout at ' + width + 'px passed')
     await page.close()
