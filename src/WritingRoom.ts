@@ -1,20 +1,20 @@
+import { PeerSession } from './PeerSession'
 import * as Y from 'yjs'
 
 const limit = 2 * 1024 * 1024
 export type Note = { id: string; author: string; line: number; quote: string; body: string }
-export class WritingRoom {
+export class WritingRoom extends PeerSession {
   private doc = new Y.Doc()
   private source = this.doc.getText('source')
   private discussion = this.doc.getArray<Note>('discussion')
   private peers = new Set<RTCDataChannel>()
-  private connections = new Set<RTCPeerConnection>()
-  private pending?: RTCPeerConnection
   private received = false
   constructor(
-    readonly hosting: boolean,
+    hosting: boolean,
     private receive: (source: string, notes: Note[], initial: boolean) => void,
     private status: (n: number, message: string) => void,
   ) {
+    super(hosting, 'leafset')
     this.doc.on('update', (bytes: Uint8Array, origin: unknown) => {
       for (const peer of this.peers) if (!origin) this.send(peer, bytes)
     })
@@ -28,7 +28,10 @@ export class WritingRoom {
     peer.send(String(bytes.length))
     for (let i = 0; i < bytes.length; i += 12000) peer.send(bytes.slice(i, i + 12000))
   }
-  private attach(peer: RTCDataChannel) {
+  protected onFailure() {
+    this.status(this.peers.size, 'Connection failed. Try the same network and a new invitation.')
+  }
+  protected attach(peer: RTCDataChannel) {
     peer.binaryType = 'arraybuffer'
     let buffer = new Uint8Array(),
       offset = 0
@@ -99,49 +102,8 @@ export class WritingRoom {
     const i = this.discussion.toArray().findIndex((n) => n.id === id)
     if (i >= 0) this.discussion.delete(i, 1)
   }
-  private parse(code: string, type: 'offer' | 'answer') {
-    if (code.length > 32000) throw Error()
-    const sdp = atob(code.trim())
-    if (!sdp.includes('m=application') || /^m=(?!application)/m.test(sdp)) throw Error()
-    return { type, sdp }
-  }
-  async pair(invitation?: string) {
-    const pc = new RTCPeerConnection({ iceServers: [] })
-    this.connections.add(pc)
-    this.pending = pc
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-        this.status(this.peers.size, 'Connection failed. Try the same network and a new invitation.')
-        pc.close()
-      }
-    }
-    if (this.hosting) {
-      this.attach(pc.createDataChannel('leafset'))
-      await pc.setLocalDescription(await pc.createOffer())
-    } else {
-      pc.ondatachannel = (e) => this.attach(e.channel)
-      await pc.setRemoteDescription(this.parse(invitation || '', 'offer'))
-      await pc.setLocalDescription(await pc.createAnswer())
-    }
-    if (pc.iceGatheringState !== 'complete')
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 4000)
-        pc.onicegatheringstatechange = () => {
-          if (pc.iceGatheringState === 'complete') {
-            clearTimeout(timer)
-            resolve()
-          }
-        }
-      })
-    return btoa(pc.localDescription!.sdp)
-  }
-  async approve(code: string) {
-    if (!this.pending || !this.hosting) throw Error()
-    await this.pending.setRemoteDescription(this.parse(code, 'answer'))
-    this.pending = undefined
-  }
   close() {
-    this.connections.forEach((pc) => pc.close())
+    super.close()
     this.doc.destroy()
   }
 }
