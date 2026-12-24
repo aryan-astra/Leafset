@@ -11,6 +11,10 @@ import {
   Square,
   StarOff,
   Settings2,
+  Settings,
+  ScanText,
+  FolderPlus,
+  FileTerminal,
   History,
   BookOpen,
   Users,
@@ -46,12 +50,15 @@ import { download, persist, persistMany } from './storage'
 import { Brand } from './brand/Brand'
 
 const symbols: Record<string, LucideIcon> = {
-  Settings: Settings2,
+  Settings,
+  'Whiteboard to LaTeX': ScanText,
+  'Review what you share': ShieldCheck,
+  'Build log': FileTerminal,
   'Project settings': Settings2,
   History,
   References: BookOpen,
   'Find literature': Search,
-  'New project': FolderClosed,
+  'New project': FolderPlus,
   'New file': FilePlus2,
   Collaborate: Users,
   Comments: MessageSquare,
@@ -613,7 +620,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             <div className="choices">
               <div className="dropHint">
                 <CloudUpload />
-                Drop files here or choose a source
+                Drop files here or choose below
               </div>
               <input
                 ref={file}

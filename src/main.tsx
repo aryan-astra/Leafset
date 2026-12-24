@@ -16,7 +16,7 @@ import {
   RefreshCw,
   Type,
   HardDrive,
-  Layers,
+  MessagesSquare,
   LogOut,
 } from 'lucide-react'
 import { api } from './changes'
@@ -243,7 +243,7 @@ function App() {
             <div className="preferences">
               <div className="setting">
                 <Type />
-                <span className="fill">Editor text size</span>
+                <span className="fill">Text size</span>
                 <div className="stepper">
                   <button
                     title="Smaller text"
@@ -266,7 +266,7 @@ function App() {
               </div>
               <div className="setting">
                 <HardDrive />
-                <span className="fill">Project storage</span>
+                <span className="fill">Storage</span>
                 <small>This browser</small>
               </div>
               <RouteSettings
@@ -278,9 +278,9 @@ function App() {
               />
               <div className="providerSettings">
                 <div className="setting">
-                  <Layers />
+                  <MessagesSquare />
                   <span className="fill">ChatGPT</span>
-                  <small className="statusBadge">
+                  <small className={'statusBadge' + (!demo && session.sharing ? ' online' : '')}>
                     {demo
                       ? 'Simulated'
                       : session.sharing

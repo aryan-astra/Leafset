@@ -92,18 +92,8 @@ dialog .choices button {
   white-space: normal;
   justify-content: flex-start;
   text-align: left;
-  min-height: 36px;
-  gap: 10px;
-  background: #ffffff08;
+  gap: 12px;
   overflow-wrap: anywhere;
-  border-radius: 8px;
-  padding: 9px 11px;
-}
-dialog .choices button:hover {
-  background: #ffffff11;
-}
-.choices button svg {
-  color: #c2c1c7;
 }
 .choices button small {
   margin-left: auto;
@@ -354,17 +344,30 @@ dialog[aria-label='Find literature'] {
   justify-self: start;
 }
 .dialogBody > .row:first-child {
-  padding-bottom: 11px;
-  border-bottom: 1px solid #ffffff10;
-  color: #b6b6bb;
+  padding-bottom: 4px;
+  color: #cacac8;
 }
 .dialogBody > .row:first-child h2 {
-  font-size: 15px;
-  letter-spacing: -0.35px;
+  font-size: 17px;
+  font-weight: 565;
+  letter-spacing: -0.55px;
   color: var(--text);
 }
 .dialogBody > .row:first-child button {
   border-radius: 50%;
+  background: #ffffff07;
+  width: 30px;
+  height: 30px;
+}
+.dialogBody > .row:first-child button:hover {
+  background: #ffffff14;
+}
+.dialogBody > .row:first-child > svg {
+  height: 18px;
+  width: 18px;
+}
+.dialogBody button {
+  border-radius: 11px;
 }
 .dialogBody p,
 .dialogBody button {
@@ -373,10 +376,10 @@ dialog[aria-label='Find literature'] {
 .dialogBody input:not([type='checkbox'], [type='range']),
 .dialogBody textarea,
 .dialogBody select {
-  background: #0c0e122e;
-  border: 1px solid #ffffff1f;
-  border-radius: 9px;
-  padding: 8px 10px;
+  background: #0003;
+  border: 1px solid #ffffff20;
+  border-radius: 13px;
+  padding: 10px 12px;
   line-height: 1.5;
 }
 .dialogBody input:focus-visible,
@@ -389,11 +392,31 @@ dialog[aria-label='Find literature'] {
   gap: 4px;
 }
 .dialogBody .choices button {
-  border-radius: 9px;
-  background: #ffffff05;
-  padding: 9px 10px;
-  min-height: 37px;
-  font-weight: 455;
+  border-radius: 12px;
+  padding: 10px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 442;
+}
+dialog[aria-label='Import'] .choices button::after,
+dialog[aria-label='Project settings'] .choices button::after {
+  content: '';
+  flex: none;
+  height: 6px;
+  width: 6px;
+  border-top: 1.25px solid;
+  border-right: 1.25px solid;
+  color: #999;
+  rotate: 45deg;
+  margin-left: auto;
+  margin-right: 3px;
+  transition:
+    translate 0.18s var(--ease),
+    color 0.18s;
+}
+dialog .choices button:hover::after {
+  translate: 2px;
+  color: white;
 }
 .dialogBody .choices button:hover {
   background: #ffffff0f;
@@ -408,7 +431,8 @@ dialog[aria-label='Find literature'] {
   color: #fff;
 }
 .dialogBody .choices > small {
-  margin-top: 9px;
+  margin-top: 6px;
+  padding-left: 10px;
   font-size: 11.5px;
 }
 .dropHint {
@@ -418,8 +442,9 @@ dialog[aria-label='Find literature'] {
   justify-content: center;
   gap: 6px;
   padding: 18px;
-  border: 1px dashed #ffffff38;
-  border-radius: 12px;
+  background: linear-gradient(115deg, #ffffff04, #ffffff01);
+  border: 1px dashed #ffffff30;
+  border-radius: 16px;
   margin-bottom: 8px;
   font-size: 12px;
   color: #bdbec1;
@@ -434,23 +459,25 @@ dialog[aria-label='Find literature'] {
   justify-content: flex-end;
   padding-top: 2px;
 }
+.formActions button,
 .formActions button.submit {
   width: auto;
-  min-height: 33px;
-  border-radius: 9px;
+  min-height: 35px;
+  padding: 8px 15px;
+  border-radius: 18px;
 }
 .preferences {
   display: grid;
-  gap: 12px;
+  gap: 9px;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 .setting {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 30px;
-  font-size: 12.5px;
+  gap: 11px;
+  min-height: 34px;
+  font-size: 13px;
 }
 .setting > svg {
   color: #b4b5ba;
@@ -458,17 +485,37 @@ dialog[aria-label='Find literature'] {
 .providerSettings {
   display: grid;
   gap: 9px;
-  padding-top: 11px;
+  padding-top: 16px;
   border-top: 1px solid #ffffff12;
   grid-template-columns: minmax(0, 1fr);
 }
 .statusBadge {
-  border-radius: 20px;
-  background: #ffffff0a;
-  padding: 3px 9px;
-  font-size: 11px;
-  color: #d6d5d5;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
 }
+.statusBadge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a09b93;
+}
+.statusBadge.online::before {
+  background: #97cab1;
+}
+.preferences .providerSettings .row select {
+  background: #ffffff05;
+  border-color: #ffffff14;
+}
+.preferences .providerSettings .row button {
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+
 .providerSettings a {
   display: flex;
   align-items: center;
@@ -479,8 +526,8 @@ dialog[aria-label='Find literature'] {
   display: flex;
   align-items: center;
   background: #ffffff07;
-  border: 1px solid #ffffff13;
-  border-radius: 9px;
+  padding: 2px;
+  border-radius: 20px;
 }
 .stepper output {
   font-variant-numeric: tabular-nums;
@@ -490,6 +537,7 @@ dialog[aria-label='Find literature'] {
 }
 .stepper button {
   padding: 7px;
+  border-radius: 50%;
 }
 .stepper svg {
   width: 14px;
@@ -631,14 +679,29 @@ select[aria-label='Chat context'] {
   }
 }
 .ruleSet {
-  border: 1px solid #ffffff08;
+  background: transparent;
+  margin: 0 -9px;
 }
 .ruleSet summary {
-  font-size: 12.5px;
+  border-radius: 12px;
+  transition: background-color 0.18s;
+}
+.ruleSet summary:hover {
+  background: #ffffff0a;
+}
+.ruleSet summary svg {
+  color: #b4b5ba;
+}
+.ruleSet[open] > div {
+  animation: unfold 0.2s var(--ease);
+}
+
+.ruleSet summary {
+  font-size: 13px;
   display: flex;
-  gap: 9px;
+  gap: 11px;
   align-items: center;
-  padding: 9px;
+  padding: 9px 13px 9px 9px;
 }
 .ruleSet summary:after {
   content: '';
@@ -670,7 +733,7 @@ select[aria-label='Chat context'] {
 }
 .ruleSet label select {
   font-size: 12px;
-  padding: 6px 8px;
+  padding: 8px 9px;
 }
 .handoff a {
   display: inline-flex;

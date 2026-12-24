@@ -202,7 +202,7 @@
   overflow: hidden;
   border: 1px solid #ffffff12;
   border-radius: 11px;
-  background: linear-gradient(155deg, #242528, #1b1c1f);
+  background: linear-gradient(155deg, #ffffff0c, transparent 70%), #131313;
   transition:
     border-color 0.18s,
     background-color 0.18s;
@@ -243,12 +243,12 @@
 }
 .templateGrid button:hover .specimen,
 .openProject:hover .cover {
-  background-color: #28282b;
+  background-color: #1c1c1c;
   border-color: #ffffff36;
 }
 .templateGrid button.chosen .specimen {
   border-color: #e6d7c1;
-  background-color: #373531;
+  background-color: #242320;
 }
 .chosenTick {
   position: absolute;
@@ -271,9 +271,9 @@ dialog .templateGrid button {
   line-height: 1.3;
 }
 dialog .specimen {
-  height: 96px;
-  border-radius: 8px;
-  background-color: #28282c;
+  height: 106px;
+  border-radius: 13px;
+  background-color: #111;
 }
 .dropzone {
   width: 100%;
