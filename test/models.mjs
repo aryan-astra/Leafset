@@ -149,7 +149,17 @@ try {
   await page.getByRole('dialog', { name: 'Review what you share' }).waitFor()
   assert.equal(requests.length, 0)
   assert.equal(await page.locator('dialog input[type=checkbox]').count(), 0)
-  await click('Close')
+  await page
+    .getByRole('region', { name: 'Request content' })
+    .getByText('Make the opening sentence concise.', { exact: true })
+    .waitFor()
+  await page.getByText('Additional context', { exact: true }).click()
+  await page.locator('dialog code').waitFor()
+  await click('Back to draft')
+  assert.equal(
+    await page.getByLabel('Message Leafset').inputValue(),
+    'Make the opening sentence concise.',
+  )
   assert.equal(requests.length, 0)
   await click('Send message')
   await page.getByText('Synthetic editor response.', { exact: true }).waitFor()

@@ -821,55 +821,66 @@ export function Assistant({
       ) : (
         job && (
           <Modal title="Review what you share" close={() => confirm(undefined)}>
-            <p>
-              {job.display}
-              {job.effort ? ' · ' + job.effort : ''} ·{' '}
-              {job.workspace ? 'Chat' : job.readOnly ? 'Read only' : mode} · {job.file} ·{' '}
-              {job.target.length.toLocaleString()} characters
-            </p>
-            {job.readOnly ? (
-              <p>
-                {job.partial
-                  ? job.source
-                    ? 'Only selected source excerpts are included. '
-                    : 'Leafset searches the first 32 PDF pages or 48,000 characters. '
-                  : ''}
-                {job.workspace
-                  ? 'Includes the project outline, file names and workspace state. Review proposed actions before they run.'
-                  : 'General chat includes conversation history only.'}
-              </p>
-            ) : (
-              <p>
-                {job.route === 'Browser'
-                  ? 'Review every on-device change before applying.'
-                  : job.credential
+            <div className="requestMeta">
+              <strong>
+                {job.display}
+                {job.effort && ' · ' + job.effort}
+              </strong>
+              <span>{job.readOnly ? (job.workspace ? 'Document chat' : 'General chat') : mode}</span>
+            </div>
+            <div className="requestBody">
+              <div className="requestText" tabIndex={0} role="region" aria-label="Request content">
+                <h3>Message</h3>
+                <div className="requestMessage">{job.request}</div>
+                {job.target && (
+                  <h3>
+                    {job.file} <span>· {job.target.length.toLocaleString()} characters</span>
+                  </h3>
+                )}
+                {job.target && <pre>{job.target}</pre>}
+              </div>
+              <details>
+                <summary>Additional context</summary>
+                <code tabIndex={0}>{JSON.stringify(job.context, null, 2)}</code>
+              </details>
+            </div>
+            <small>
+              {job.readOnly ? (
+                <>
+                  {job.partial &&
+                    (job.source
+                      ? 'Only selected excerpts are included. '
+                      : 'Leafset searches the first 32 PDF pages or 48,000 characters. ')}
+                  {job.workspace
+                    ? 'Includes the project outline, file names and workspace state. Review proposed actions before they run.'
+                    : 'General chat includes recent conversation only.'}
+                </>
+              ) : (
+                <>
+                  {job.route === 'Browser' || job.credential
                     ? 'Review suggested edits before applying them.'
                     : mode === 'Autopilot'
-                      ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
+                      ? 'Validated edits apply automatically. Sensitive changes pause for review.'
                       : mode === 'Manual'
                         ? 'Approve each edit individually.'
-                        : 'Review a batch and choose which edits to apply.'}{' '}
-                {job.route === 'Connected'
-                  ? 'Leafset checks the proposed LaTeX and may request one correction.'
-                  : ''}
-              </p>
-            )}
-            <details>
-              <summary>Request and exact document context</summary>
-              <pre>
-                {job.request + '\n\n' + job.target + '\n\n' + JSON.stringify(job.context, null, 2)}
-              </pre>
-            </details>
-            <button className="primary submit" onClick={() => send(job)}>
-              {job.route === 'Browser'
-                ? 'Run locally'
-                : demo
-                  ? 'Simulate response'
-                  : job.credential
-                    ? 'Send to ' + job.route.slice(4)
-                    : 'Send to ChatGPT'}{' '}
-              <ArrowUp />
-            </button>
+                        : 'Review the batch and choose which edits to apply.'}
+                  {job.route === 'Connected' &&
+                    ' Leafset checks the proposed LaTeX and may request one correction.'}
+                </>
+              )}
+            </small>
+            <div className="formActions">
+              <button onClick={() => confirm(undefined)}>Back to draft</button>
+              <button className="primary submit" onClick={() => send(job)}>
+                {job.route === 'Browser'
+                  ? 'Run locally'
+                  : demo
+                    ? 'Simulate response'
+                    : job.credential
+                      ? 'Send to ' + job.route.slice(4)
+                      : 'Send to ChatGPT'}
+              </button>
+            </div>
           </Modal>
         )
       )}

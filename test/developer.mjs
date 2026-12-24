@@ -126,7 +126,7 @@ try {
   await click('Toggle conversation')
   await msg.fill('Explain the result')
   await click('Preview request')
-  const summary = p.locator('dialog pre')
+  const summary = p.locator('dialog .requestBody')
   assert.match(await summary.textContent(), /\[Page 1\]/)
   await click('Simulate response')
   await p.locator('.turns .katex').first().waitFor()

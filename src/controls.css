@@ -147,12 +147,110 @@ dialog[aria-label='Settings'] a {
   font-size: 12px;
 }
 dialog details {
-  border-radius: 8px;
-  background: #ffffff08;
+  min-width: 0;
 }
-summary {
+dialog details > summary {
+  display: flex;
+  align-items: center;
   cursor: pointer;
-  padding: 10px;
+  gap: 8px;
+  padding: 9px 0;
+  color: var(--muted);
+  font-weight: 480;
+  list-style: none;
+  transition: color var(--ui-duration);
+}
+dialog details > summary::-webkit-details-marker {
+  display: none;
+}
+dialog details > summary:is(:hover, :focus-visible),
+dialog details[open] > summary,
+dialog .ruleSet summary {
+  color: var(--text);
+}
+dialog[aria-label='Review what you share'] {
+  width: min(524px, calc(100vw - 24px));
+}
+.requestMeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.requestMeta strong {
+  color: var(--text);
+  font-weight: 520;
+}
+.requestBody {
+  border-block: 1px solid var(--line);
+}
+.requestText {
+  padding-top: 12px;
+  max-height: 37dvh;
+  overflow: auto;
+}
+.requestBody:has(details[open]) .requestText {
+  max-height: 16dvh;
+}
+.requestBody details {
+  border-top: 1px solid var(--line);
+}
+.requestBody :is(.requestText, code):focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+.requestBody h3 {
+  font-size: 12px;
+  font-weight: 520;
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+.requestBody h3 span {
+  font-weight: 420;
+}
+.requestMessage {
+  white-space: pre-wrap;
+  user-select: text;
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+.requestBody pre,
+.requestBody code {
+  font: 12px/1.62 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: none;
+  padding: 0;
+  margin-bottom: 8px;
+  background: none;
+  color: var(--text);
+  user-select: text;
+  border-radius: 0;
+}
+.requestBody code {
+  display: block;
+  max-height: 21dvh;
+  overflow: auto;
+  font-size: 11px;
+}
+.requestBody summary {
+  font-size: 12px;
+  padding-right: 6px;
+}
+.requestBody + small {
+  line-height: 1.55;
+}
+@media (max-width: 420px) {
+  .requestBody ~ .formActions {
+    flex-wrap: wrap-reverse;
+  }
+  .requestBody ~ .formActions button {
+    flex: 1 0 auto;
+    padding-inline: 10px;
+  }
 }
 .submit {
   width: 100%;
@@ -704,8 +802,7 @@ select[aria-label='Chat context'] {
   align-items: center;
   padding: 9px;
 }
-.ruleSet summary::after,
-.connectStack > details > summary::after {
+dialog details > summary::after {
   content: '';
   margin-left: auto;
   flex: none;
@@ -715,8 +812,7 @@ select[aria-label='Chat context'] {
   mask: var(--chevron) center / contain no-repeat;
   transition: rotate var(--ui-duration) var(--ease);
 }
-.ruleSet[open] summary::after,
-.connectStack > details[open] > summary::after {
+dialog details[open] > summary::after {
   rotate: 180deg;
 }
 .ruleSet > div,

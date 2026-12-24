@@ -20,7 +20,7 @@
   overflow-wrap: anywhere;
 }
 .livePanel details {
-  padding-inline: 10px;
+  border-top: 1px solid var(--line);
 }
 .livePanel details[open] {
   padding-bottom: 10px;
