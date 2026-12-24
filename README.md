@@ -19,7 +19,7 @@ Rebuild after editing the frontend. Restart the process for changes to `server.m
 
 ## Developer preview
 
-Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/developer.mjs` and `node test/collaboration.mjs`. The preview is available only through Vite development mode.
+Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/developer.mjs` and `node test/collaboration.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
 
 ## Navigate the workspace
 
@@ -45,6 +45,10 @@ Use **Find literature** to look up a title or author on Crossref or arXiv. Only 
 
 **Comments** associates a message with the selected passage and line at creation. To share the active text file and its comments, choose **Collaborate** and invite a trusted peer. Exchange codes privately. The recipient pastes the invitation in their own project and returns the reply code. The host must approve it. A guest receives a separate text file and can edit it. Codes contain network details. Allow only trusted participants because they can change the entire shared file, including TeX commands. Everyone keeps a local copy. Sharing stops on exit. Reconcile disconnected edits manually before pairing again. This pilot uses direct WebRTC and Yjs with no relay. Test on the same computer in separate browser profiles. Project archives exclude discussion history.
 
+## AI routing
+
+Open **Settings → AI routing** to choose where questions, edits and image prompts go. See [provider checks and limits](docs/integrations.md) for the distinction between plan sign-in, built-in browser models and manual handoffs. Type “Humanize this passage” with a passage selected to request a natural-language revision.
+
 ## Optional ChatGPT edits
 
 The local server uses the [Sign in with ChatGPT DevKit](https://github.com/openai/sign-in-with-chatgpt-devkit) with Windows user credential protection. Authorize your own eligible plan in the browser. Check [usage settings](https://chatgpt.com/settings/usage) and disable extra credits before using AI. The app asks you to confirm that setting and cannot enforce the provider's billing controls. Disconnect in Settings. Projects remain in the browser after disconnection.
@@ -57,7 +61,7 @@ Select a passage and click **Edit selection**, or ask for a change to the active
 
 Changes must match unique passages. Leafset checks for newly missing or duplicate citation keys, validates the proposed source with a separate build and rejects stale proposals. Restoring the previous checkpoint reverses an applied edit. The checks cannot verify the truth of a claim, catch every LaTeX issue or guarantee layout quality. The model has no tools for browsing, code execution or editing other files. Live account authorization and model output require an eligible account and separate user testing.
 
-The model list comes from the connected account. The usage link opens ChatGPT because the integration supplies no exact plan balance. **Chat** is read-only. Choose the preview PDF, source or a general question. PDF mode extracts selectable text locally from up to 32 pages or 48,000 characters, whichever comes first. Review the text and recent conversation before sending. General questions can include recent conversation. Start a new thread to clear that context. Conversations live until you leave the workspace. Dictation and image transcription require local browser support and installed models. Drawing traces work without an AI model.
+The model list comes from the connected account. The usage link opens ChatGPT because the integration supplies no exact plan balance. **Chat** is read-only. Choose the preview PDF, source or a general question. PDF mode extracts selectable text locally from up to 32 pages or 48,000 characters, whichever comes first. Long questions about a document use up to 12,000 characters of primary excerpts. Review the text and recent conversation before sending. General questions can include recent conversation. Start a new thread to clear that context. Conversations live until you leave the workspace. Dictation and image transcription require local browser support and installed models. Drawing traces work without an AI model.
 
 Claude, cloud storage, external connectors, project-wide AI writes and job matching are deferred. Use the custom Leafset text alone, with a write-on entrance on the welcome screen and a still version in the workspace. Keep the interface free of a separate emblem or mascot. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
 
