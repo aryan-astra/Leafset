@@ -101,7 +101,8 @@ export function savedRules(): Rules {
           ? !['ChatGPT', 'Gemini', 'Grok'].includes(r)
           : !Object.hasOwn(apps, r) &&
             r !== 'Browser' &&
-            (hosted || !providers.some((p) => r === 'Key:' + p))
+            r !== 'Connected' &&
+            !providers.some((p) => r === 'Key:' + p)
       )
         continue
       result[key] = r

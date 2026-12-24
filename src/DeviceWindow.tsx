@@ -141,9 +141,14 @@ export function DeviceWindow({ kind }: { kind: Purpose }) {
           <>
             <p>{permissions[kind]}</p>
             {kind === 'plan' && (
-              <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-                ChatGPT usage settings
-              </a>
+              <p>
+                In{' '}
+                <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
+                  ChatGPT usage settings
+                </a>
+                , turn on Leafset under Connected App Limits and save. Choose 100% for full plan access.
+                Leave extra credits off to avoid paid usage.
+              </p>
             )}
             <small>
               Approve only if you opened this window from leafset.pages.dev. Closing it ends access for

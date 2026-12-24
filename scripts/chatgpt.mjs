@@ -47,7 +47,18 @@ export async function planResponse(client, { model, effort }, prompt, signal) {
   if (!selected) return { error: 'The selected model is unavailable. Refresh models in Settings.' }
   if (effort !== undefined && !selected.reasoningEfforts?.includes(effort))
     return { error: 'This model no longer offers that reasoning effort. Refresh models in Settings.' }
-  const { text } = await client.streamResponse({ model, effort, signal, ...prompt })
+  let response
+  try {
+    response = await client.streamResponse({ model, effort, signal, ...prompt })
+  } catch (error) {
+    if (error.code === 'subscription_sharing_usage_limit_exceeded')
+      return {
+        error:
+          'ChatGPT sign-in succeeded, but plan access is off or a limit was reached. Open Manage usage → Connected App Limits, check Leafset and save your settings. If your allowance is exhausted, wait for the reset.',
+      }
+    throw error
+  }
+  const { text } = response
   if (!text?.trim())
     return { error: 'ChatGPT finished without returning text. Your source is unchanged.' }
   return { text, model: selected.displayName }

@@ -154,7 +154,8 @@ function App() {
       auth(state)
       if (state.status !== 'connected')
         throw Error('The ChatGPT connection is unavailable. Continue locally to edit and compile.')
-      enter()
+      if (state.sharing) chooseProvider('Connected')
+      else enter()
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -269,7 +270,7 @@ function App() {
             <button
               className="pill primary"
               onClick={
-                connected ? (hosted ? () => chooseProvider('Connected') : enter) : account.connect
+                connected && session.sharing ? () => chooseProvider('Connected') : account.connect
               }
             >
               {connected ? <Check /> : <img src={chatgptIcon} width={21} height={21} alt="" />}
@@ -416,7 +417,9 @@ function App() {
                     {account.catalogError && <small role="alert">{account.catalogError}</small>}
                     {!demo && (
                       <small>
-                        Leafset sets no extra usage cap. Your ChatGPT plan and app limits apply.
+                        Leafset uses the allowance you choose. For full access, turn on Leafset under
+                        Connected App Limits, select 100% and save. Leave extra credits off to stay
+                        within your plan.
                       </small>
                     )}
                   </>
@@ -473,11 +476,12 @@ function App() {
                 review what each edit sends before sharing it.
               </p>
               <p>
-                To stay within your allowance, disable additional app credit use in{' '}
+                After connecting, open{' '}
                 <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
                   ChatGPT usage settings
                 </a>
-                .
+                . Under Connected App Limits, turn on Leafset and save. Choose 100% to allow the full
+                plan allowance. Keep extra credits off to avoid paid usage.
               </p>
               <button className="primary submit" onClick={signIn}>
                 Continue with ChatGPT <ArrowRight />

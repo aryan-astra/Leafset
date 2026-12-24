@@ -3,6 +3,23 @@ import { test } from 'node:test'
 import { planModels, planResponse } from '../scripts/chatgpt.mjs'
 import { effortParameters, modelMetadata } from '../scripts/modelMetadata.mjs'
 
+test('an authenticated but blocked plan explains how to recover without retrying', async () => {
+  let attempts = 0
+  const client = {
+    listModels: async () => [listed],
+    streamResponse: async () => {
+      attempts++
+      throw Object.assign(Error('private provider detail'), {
+        code: 'subscription_sharing_usage_limit_exceeded',
+      })
+    },
+  }
+  const result = await planResponse(client, { model: 'selected' }, {})
+  assert.match(result.error, /Connected App Limits/)
+  assert.doesNotMatch(result.error, /private provider detail/)
+  assert.equal(attempts, 1)
+})
+
 const listed = {
   slug: 'selected',
   displayName: 'Selected',
