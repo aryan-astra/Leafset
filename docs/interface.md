@@ -1,6 +1,6 @@
 # Leafset interface
 
-The welcome page uses the Leafset wordmark without an emblem. Leave the background plain at rest. Draw mathematical figures in the margins from pointer coordinates using Canvas 2D primitives, and clear the canvas after 1.5 seconds without input. Respect reduced motion. Keep the heading, sign-in buttons and footer unobstructed. The [earlier ASCII studies](Leafset-ASCII.html) are archived experiments.
+The welcome page uses the Leafset wordmark without an emblem. Leave the background plain at rest. Compute a grain texture and the falloff of grazing light from scratch in Canvas 2D. Follow the pointer with eased motion and clear the canvas after 1.65 seconds without input. Respect reduced motion. Keep the heading, sign-in buttons and footer unobstructed. The [earlier ASCII studies](Leafset-ASCII.html) are archived experiments.
 
 ## Find a project
 

@@ -239,7 +239,7 @@ header {
 
 .welcome {
   font: 15px/1.45 var(--sans);
-  background: radial-gradient(ellipse at 55% 120%, #242428 0%, transparent 57%), #0e0f11;
+  background: radial-gradient(ellipse at 48% 116%, #1c1d20 0%, transparent 68%), #0f1011;
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -251,6 +251,8 @@ header {
 .sky {
   position: absolute;
   inset: 0;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(ellipse 32% 40% at 50% 50%, #0003, black);
   margin: 0;
   pointer-events: none;
   user-select: none;
@@ -293,12 +295,15 @@ header {
   }
 }
 .welcome h1 {
-  font: normal clamp(38px, 5.2vw, 76px)/1.1 Georgia;
+  font:
+    normal clamp(38px, 5.2vw, 76px)/1.09 Georgia,
+    serif;
   letter-spacing: -0.055em;
 }
 .welcome p {
-  font-size: 16px;
-  margin: 14px auto 34px;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  margin: 15px auto 32px;
   max-width: 90%;
 }
 .pill {

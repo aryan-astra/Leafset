@@ -27,7 +27,7 @@ Pick a template directly from the empty project library or use **Import**. Once 
 
 On wider screens drag the divider between the editor and PDF, or focus it and use the left and right arrow keys. Double-click it or press Enter to restore the initial split. The browser remembers your split. On phones use Source, PDF and Chat above the document. The file drawer is beside the back arrow.
 
-The welcome page uses pointer-driven geometry and animated lettering. The system reduced-motion preference disables both animations. See the [interface notes](docs/interface.md).
+The welcome page uses a pointer-driven light effect and animated lettering. The system reduced-motion preference disables both animations. See the [interface notes](docs/interface.md).
 
 ## Write and compile
 
