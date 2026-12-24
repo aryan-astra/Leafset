@@ -2,7 +2,7 @@ import { useState, useLayoutEffect, useRef, useEffect, type RefObject } from 're
 import type { EditorView } from '@codemirror/view'
 import { createPortal } from 'react-dom'
 import { Users, MessageSquareText, Copy, Check } from 'lucide-react'
-import { WritingRoom, type Note } from './WritingRoom'
+import type { WritingRoom, Note } from './WritingRoom'
 import { Modal } from './Library'
 import { type Project } from './project'
 type Props = {
@@ -15,6 +15,7 @@ type Props = {
 }
 type Connection = { link: WritingRoom; path: string }
 export function Collaboration({ project, latest, active, change, open, view }: Props) {
+  const disposed = useRef(false)
   const current = useRef<Connection | null>(null)
   const [dialog, show] = useState<'Collaborate' | 'Comments' | ''>('')
   const [mode, set] = useState<'host' | 'guest' | ''>('')
@@ -40,6 +41,7 @@ export function Collaboration({ project, latest, active, change, open, view }: P
   }
   useEffect(
     () => () => {
+      disposed.current = true
       current.current?.link.close()
       current.current = null
     },
@@ -56,9 +58,9 @@ export function Collaboration({ project, latest, active, change, open, view }: P
       say('Sharing ended because the file was removed or renamed.')
     }
   }, [project.files])
-  function start(host: boolean) {
+  function start(host: boolean, Room: typeof WritingRoom) {
     const path = host ? active : 'shared-' + crypto.randomUUID().slice(0, 8) + '.tex'
-    const link = new WritingRoom(
+    const link = new Room(
       host,
       (text, comments, first) => {
         if (current.current?.link !== link) return
@@ -95,8 +97,10 @@ export function Collaboration({ project, latest, active, change, open, view }: P
     wait(true)
     say('')
     copy(false)
-    const link = current.current?.link || start(host)
     try {
+      const { WritingRoom } = await import('./WritingRoom')
+      if (disposed.current) return
+      const link = current.current?.link || start(host, WritingRoom)
       const next = await link.pair(host ? undefined : input)
       if (current.current?.link === link) {
         output(next)

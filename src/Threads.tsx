@@ -1,7 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
 import { MessagesSquare, Plus, ChevronDown, Maximize2, Minimize2, Trash2 } from 'lucide-react'
-import katex from 'katex'
-import 'katex/dist/katex.min.css'
 type Turn = { request: string; answer: string; file: string }
 type Thread = { pending?: AbortController; error?: string; id: string; turns: Turn[]; draft: string }
 const empty = (): Thread => ({ id: crypto.randomUUID(), turns: [], draft: '' })
@@ -92,17 +90,25 @@ function MathText({ expression }: { expression: string }) {
   const skip = block || expression.startsWith('\\') ? 2 : 1
   useEffect(() => {
     if (expression.length > 4000) return
-    try {
-      katex.render(expression.slice(skip, -skip), ref.current!, {
-        displayMode: block,
-        throwOnError: true,
-        trust: false,
-        maxExpand: 350,
-        maxSize: 12,
-        strict: 'ignore',
+    const span = ref.current!
+    let live = true
+    void Promise.all([import('katex'), import('katex/dist/katex.min.css')])
+      .then(([{ default: katex }]) => {
+        if (!live) return
+        katex.render(expression.slice(skip, -skip), span, {
+          displayMode: block,
+          throwOnError: true,
+          trust: false,
+          maxExpand: 350,
+          maxSize: 12,
+          strict: 'ignore',
+        })
       })
-    } catch {
-      ref.current!.textContent = expression
+      .catch(() => {
+        if (live) span.textContent = expression
+      })
+    return () => {
+      live = false
     }
   }, [expression, block, skip])
   return <span ref={ref}>{expression}</span>
