@@ -414,6 +414,11 @@ function App() {
                         <small>ChatGPT manages reasoning effort for this connection.</small>
                       )}
                     {account.catalogError && <small role="alert">{account.catalogError}</small>}
+                    {!demo && (
+                      <small>
+                        Leafset sets no extra usage cap. Your ChatGPT plan and app limits apply.
+                      </small>
+                    )}
                   </>
                 ) : (
                   <button className="outline" onClick={account.connect}>

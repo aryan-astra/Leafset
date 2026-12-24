@@ -29,6 +29,7 @@ export function EffortPicker({
     <label className="modelEffort">
       Reasoning effort
       <select
+        aria-label="Reasoning effort"
         value={effort ?? ''}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value || undefined)}
@@ -57,8 +58,14 @@ export function ChatGPTModelSelect({ account }: { account: Account }) {
       disabled={!account.models.length}
       onChange={(e) => account.select(e.target.value)}
     >
-      {!account.models.length && (
-        <option value="">{account.loading ? 'Loading models…' : 'Models unavailable'}</option>
+      {!account.model && (
+        <option disabled value="">
+          {account.loading
+            ? 'Loading models…'
+            : account.models.length
+              ? 'Choose a model'
+              : 'Models unavailable'}
+        </option>
       )}
       {account.models.map((m) => (
         <option key={m.slug} value={m.slug}>
@@ -93,8 +100,9 @@ export function ModelPicker({
   const model = chatgpt ? account.model?.displayName : connectedLink && linkModelName(connectedLink)
   const modelID = chatgpt ? account.model?.slug : connectedLink?.model
   const effort = chatgpt ? account.effort : connectedLink?.effort
+  const effectiveEffort = effort ?? (chatgpt ? account.model?.defaultReasoningEffort : undefined)
   const caption = model
-    ? `${provider} · ${model}${effort ? ' · ' + effortLabel(effort) : ''}`
+    ? `${provider} · ${model}${effectiveEffort ? ' · ' + effortLabel(effectiveEffort) : ''}`
     : hosted && !keyed && !chatgpt && route !== 'Browser'
       ? provider + ' · copy prompt'
       : provider
@@ -152,6 +160,7 @@ export function ModelPicker({
             <label>
               Provider
               <select
+                aria-label="Provider"
                 value={route}
                 onChange={(e) => {
                   const next = e.target.value as Route

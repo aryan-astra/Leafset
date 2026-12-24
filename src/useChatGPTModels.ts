@@ -48,12 +48,8 @@ export function useChatGPTModels(enabled: boolean) {
           return
         }
         catalog(models)
-        choose((old) => {
-          const model = models.find((m) => m.slug === old.slug)
-          return model
-            ? { slug: old.slug, effort: supportedEffort(model.reasoningEfforts, old.effort) }
-            : { slug: models[0].slug }
-        })
+        // A temporary catalog omission must never change the selected model.
+        choose((old) => (old.slug ? old : { slug: models[0].slug }))
       } catch (error) {
         if (!controller.signal.aborted) modelError((error as Error).message)
       } finally {
@@ -72,7 +68,7 @@ export function useChatGPTModels(enabled: boolean) {
     }
   }, [enabled, reloadId])
 
-  const model = enabled ? (models.find((m) => m.slug === choice.slug) ?? models[0]) : undefined
+  const model = enabled ? models.find((m) => m.slug === choice.slug) : undefined
   const effort =
     model?.slug === choice.slug ? supportedEffort(model.reasoningEfforts, choice.effort) : undefined
   useEffect(() => {
@@ -89,7 +85,11 @@ export function useChatGPTModels(enabled: boolean) {
     model,
     effort,
     loading,
-    catalogError,
+    catalogError:
+      catalogError ||
+      (enabled && models.length && !model
+        ? 'Your saved model is unavailable. Refresh the list or select a model to continue.'
+        : ''),
     refreshModels: () => reload((n) => n + 1),
     select: (slug: string) => {
       if (models.some((m) => m.slug === slug)) choose((old) => (old.slug === slug ? old : { slug }))

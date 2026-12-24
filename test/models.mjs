@@ -12,7 +12,12 @@ try {
   const expires = Date.now() + 3600000
   const initialModels = [
     { slug: 'plan-first', displayName: 'Plan first' },
-    { slug: 'plan-second', displayName: 'Plan second' },
+    {
+      slug: 'plan-second',
+      displayName: 'Plan second',
+      reasoningEfforts: ['light', 'deep'],
+      defaultReasoningEffort: 'deep',
+    },
   ]
   let planModels = initialModels
   let models = ['api-fast', 'api-reason']
@@ -86,7 +91,12 @@ try {
   await trigger.press('Space')
   await picker.waitFor()
   await picker.getByLabel('ChatGPT model').selectOption('plan-second')
-  assert.equal(await effortSelect.count(), 0)
+  assert.deepEqual(await effortSelect.locator('option').allTextContents(), [
+    'Provider default (Deep)',
+    'Light',
+    'Deep',
+  ])
+  await effortSelect.selectOption('light')
   await picker.getByLabel('Provider').selectOption('Key:Perplexity')
   assert.equal(await picker.getByLabel('Perplexity model').inputValue(), 'sonar')
   await picker.getByLabel('Provider').selectOption('Key:OpenAI')
@@ -144,9 +154,22 @@ try {
   assert.equal(await effortSelect.count(), 0)
   await picker.getByLabel('Provider').selectOption('Connected')
   assert.equal(await picker.getByLabel('ChatGPT model').inputValue(), 'plan-second')
+  assert.equal(await effortSelect.inputValue(), 'light')
   planModels = [initialModels[0]]
   await refresh()
-  await page.getByRole('button', { name: /ChatGPT · Plan first/ }).waitFor()
+  await picker.getByText(/saved model is unavailable/).waitFor()
+  assert.equal(await picker.getByLabel('ChatGPT model').inputValue(), '')
+  planModels = initialModels
+  await refresh()
+  await page.getByRole('button', { name: /ChatGPT · Plan second · Light/ }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Message Leafset').fill('Shorten this sentence.')
+  await click('Send message')
+  await page.getByRole('checkbox', { name: /checked my plan/ }).check()
+  await click('Send to ChatGPT')
+  await page.getByText('Synthetic editor response.', { exact: true }).last().waitFor()
+  assert.equal(requests[1].model, 'plan-second')
+  assert.equal(requests[1].effort, 'light')
 
   for (const width of [1440, 1024, 768, 320]) {
     await page.setViewportSize({ width, height: 900 })
