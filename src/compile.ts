@@ -1,3 +1,4 @@
+import { hosted } from './hosted.ts'
 import { BusyTexRunner, PdfLatex, XeLatex, LuaLatex } from 'texlyre-busytex'
 import { type Snapshot, textOf } from './project'
 import { gunzipSync, strFromU8 } from 'fflate'
@@ -65,6 +66,7 @@ export class Compiler {
   async build(p: Snapshot): Promise<Output> {
     if (this.reject) throw Error('A build is already running.')
     const start = performance.now()
+    const cold = hosted && !this.runner
     const ready = this.prepare()
     const r = this.runner!
     let completed = false
@@ -97,8 +99,15 @@ export class Compiler {
         new Promise<never>((_, reject) => {
           this.reject = reject
           timer = window.setTimeout(
-            () => reject(Error('Build timed out after 75 seconds. Check the source and try again.')),
-            75000,
+            () =>
+              reject(
+                Error(
+                  cold
+                    ? 'The first build timed out. Check your connection and try again.'
+                    : 'Build timed out after 75 seconds. Check the source and try again.',
+                ),
+              ),
+            cold ? 300000 : 75000,
           )
         }),
       ])

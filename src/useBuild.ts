@@ -1,3 +1,5 @@
+import { hosted } from './hosted'
+import { record } from './diagnostics'
 import { useEffect, useRef, useState } from 'react'
 import { Compiler, type Output } from './compile'
 import { sameSources, type Project } from './project'
@@ -56,8 +58,15 @@ export function useBuild(
     pending.current = true
     const stop = () => compiler.current.stop()
     signal?.addEventListener('abort', stop)
+    const start = performance.now()
     try {
-      return await compiler.current.build(project)
+      const output = await compiler.current.build(project)
+      record('built', undefined, output.ms, project)
+      return output
+    } catch (error) {
+      if (!signal?.aborted && (error as Error)?.message !== 'Build stopped.')
+        record('build', error, performance.now() - start, project)
+      throw error
     } finally {
       mark(false)
       pending.current = false
@@ -102,6 +111,8 @@ export function useBuild(
   }, [])
   useEffect(() => {
     const worker = compiler.current
+    // The hosted engine is a large download. Wait for an explicit build.
+    if (hosted) return () => worker.stop()
     // Load the local runtime in parallel with editing. Never compile on open.
     const lowMemory = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
     const id = setTimeout(() => {

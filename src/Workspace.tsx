@@ -875,11 +875,16 @@ export default function Workspace({
               {engine.busy ? (
                 <>
                   <h2 role="status">Building on this device…</h2>
-                  <small>The first build loads the TeX engine.</small>
+                  <small>
+                    {hosted
+                      ? 'Preparing the TeX engine. Keep this tab open.'
+                      : 'The first build loads the TeX engine.'}
+                  </small>
                 </>
               ) : (
                 <>
                   <h2>Preview your document</h2>
+                  {hosted && <small>The first build downloads up to 240 MB.</small>}
                   <button className="primary" onClick={() => build()}>
                     <Play />
                     Build PDF
