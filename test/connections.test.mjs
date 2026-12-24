@@ -234,6 +234,8 @@ test('Generation sends only a catalog-supported effort using each provider’s r
           },
         },
         { id: 'example/text', supported_parameters: ['reasoning'] },
+        { id: 'example/batch', endpoints: ['/api/v1/batches'] },
+        { id: 'example/image-input', architecture: { input_modalities: ['image'] } },
       ],
     },
     'api.anthropic.com': {
@@ -300,6 +302,7 @@ test('Generation sends only a catalog-supported effort using each provider’s r
     assert.ok(result.credential, result.error)
     const { credential } = result
     const model = 'example/reasoning'
+    assert.deepEqual(result.models, provider === 'OpenRouter' ? [model, 'example/text'] : [model])
     const details = result.modelMetadata[model]
     assert.equal(details.displayName, 'Example')
     assert.deepEqual([...details.reasoningEfforts].sort(), ['high', 'low'])

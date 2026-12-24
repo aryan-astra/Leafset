@@ -191,7 +191,15 @@ export async function catalog(link, signal) {
     check(Array.isArray(list), provider + ' returned an invalid model catalog.')
     for (const m of list) {
       if (!m || m.active === false || m.capabilities?.completion_chat === false) continue
+      if (
+        provider === 'OpenRouter' &&
+        Array.isArray(m.endpoints) &&
+        !m.endpoints.includes('/api/v1/chat/completions')
+      )
+        continue
+      const inputs = m.architecture?.input_modalities ?? m.input_modalities
       const outputs = m.architecture?.output_modalities ?? m.output_modalities
+      if (Array.isArray(inputs) && !inputs.includes('text')) continue
       if (Array.isArray(outputs) && !outputs.includes('text')) continue
       const id =
         provider === 'Gemini'
