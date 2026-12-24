@@ -108,6 +108,13 @@ test('ambiguous, absent and overlapping targets fail without applying', () => {
     )
   }
 })
+test('only a completely empty file can receive one empty-anchor insertion', () => {
+  const insert = { before: '', after: 'Start here.' }
+  const review = (target, edits) => parseReview(JSON.stringify({ note: 'Draft', edits }), target)
+  assert.equal(apply('', review('', [insert]).edits), 'Start here.')
+  assert.throws(() => review('existing', [insert]))
+  assert.throws(() => review('', [insert, insert]))
+})
 test('validation blocks newly broken citations even when TeX would produce a PDF', () => {
   const base = { 'main.tex': '\\cite{old}', 'a.bib': '@book{a,title={New}}' }
   assert.doesNotThrow(() => checkReferences(base, { ...base, 'main.tex': '\\cite{a,old}' }))

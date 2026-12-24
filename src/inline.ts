@@ -35,7 +35,7 @@ export function present(
     const from = offsets[i],
       to = from + normalize(edit.before).length
     return [
-      Decoration.mark({ class: 'replaced' }).range(from, to),
+      ...(from < to ? [Decoration.mark({ class: 'replaced' }).range(from, to)] : []),
       Decoration.widget({ widget: new Replacement(edit.after), side: 1 }).range(to),
     ]
   })

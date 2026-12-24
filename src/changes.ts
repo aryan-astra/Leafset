@@ -31,7 +31,7 @@ export function parseReview(text: string, target: string): Review {
     if (
       !e ||
       typeof e.before !== 'string' ||
-      !e.before.trim() ||
+      (!e.before.trim() && !(target === '' && e.before === '' && obj.edits.length === 1)) ||
       typeof e.after !== 'string' ||
       eol(e.before) === eol(e.after)
     )

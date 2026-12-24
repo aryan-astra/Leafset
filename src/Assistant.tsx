@@ -276,8 +276,8 @@ export function Assistant({
       to = selection && !selection.empty ? offset(selection.to) : src.length
     const original = src.slice(from, to)
     const target = editing ? original : passages(original, question)
-    if (editing && !target.trim()) {
-      reply('Open a non-empty text file and describe your edit.')
+    if (editing && (typeof p.files[targetFile] !== 'string' || (target.length && !target.trim()))) {
+      reply('Open a text file and select a passage, or clear the selection to edit the file.')
       return
     }
     if (target.length > 50000 || question.length > 15000) {
@@ -442,6 +442,7 @@ export function Assistant({
         const candidateText =
           j.source.slice(0, j.from) + apply(j.target, result.edits) + j.source.slice(j.to)
         const protectedEdit =
+          !j.target ||
           !!j.proseOnly ||
           j.route !== 'Connected' ||
           /\.bib$/i.test(j.file) ||
