@@ -1,4 +1,5 @@
 import { effortParameters, modelMetadata } from './modelMetadata.mjs'
+import { workspaceTool } from './workspace.mjs'
 
 const bases = {
   OpenAI: 'https://api.openai.com/v1',
@@ -37,6 +38,19 @@ const reviewFormat = {
       },
       required: ['note', 'edits'],
       additionalProperties: false,
+    },
+  },
+}
+const workspaceFormat = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'leafset_workspace',
+    schema: {
+      ...reviewFormat.json_schema.schema,
+      properties: {
+        ...reviewFormat.json_schema.schema.properties,
+        action: workspaceTool.inputSchema,
+      },
     },
   },
 }
@@ -222,7 +236,7 @@ export async function catalog(link, signal) {
   if (isLocal(provider) && models.size > 0) await enrichLocalCatalog(link, models, signal)
   return { models: [...models.keys()].sort(), modelMetadata: Object.fromEntries(models) }
 }
-export async function complete(link, model, system, input, signal, effort) {
+export async function complete(link, model, system, input, signal, effort, workspace = false) {
   check(validModel(model), 'Choose a model in AI connections.')
   const { provider } = link
   const metadata = link.discovery.modelMetadata
@@ -246,7 +260,7 @@ export async function complete(link, model, system, input, signal, effort) {
       : content
   }
   if (isLocal(provider)) {
-    body.response_format = reviewFormat
+    body.response_format = workspace ? workspaceFormat : reviewFormat
   } else if (provider === 'Claude') {
     path = '/messages'
     body = { model, system, messages: [user], max_tokens: 4096 }

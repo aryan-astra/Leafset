@@ -170,7 +170,15 @@ export async function connection(route, data, signal, host, prompt) {
         'Choose an installed model from the local server’s catalog.',
       )
     keepAlive(link)
-    return await complete(link, data.model, prompt.instructions, prompt.input, signal, data.effort)
+    return await complete(
+      link,
+      data.model,
+      prompt.instructions,
+      prompt.input,
+      signal,
+      data.effort,
+      route === 'ask' && data.workspace === true,
+    )
   } catch (error) {
     if (link && link.provider !== 'Drive' && rejectedCredential(error)) links.delete(credential)
     return failure(error)

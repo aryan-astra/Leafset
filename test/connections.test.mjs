@@ -220,6 +220,21 @@ test('Local models are discovered and served only by the chosen loopback server'
   ])
 })
 
+test('Local chat can emit a typed workspace proposal while source edits keep their own format', async (t) => {
+  const schemas = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'on-device' }] })
+    if (url.endsWith('/api/show')) return Response.json({})
+    schemas.push(JSON.parse(options.body).response_format.json_schema.schema.properties)
+    return Response.json({ choices: [{ message: { content: 'answer' } }] })
+  })
+  const { credential } = await call('add-key', { provider: 'Ollama' })
+  for (const route of ['ask', 'edit'])
+    await call(route, { credential, confirm: true, model: 'on-device', workspace: true })
+  assert.ok(schemas[0].action.properties.type.enum.includes('pdf_batch'))
+  assert.equal(schemas[1].action, undefined)
+})
+
 test('Generation sends only a catalog-supported effort using each provider’s request format', async (t) => {
   const catalogs = {
     'openrouter.ai': {
