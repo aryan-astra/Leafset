@@ -81,7 +81,45 @@ try {
         { timeout: 2000 },
       )
     }
-    if (!narrow) await clearedCore()
+    async function partGalaxy() {
+      // Measure the blue gas on the first canvas independently of the white foreground stars.
+      const blueAt = (x, y) =>
+        page
+          .locator('.sky canvas')
+          .first()
+          .evaluate(
+            (canvas, [x, y]) => {
+              const dx = Math.round((x * canvas.width) / canvas.clientWidth)
+              const dy = Math.round((y * canvas.height) / canvas.clientHeight)
+              const { data } = canvas.getContext('2d').getImageData(dx - 10, dy - 10, 20, 20)
+              let light = 0
+              for (let i = 0; i < data.length; i += 4) light += Math.max(0, data[i + 2] - data[i])
+              return light / 400
+            },
+            [x, y],
+          )
+      const here = [192, 112],
+        there = [251, 256]
+      const start = await blueAt(...here)
+      assert.ok(start > 10, 'Test point must be inside the blue dust lane')
+      await page.mouse.move(...here)
+      await page.waitForTimeout(560)
+      const parted = await blueAt(...here)
+      assert.ok(
+        parted < start * 0.54,
+        'Expected the galaxy to part around the pointer: ' + parted + ' / ' + start,
+      )
+      const next = await blueAt(...there)
+      await page.mouse.move(...there, { steps: 8 })
+      await page.waitForTimeout(480)
+      assert.ok((await blueAt(...here)) > start * 0.62, 'The first area must fill in behind the pointer')
+      assert.ok((await blueAt(...there)) < next * 0.54, 'The gas must also move at the next position')
+      if (process.env.LEAFSET_SHOTS) await page.screenshot({ path: '.cache/sky-gas.png' })
+    }
+    if (!narrow) {
+      await clearedCore()
+      await partGalaxy()
+    }
     await click(x, y)
     await page.waitForFunction(
       ({ x, y }) =>
@@ -118,7 +156,7 @@ try {
     await page.close()
   }
   console.log(
-    'Click and touch novas, cursor repulsion and reduced motion passed at desktop and phone widths',
+    'Click and touch novas, star and gas displacement and reduced motion passed at desktop and phone widths',
   )
 } finally {
   await browser.close()
