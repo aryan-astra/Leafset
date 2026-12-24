@@ -196,8 +196,24 @@ try {
   await stats.getByText('850 tokens', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
 
-  for (const width of [1440, 1024, 768, 320]) {
+  planModels = [
+    initialModels[0],
+    { ...initialModels[1], displayName: 'Long name for testing a model in narrow workspaces' },
+  ]
+  await refresh()
+  await page.getByRole('button', { name: /Model and provider.*Long name/ }).waitFor()
+  await page.getByLabel('Message Leafset').fill('Please tighten the language.')
+  for (const width of [1440, 1120, 1024, 768, 430, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
+    const layout = await page.locator('.composer > .row').evaluate((row) => {
+      const attach = row.querySelector('[aria-label="Attach files"]').getBoundingClientRect()
+      const send = row.querySelector('[aria-label="Send message"]').getBoundingClientRect()
+      return { overflow: row.scrollWidth - row.clientWidth, offset: Math.abs(attach.y - send.y) }
+    })
+    assert.ok(
+      layout.overflow <= 1 && layout.offset <= 1,
+      'Composer at ' + width + 'px ' + JSON.stringify(layout),
+    )
     if (!(await picker.isVisible())) await trigger.click()
     await picker.waitFor()
     const bounds = await picker.boundingBox()

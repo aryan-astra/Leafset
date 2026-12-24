@@ -1,28 +1,27 @@
-.usage .tokenButton,
-.tokenButton > span {
+.usage .tokenButton {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: var(--ui-radius);
+}
+.tokenSummary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 14px;
   font-variant-numeric: tabular-nums;
+  color: var(--text);
+  font-size: 11.5px;
+}
+.tokenSummary > span {
+  display: inline-flex;
+  gap: 4px;
   white-space: nowrap;
 }
-.usage .tokenButton {
-  gap: 7px;
-  color: var(--text);
-}
-.tokenButton > span {
-  gap: 2px;
-}
-.usage .tokenButton svg {
-  width: 12px;
-  height: 12px;
+.tokenSummary > span > span {
   color: var(--muted);
 }
-.tokenButton .contextLabel {
-  color: var(--muted);
-  border-left: 1px solid var(--edge);
-  padding-left: 7px;
-}
-.tokenButton:is(:hover, :focus-visible) .contextLabel {
+.tokenButton:is(:hover, :focus-visible) span {
   color: var(--text);
 }
 .tokenPanel.modelPopover {
@@ -96,11 +95,11 @@
   background: var(--accent);
 }
 @container (max-width: 430px) {
-  .usage {
-    gap: 0 8px;
-  }
   .usage .tokenButton {
-    order: -1;
-    justify-content: center;
+    padding-inline: 2px;
+  }
+  .tokenSummary {
+    column-gap: 10px;
+    font-size: 11px;
   }
 }

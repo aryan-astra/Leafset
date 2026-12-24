@@ -185,7 +185,6 @@
 }
 .editing {
   flex: var(--portion) 1 0;
-  box-shadow: inset 0 0 0 1px #ffffff12;
 }
 .preview {
   flex: calc(100 - var(--portion)) 1 0;
@@ -639,11 +638,39 @@ kbd {
   margin-left: 7px;
   font-size: 11px;
 }
-.composer textarea:focus-visible {
+.composer .draft {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+.composer .draft textarea:focus-visible {
   outline: none;
   box-shadow: none;
 }
+.composer .draft .previewRequest {
+  padding: 4px 8px;
+  min-height: 28px;
+  gap: 5px;
+  border-radius: var(--ui-radius);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.composer .draft .previewRequest:hover {
+  color: var(--text);
+}
+.previewRequest svg {
+  width: 15px;
+  height: 15px;
+}
+@container (max-width: 435px) {
+  .previewRequest span {
+    display: none;
+  }
+}
 .composer textarea {
+  min-width: 0;
+  flex: 1;
   resize: none;
   display: block;
   background: transparent;
@@ -687,9 +714,6 @@ kbd {
 }
 .composer select:open {
   background: #ffffff0d;
-}
-.composer .modelPicker {
-  color: #bbb;
 }
 .composer select option {
   display: grid;
@@ -1094,28 +1118,11 @@ kbd {
 .usage {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 2px 12px;
+  margin: -4px 0;
   font-size: 11px;
   color: var(--muted);
-}
-.usage button {
-  color: inherit;
-  font: inherit;
-  padding: 2px 0;
-  min-height: 20px;
-  background: none;
-}
-.usage button:hover:not(:disabled) {
-  color: var(--text);
-}
-.composer .modelPicker {
-  max-width: 40%;
-  text-overflow: ellipsis;
-}
-.composer .modelPicker option {
-  display: flex;
+  container-type: inline-size;
 }
 .threadBar {
   gap: 3px;
@@ -1168,7 +1175,7 @@ kbd {
   overflow: auto;
   padding: 6px 0;
 }
-.assistant:has(.turns) {
+.editing:not(.conversation) .assistant:has(.turns) {
   border-top: 1px solid var(--line);
   padding-top: 5px;
 }
@@ -1285,10 +1292,6 @@ kbd {
     min-width: 58px;
     display: inline-flex;
   }
-  .composer .modelPicker {
-    min-width: 58px;
-    max-width: 33%;
-  }
   .composer .row {
     gap: 1px;
   }
@@ -1363,22 +1366,13 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   min-width: min(254px, 93vw);
 }
 @container (max-width:398px) {
-  .composer .row {
-    flex-wrap: wrap;
-  }
   .composer button,
   .composer .row select {
     padding-inline: 4px;
     font-size: 11.5px;
   }
-  .composer .row .modelPicker {
-    max-width: 27%;
-  }
   .composer .row select::before {
     display: none;
-  }
-  .composer .row button.send {
-    margin-left: auto;
   }
 }
 .composer .row button:not(.provider) {
@@ -1396,13 +1390,15 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 }
 @container (max-width:398px) {
   .composer .row button:not(.send, .provider, [aria-label='Attach files']) {
-    width: 26px;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
   }
 }
 @container (max-width:330px) {
   .composer .row {
     display: grid;
-    grid-template-columns: 32px 32px 32px 1fr 32px;
+    grid-template-columns: 32px 32px 32px minmax(0, 1fr) 32px;
     gap: 3px;
   }
   .composer .row button:not(.provider) {
@@ -1412,6 +1408,7 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   .composer .row button[aria-label='Stop AI'] {
     grid-row: 1;
     grid-column: 5;
+    margin-left: 0;
   }
   .composer .row .fill {
     display: none;
@@ -1422,7 +1419,7 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
     justify-self: start;
     max-width: 100%;
   }
-  .composer .row :is(select.modelPicker, .provider) {
+  .composer .row .provider {
     grid-row: 2;
     grid-column: 4/6;
     max-width: 100%;
@@ -1548,7 +1545,7 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 }
 .chatIntro .chatPrompts {
   display: grid;
-  width: min(100%, 292px);
+  width: min(100%, 224px);
   gap: 3px;
   padding: 3px;
 }
@@ -1571,19 +1568,14 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   flex: 1;
 }
 .chatPrompts button svg:first-child {
-  color: #a6a6a8;
-}
-.chatPrompts button svg:last-child {
-  width: 14px;
-  height: 14px;
-  opacity: 0.46;
+  color: var(--muted);
   transition:
-    translate 0.16s var(--ease),
-    opacity 0.16s;
+    color var(--ui-duration),
+    translate var(--ui-duration) var(--ease);
 }
-.chatPrompts button:hover svg:last-child {
-  translate: 2px -2px;
-  opacity: 1;
+.chatPrompts button:is(:hover, :focus-visible) svg {
+  color: var(--accent);
+  translate: 1px 0;
 }
 .chatIntro h2 {
   font-weight: 400;

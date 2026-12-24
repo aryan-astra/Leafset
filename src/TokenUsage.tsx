@@ -1,6 +1,5 @@
 import { useId } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, ChartNoAxesColumn } from 'lucide-react'
 import './tokens.css'
 
 import type { Usage } from './usage'
@@ -34,33 +33,31 @@ export default function TokenUsage({ usage }: { usage: Usage }) {
       <button
         type="button"
         aria-label="Token usage"
-        title={'Last request · ' + model}
+        aria-describedby={id + '-summary'}
+        title={'Last request · ' + model + ' · See token details'}
         className="tokenButton"
         popoverTarget={id}
       >
-        {input !== undefined && (
-          <span>
-            <ArrowUp aria-hidden="true" />
-            {format(input)}
-          </span>
-        )}
-        {output !== undefined && (
-          <span>
-            <ArrowDown aria-hidden="true" />
-            {format(output)}
-          </span>
-        )}
-        {!split && (
-          <span>
-            <ChartNoAxesColumn aria-hidden="true" />
-            {last?.total !== undefined ? format(last.total) : 'Usage'}
-          </span>
-        )}
-        {fraction !== undefined && (
-          <span className="contextLabel">
-            {percentage(fraction)} {contextWindow ? 'context' : 'input'}
-          </span>
-        )}
+        <span id={id + '-summary'} className="tokenSummary">
+          {input !== undefined && (
+            <span>
+              <span>Input</span>
+              {format(input)}
+            </span>
+          )}
+          {output !== undefined && (
+            <span>
+              <span>Output</span>
+              {format(output)}
+            </span>
+          )}
+          {!split && <span>{last?.total !== undefined ? format(last.total) + ' tokens' : 'Usage'}</span>}
+          {fraction !== undefined && (
+            <span className="contextLabel">
+              <span>{contextWindow ? 'Context' : 'Input limit'}</span> {percentage(fraction)}
+            </span>
+          )}
+        </span>
       </button>
       {createPortal(
         <div

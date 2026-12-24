@@ -11,7 +11,7 @@ import {
   HardDriveDownload,
   MessageSquare,
 } from 'lucide-react'
-import { AlignLeft, Radical, Feather, ArrowUpRight, MessagesSquare } from 'lucide-react'
+import { AlignLeft, Radical, Feather, Eye, MessagesSquare } from 'lucide-react'
 import {
   classify,
   requestsEdit,
@@ -599,13 +599,11 @@ export function Assistant({
                     <Feather />
                   )}
                   <span>{label}</span>
-                  <ArrowUpRight />
                 </button>
               ))}
               <button onClick={() => showGuide(true)}>
                 <Command />
                 <span>Workspace actions</span>
-                <ArrowUpRight />
               </button>
             </div>
           </div>
@@ -638,7 +636,6 @@ export function Assistant({
               >
                 <Icon />
                 {text}
-                <ArrowUpRight />
               </button>
             ))}
           </div>
@@ -651,39 +648,54 @@ export function Assistant({
       <div className="composer">
         {chatting && editing && !command && <small>Review changes to {file}</small>}
         {sourceMode && !projectMode && selection > 0 && <small>{selection} characters selected</small>}
-        <textarea
-          ref={prompt}
-          disabled={!!pending || reading || !!working}
-          rows={1}
-          maxLength={15000}
-          aria-label="Message Leafset"
-          placeholder={
-            reading
-              ? 'Reading PDF…'
-              : pending
-                ? 'Thinking…'
-                : working ||
-                  (pdfMode
-                    ? 'Ask about this PDF…'
-                    : projectMode
-                      ? 'Ask about this project or request a change…'
-                      : !sourceMode
-                        ? 'Ask a question…'
-                        : selection
-                          ? 'Ask about the selection…'
-                          : chatting
-                            ? 'Ask about this document…'
-                            : 'Describe an edit or ask a question…')
-          }
-          value={working ? '' : question}
-          onChange={(e) => ask(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              if (!working && !proposal && (!busy || !editing)) void start()
+        <div className="draft">
+          <textarea
+            ref={prompt}
+            disabled={!!pending || reading || !!working}
+            rows={1}
+            maxLength={15000}
+            aria-label="Message Leafset"
+            placeholder={
+              reading
+                ? 'Reading PDF…'
+                : pending
+                  ? 'Thinking…'
+                  : working ||
+                    (pdfMode
+                      ? 'Ask about this PDF…'
+                      : projectMode
+                        ? 'Ask about this project or request a change…'
+                        : !sourceMode
+                          ? 'Ask a question…'
+                          : selection
+                            ? 'Ask about the selection…'
+                            : chatting
+                              ? 'Ask about this document…'
+                              : 'Describe an edit or ask a question…')
             }
-          }}
-        />
+            value={working ? '' : question}
+            onChange={(e) => ask(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                if (!working && !proposal && (!busy || !editing)) void start()
+              }
+            }}
+          />
+          {canPreview && question.trim() && !pending && !working && !reading && !proposal && (
+            <button
+              type="button"
+              className="previewRequest"
+              aria-label="Preview request"
+              disabled={editing && busy}
+              onClick={() => void start(true)}
+              title="Preview request and document context"
+            >
+              <Eye aria-hidden="true" />
+              <span>Preview</span>
+            </button>
+          )}
+        </div>
         <div className="row">
           <button title="Add files to project" aria-label="Attach files" onClick={attach}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -776,49 +788,17 @@ export function Assistant({
           )}
         </div>
       </div>
-      {(direct || chat.current.usage) && (
+      {(command || demo || chat.current.usage) && (
         <div className="usage">
-          {command ? (
-            'Runs on this device'
-          ) : (
-            <>
-              {chat.current.usage && (
-                <Suspense fallback={null}>
-                  <TokenUsage usage={chat.current.usage} />
-                </Suspense>
-              )}
-              {canPreview && (
-                <button
-                  type="button"
-                  className="previewRequest"
-                  disabled={
-                    !question.trim() ||
-                    !!pending ||
-                    !!working ||
-                    reading ||
-                    !!proposal ||
-                    (editing && busy)
-                  }
-                  onClick={() => void start(true)}
-                  title="Preview the message and document context before sending"
-                >
-                  Preview request
-                </button>
-              )}
-              {demo ? (
-                <span>Simulated AI</span>
-              ) : route === 'Connected' && account.session.sharing ? (
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href="https://chatgpt.com/settings/usage"
-                  title="Using ChatGPT plan · Manage usage"
-                >
-                  Manage usage ↗
-                </a>
-              ) : null}
-            </>
-          )}
+          {command
+            ? 'Runs on this device'
+            : demo
+              ? 'Simulated AI'
+              : chat.current.usage && (
+                  <Suspense fallback={null}>
+                    <TokenUsage usage={chat.current.usage} />
+                  </Suspense>
+                )}
         </div>
       )}
       {job && !job.credential && job.route !== 'Browser' && job.route !== 'Connected' ? (

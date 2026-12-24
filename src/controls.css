@@ -675,12 +675,6 @@ select[aria-label='Chat context'] {
   .composer select[aria-label='Chat context'] option::after {
     display: none;
   }
-  .composer .modelPicker option {
-    display: flex;
-  }
-  .composer .modelPicker option:after {
-    display: none;
-  }
   select[aria-label='Conversation']::before {
     display: none;
   }
