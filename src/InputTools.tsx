@@ -262,11 +262,16 @@ export function InputTools({
             </>
           )}
           {error && <p role="alert">{error}</p>}
-          {text && (
+          {url && (
             <>
               <label>
                 Review LaTeX
-                <textarea rows={7} value={text} onChange={(e) => write(e.target.value)} />
+                <textarea
+                  placeholder="Transcribe, trace or enter LaTeX…"
+                  rows={text ? 7 : 3}
+                  value={text}
+                  onChange={(e) => write(e.target.value)}
+                />
               </label>
               <button
                 className="primary"
