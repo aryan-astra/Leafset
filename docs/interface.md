@@ -8,16 +8,18 @@ Use the list by default. Preserve the selected layout and sidebar width on this 
 
 Keep the main canvas black. Dock the sidebar against the left edge and separate its single-line profile row with a hairline. Draw the same 28-pixel mathematical portrait in the library and editor. The initial design follows the repeatable pattern approach described in [GitHub’s identicon notes](https://github.blog/news-insights/company-news/identicons/). Leafset renders a family of curves or points as inline SVG. A seed controls the family, ink, rotation and geometry. A portrait is decorative and may resemble another user's portrait.
 
-In **Settings → Profile picture**, show one option each for Orbits, Phyllotaxis, Lissajous, Harmonics, Contours and Spirals. **Shuffle** changes the candidates and leaves the saved portrait alone. Selecting a design saves the seed in this browser and updates the other open tabs. **Restore original** returns to the first design. Demo, local and connected profiles have separate preferences.
+In **Settings → Profile picture**, show one option each for Orbits, Phyllotaxis, Lissajous, Harmonics, Contours and Spirals. **Shuffle** computes six new portraits locally. Each family gets a new color and a fresh seed. Keep the saved portrait until the user picks another. Selecting a design saves the seed in this browser and updates the other open tabs. **Restore original** returns to the first design. Demo, local and connected profiles have separate preferences.
 
 Menus use icon alignment, a check for the current choice and a divider before destructive actions. Design references include [OpenAI’s UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines), [Claude’s navigation](https://support.claude.com/en/articles/18694317-get-started-with-the-new-look-in-claude), [Apple’s menu guidance](https://developer.apple.com/design/human-interface-guidelines/menus) and [Linear’s redesign](https://linear.app/now/how-we-redesigned-the-linear-ui).
 
-Keep selections when switching between list and gallery. Clear them when the search or section changes. Confirm permanent deletion with a list of project names. Check revisions in one local transaction before committing a batch of deletions.
+Place the select-all checkbox before Name in list view and above the cards in gallery view. Show the count and actions beside the Projects heading, with compact icon buttons when space is limited. Keep selections when switching between list and gallery. Clear them when the search or section changes. Confirm permanent deletion with a list of project names. Check revisions in one local transaction before committing a batch of deletions.
 
 ## Work with a document
 
 Keep source beside a full-height paper preview. The navigation rail and editor split have separate draggable dividers. Arrow keys adjust them. Enter or a double click restores the initial size. Data-heavy surfaces scroll inside the viewport. Switch to Source, PDF and Chat tabs on phones. Place build controls above the preview and keep pagination available at narrow widths. Auto-build starts off. Seven small sheets rotate clockwise during compilation. A rebuild keeps the previous PDF visible and uses a compact indicator.
 
 The source composer edits the active file or selection. The conversation tab answers questions without applying edits. Keep the mode and exact material visible before transmission. Allow separate threads and render math locally. Always offer a way to undo proposed source changes.
+
+Center the plus on a 16-pixel grid inside a 32-pixel circle. When the composer becomes narrow, wrap model and mode choices onto their own line. Keep the whiteboard dialog outside the composer so its buttons have room for text. In Settings, align the leading icons and wrap routing labels above their choices on phones.
 
 Use a subtle border on the focused composer, a visible focus ring on individual controls, and a compact stepper for text size. Use the platform picker on browsers without customizable select support. Keep long menus and dialogs scrollable. Check widths of 320, 768, 1024 and 1440 pixels plus desktop scaling.
