@@ -1,12 +1,13 @@
 .library {
-  background: #111214;
+  position: relative;
+  background: #101113;
 }
 .library header {
   padding-inline: clamp(18px, 3vw, 46px);
   height: 68px;
 }
 .library header .leafset {
-  font-size: 36px;
+  font-size: 29px;
 }
 .library header > button:first-child {
   padding: 0;
@@ -19,7 +20,6 @@
 }
 .library nav,
 .library nav button,
-.device,
 .recent h2,
 .recent button {
   display: flex;
@@ -36,51 +36,45 @@
 .library nav {
   margin-left: 20px;
 }
-.device {
-  color: var(--dim);
-  font-size: 12px;
-}
+
 .recent {
   display: none;
 }
 @media (min-width: 851px) {
-  .library.screen:not(.onboarding) {
+  .library.screen {
     display: grid;
-    grid-template-columns: clamp(204px, 17vw, 260px) minmax(0, 1fr);
+    grid-template-columns: var(--nav-width, 200px) minmax(0, 1fr);
   }
-  .library:not(.onboarding) header {
-    height: 100dvh;
-    background: #0c0d0f;
+  .library header {
+    height: calc(100dvh - 16px);
+    margin: 8px 4px 8px 8px;
+    background: #18191b;
+    border: 1px solid #ffffff08;
+    border-radius: 15px;
     flex-direction: column;
     align-items: stretch;
-    padding: 26px 16px 18px;
+    padding: 13px 8px 8px;
     overflow: auto;
     border-right: 1px solid #ffffff0e;
   }
-  .library:not(.onboarding) header > button:first-child {
+  .library header > button:first-child {
     justify-content: start;
     margin-left: 12px;
   }
   .library nav {
-    margin: 36px 0 18px;
+    margin: 13px 0 10px;
     align-items: stretch;
     flex-direction: column;
     gap: 3px;
   }
   .library nav button,
-  .library:not(.onboarding) header > button:last-child,
   .recent button {
     justify-content: start;
-    gap: 12px;
-    min-height: 38px;
+    gap: 9px;
+    min-height: 32px;
+    font-size: 12.5px;
     border-radius: 9px;
-    padding-inline: 12px;
-  }
-  .library:not(.onboarding) .device {
-    padding: 17px 12px 0;
-    border-top: 1px solid var(--line);
-    order: 1;
-    gap: 12px;
+    padding: 6px 9px;
   }
   .recent {
     display: grid;
@@ -91,10 +85,12 @@
     font-size: 12px;
     letter-spacing: 0;
     font-weight: 460;
-    padding: 14px 12px;
+    padding: 9px 9px 4px;
+    font-size: 11px;
+    color: #94959b;
   }
   .recent button {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 420;
     max-width: 100%;
     min-width: 0;
@@ -698,5 +694,16 @@ dialog .specimen {
 @media (max-height: 680px) and (min-width: 761px) {
   .shelf.fresh {
     margin-top: 24px;
+  }
+}
+@media (min-width: 851px) {
+  .library header .accountButton {
+    box-shadow: 0 -1px #ffffff0f;
+    padding: 10px 6px 6px;
+  }
+  .recent {
+    min-height: 0;
+    overflow: auto;
+    grid-auto-rows: min-content;
   }
 }

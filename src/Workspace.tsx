@@ -1,3 +1,4 @@
+import { AccountButton, RailHandle } from './Navigation'
 import { Collaboration } from './Collaboration'
 import { Literature } from './Literature'
 import { useThreads } from './Threads'
@@ -352,108 +353,112 @@ export default function Workspace({
                 if (e.key === 'Escape' && !e.currentTarget.querySelector(':popover-open')) toggle(false)
               }}
             >
-              <div className="row">
-                <strong>Project files</strong>
-                <span className="fill" />
-                {attachButton}
-                <button
-                  aria-label="New file"
-                  title="New file"
-                  onClick={() => {
-                    rename('')
-                    pick('')
-                    show('New file')
-                  }}
-                >
-                  <Plus />
-                </button>
-              </div>
-              {paths.map((f) => (
-                <div key={f} className={'row file ' + (f === active ? 'active' : '')}>
-                  <button className="fill" title={f} onClick={() => open(f)}>
-                    {isTex(f) ? (
-                      <FileCode />
-                    ) : typeof p.files[f] === 'string' || isPdf(f) ? (
-                      <FileText />
-                    ) : (
-                      <FileImage />
-                    )}
-                    <span>{f}</span>
-                  </button>
-                  <Actions
-                    label={'Manage ' + f}
-                    items={[
-                      typeof p.files[f] === 'string' && {
-                        name: 'Rename file',
-                        icon: <Pencil />,
-                        run: () => {
-                          pick(f)
-                          rename(f)
-                          show('Rename file')
-                        },
-                      },
-                      isTex(f) &&
-                        f !== p.main && {
-                          name: 'Use as main document',
-                          icon: <FileCheck2 />,
-                          run: () => change({ main: f }, 'Changed main file'),
-                        },
-                      {
-                        name: 'Download file',
-                        icon: <ArrowDownToLine />,
-                        run: () => {
-                          const value = p.files[f]
-                          download(
-                            f,
-                            typeof value === 'string' ? new TextEncoder().encode(value) : value,
-                            'application/octet-stream',
-                          )
-                        },
-                      },
-                      f !== p.main && {
-                        name: 'Remove file',
-                        danger: true,
-                        icon: <Trash2 />,
-                        run: () => {
-                          pick(f)
-                          show('Remove file')
-                        },
-                      },
-                    ]}
-                  />
-                </div>
-              ))}
-              <hr />
-              <button className="citeLink" onClick={() => show('References')}>
-                <BookOpen />
-                References <small>{idx.cites.length}</small>
-                {!!(idx.missing.length + idx.duplicates.length) && <AlertCircle />}
-              </button>
-              <button className="citeLink" onClick={() => show('Find literature')}>
-                <LibraryBig />
-                Find literature
-              </button>
-              <hr />
-              <details className="outlineTree" open>
-                <summary>
-                  <ListTree />
-                  Outline
-                  <ChevronDown />
-                </summary>
-                {!idx.outline.length && <small>Sections appear here as you write.</small>}
-                {idx.outline.map(({ file, name, line, level }, i) => (
+              <div className="fileSections">
+                <div className="row">
+                  <strong>Project files</strong>
+                  <span className="fill" />
+                  {attachButton}
                   <button
-                    key={i}
-                    className="outlineItem"
-                    style={{ paddingLeft: 10 + 13 * level }}
-                    title={file}
-                    onClick={() => open(file, line)}
+                    aria-label="New file"
+                    title="New file"
+                    onClick={() => {
+                      rename('')
+                      pick('')
+                      show('New file')
+                    }}
                   >
-                    {name}
+                    <Plus />
                   </button>
+                </div>
+                {paths.map((f) => (
+                  <div key={f} className={'row file ' + (f === active ? 'active' : '')}>
+                    <button className="fill" title={f} onClick={() => open(f)}>
+                      {isTex(f) ? (
+                        <FileCode />
+                      ) : typeof p.files[f] === 'string' || isPdf(f) ? (
+                        <FileText />
+                      ) : (
+                        <FileImage />
+                      )}
+                      <span>{f}</span>
+                    </button>
+                    <Actions
+                      label={'Manage ' + f}
+                      items={[
+                        typeof p.files[f] === 'string' && {
+                          name: 'Rename file',
+                          icon: <Pencil />,
+                          run: () => {
+                            pick(f)
+                            rename(f)
+                            show('Rename file')
+                          },
+                        },
+                        isTex(f) &&
+                          f !== p.main && {
+                            name: 'Use as main document',
+                            icon: <FileCheck2 />,
+                            run: () => change({ main: f }, 'Changed main file'),
+                          },
+                        {
+                          name: 'Download file',
+                          icon: <ArrowDownToLine />,
+                          run: () => {
+                            const value = p.files[f]
+                            download(
+                              f,
+                              typeof value === 'string' ? new TextEncoder().encode(value) : value,
+                              'application/octet-stream',
+                            )
+                          },
+                        },
+                        f !== p.main && {
+                          name: 'Remove file',
+                          danger: true,
+                          icon: <Trash2 />,
+                          run: () => {
+                            pick(f)
+                            show('Remove file')
+                          },
+                        },
+                      ]}
+                    />
+                  </div>
                 ))}
-              </details>
+                <hr />
+                <button className="citeLink" onClick={() => show('References')}>
+                  <BookOpen />
+                  References <small>{idx.cites.length}</small>
+                  {!!(idx.missing.length + idx.duplicates.length) && <AlertCircle />}
+                </button>
+                <button className="citeLink" onClick={() => show('Find literature')}>
+                  <LibraryBig />
+                  Find literature
+                </button>
+                <hr />
+                <details className="outlineTree" open>
+                  <summary>
+                    <ListTree />
+                    Outline
+                    <ChevronDown />
+                  </summary>
+                  {!idx.outline.length && <small>Sections appear here as you write.</small>}
+                  {idx.outline.map(({ file, name, line, level }, i) => (
+                    <button
+                      key={i}
+                      className="outlineItem"
+                      style={{ paddingLeft: 10 + 13 * level }}
+                      title={file}
+                      onClick={() => open(file, line)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </details>
+              </div>
+              <AccountButton account={account} />
             </aside>
+            <RailHandle />
           </>
         )}
         <section className={'editing' + (chat.wide ? ' conversation' : '')} aria-label="Source editor">

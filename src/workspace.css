@@ -11,7 +11,7 @@
 .studio header button,
 .tabs button,
 .tools button,
-.panes aside > div > button,
+.fileSections > div > button,
 .composer button,
 .composer select,
 .outlineItem,
@@ -68,7 +68,7 @@
   color: #b1b1b8;
   animation: appear 0.19s var(--ease);
 }
-.panes aside > .row:first-child {
+.fileSections > .row:first-child {
   padding-left: 9px;
   margin-bottom: 6px;
   gap: 0;
@@ -809,10 +809,10 @@ kbd {
 }
 @media (min-width: 1051px) {
   .studio.side {
-    --rail: clamp(188px, 15.1vw, 244px);
+    --rail: var(--nav-width, 200px);
   }
   .studio.side header > button:first-child {
-    width: calc(var(--rail) - 66px);
+    width: calc(var(--rail) - 58px);
     justify-content: flex-start;
     flex: none;
   }
@@ -820,18 +820,18 @@ kbd {
     font-size: 33px;
   }
   .panes aside {
-    padding: 4px 12px 12px;
+    padding: 3px 9px 4px;
     width: auto;
   }
-  .panes aside > .row:first-child {
-    height: 39px;
+  .fileSections > .row:first-child {
+    height: 34px;
   }
   .panes aside hr {
-    margin: 16px 7px;
+    margin: 11px 7px;
     border-color: #ffffff12;
   }
   .file > .fill {
-    padding-block: 8px;
+    padding-block: 6px;
   }
 }
 @media (min-width: 851px) and (max-width: 1050px) {
@@ -1018,7 +1018,7 @@ kbd {
   .source .cm-line {
     padding-right: 9px !important;
   }
-  .panes aside > div > button,
+  .fileSections > div > button,
   .outlineItem,
   .panes aside .citeLink {
     min-height: 36px;
@@ -1280,4 +1280,29 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
     right: 0;
     top: -1px;
   }
+}
+.studio:not(.full) .panes aside {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: hidden;
+}
+.fileSections {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.fileSections > .row:first-child strong {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.fileSections > .row:first-child button {
+  padding-inline: 6px;
+}
+.panes aside .accountButton {
+  background: #ffffff05;
+  border: 1px solid #ffffff09;
+}
+.panes aside .accountButton:hover {
+  background: #ffffff0d;
 }

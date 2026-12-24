@@ -134,7 +134,7 @@ function App() {
           />
         </Suspense>
       ) : screen === 'library' ? (
-        <Library projects={projects} reload={reload} settings={settings} open={open} home={home} />
+        <Library projects={projects} reload={reload} account={account} open={open} home={home} />
       ) : (
         <main className="welcome screen">
           <Sky busy={waiting} />

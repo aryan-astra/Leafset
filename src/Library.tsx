@@ -1,3 +1,5 @@
+import { AccountButton, RailHandle } from './Navigation'
+import type { Account } from './main'
 import { Sky } from './Sky'
 import { Paper } from './Paper'
 import { Actions } from './Actions'
@@ -7,16 +9,13 @@ import {
   Star,
   FolderClosed,
   PanelsTopLeft,
-  Clock3,
   FileText,
-  HardDrive,
   Check,
   FolderOpen,
   FolderArchive,
   Files as Stack,
   Plus,
   ArrowUpFromLine,
-  SlidersHorizontal,
   Search,
   LayoutGrid,
   List,
@@ -76,10 +75,10 @@ type LibraryProps = {
   projects: Project[]
   open: (p: Project) => void
   reload: () => Promise<void>
-  settings: () => void
+  account: Account
   home: () => void
 }
-export function Library({ projects, open, reload, settings, home }: LibraryProps) {
+export function Library({ projects, open, reload, account, home }: LibraryProps) {
   const [dialog, show] = useState('')
   const [name, rename] = useState('')
   const [template, choose] = useState('Blank document')
@@ -259,10 +258,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
               ))}
             </nav>
             <div className="recent">
-              <h2>
-                <Clock3 />
-                Recent
-              </h2>
+              <h2>Recent</h2>
               {projects.slice(0, 6).map((p) => (
                 <button key={p.id} title={p.name} onClick={() => open(p)}>
                   <FileText />
@@ -273,14 +269,9 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
           </>
         )}
         <span className="fill" />
-        <span className="device wide" title="Projects are saved in this browser">
-          <HardDrive />
-          On this device
-        </span>
-        <button title="Settings" onClick={settings} aria-label="Settings">
-          <SlidersHorizontal /> <span className="wide">Settings</span>
-        </button>
+        <AccountButton account={account} />
       </header>
+      <RailHandle />
       <main className={showcase ? 'shelf fresh' : 'shelf'}>
         {showcase ? (
           <div className="empty">
