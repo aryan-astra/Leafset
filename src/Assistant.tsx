@@ -6,7 +6,7 @@ import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { useState, useRef, useEffect } from 'react'
-import { ArrowUp, Plus, Square, Check, X, LoaderCircle } from 'lucide-react'
+import { ArrowUp, Square, Check, X, LoaderCircle } from 'lucide-react'
 import {
   passages,
   apply,
@@ -516,7 +516,9 @@ export function Assistant({
         />
         <div className="row">
           <button title="Add files to project" aria-label="Attach files" onClick={attach}>
-            <Plus />
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 8h12M8 2v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </button>
           <InputTools
             key={chat.current.id}

@@ -675,14 +675,12 @@ kbd {
   font-weight: 480;
 }
 .composer button[aria-label='Attach files'] {
-  border: 1px solid #ffffff1a;
-  background: #ffffff06;
-  padding: 5px;
-  width: 31px;
+  background: #ffffff08;
+  box-shadow: inset 0 0 0 1px #ffffff1e;
 }
 .composer button[aria-label='Attach files'] svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 .composer button[aria-label='Attach files']:hover {
   background: #ffffff15;
@@ -710,9 +708,6 @@ kbd {
   grid-row: 1;
 }
 .composer button.send {
-  width: 31px;
-  min-height: 31px;
-  height: 31px;
   border-radius: 50%;
   margin-left: 4px;
 }
@@ -1372,20 +1367,58 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   }
   .composer .row button.send {
     margin-left: auto;
-    width: 29px;
-    min-height: 29px;
-    height: 29px;
   }
 }
-@container (max-width:315px) {
-  .composer .row .modelPicker,
-  .composer .row .provider {
-    max-width: calc(100% - 53px);
-    margin-right: auto;
+.composer .row button:not(.provider) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+.composer .row button svg {
+  display: block;
+}
+@container (max-width:398px) {
+  .composer .row button:not(.send, .provider, [aria-label='Attach files']) {
+    width: 26px;
+  }
+}
+@container (max-width:330px) {
+  .composer .row {
+    display: grid;
+    grid-template-columns: 32px 32px 32px 1fr 32px;
+    gap: 3px;
+  }
+  .composer .row button:not(.provider) {
+    width: 32px;
+  }
+  .composer .row button.send,
+  .composer .row button[aria-label='Stop AI'] {
+    grid-row: 1;
+    grid-column: 5;
   }
   .composer .row .fill {
-    flex: 1 0 20%;
+    display: none;
   }
+  .composer .row select:first-of-type {
+    grid-row: 2;
+    grid-column: 1/4;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .composer .row :is(select.modelPicker, .provider) {
+    grid-row: 2;
+    grid-column: 4/6;
+    max-width: 100%;
+    justify-self: end;
+  }
+}
+.tools button:has(> svg:only-child) {
+  min-width: 24px;
 }
 
 .pageOrbit {
