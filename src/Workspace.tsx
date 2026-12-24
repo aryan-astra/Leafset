@@ -100,7 +100,7 @@ export default function Workspace({
   const view = useRef<EditorView>(null)
   const upload = useRef<HTMLInputElement>(null)
   const cache = useRef<Record<string, { line: number; scroll: number }>>({})
-  const idx = useMemo(() => indexFiles(p.files), [p.files])
+  const idx = useMemo(() => indexFiles(p.files, p.main), [p.files, p.main])
   const issue = diagnostic(engine.problem)
   const pdfs = Object.keys(p.files).filter(isPdf)
   const bytes = ref ? p.files[ref] : engine.output?.pdf

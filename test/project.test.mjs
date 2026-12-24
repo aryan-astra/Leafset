@@ -111,3 +111,19 @@ test('sensitive edits require review and unrelated files stay out of excerpts', 
   )
   assert.deepEqual(c.excerpts, [])
 })
+test('outline follows nested inputs in document order and tolerates cycles', () => {
+  const { outline } = indexFiles(
+    {
+      'parts/results.tex': '\\subsection{Results}\\input{paper}',
+      'paper.tex': '\\section{Start}\n\\input{parts/methods}\n\\section{Discussion}',
+      'parts/methods.tex': '\\section{Methods}\\include{results.tex}',
+    },
+    'paper.tex',
+  )
+  assert.deepEqual(
+    outline.map((s) => s.name),
+    ['Start', 'Methods', 'Results', 'Discussion'],
+  )
+  assert.equal(outline[2].file, 'parts/results.tex')
+  assert.equal(outline[3].line, 3)
+})

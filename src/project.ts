@@ -67,8 +67,9 @@ export function mainCandidates(files: Files) {
   )
 }
 export type Citation = { key: string; title: string; source: string }
-export function indexFiles(files: Files) {
+export function indexFiles(files: Files, main = 'main.tex') {
   const outline: { name: string; file: string; line: number; level: number }[] = []
+  const sections = new Map<string, ((typeof outline)[number] | string)[]>()
   const cites: Citation[] = []
   const used = new Set<string>()
   for (const [file, source] of Object.entries(files)) {
@@ -88,17 +89,23 @@ export function indexFiles(files: Files) {
         })
       }
     if (!isTex(file)) continue
+    const entries: ((typeof outline)[number] | string)[] = []
+    sections.set(file, entries)
     source.split('\n').forEach((raw, i) => {
       const s = raw.replace(/(?<!\\)%.*/, '')
       for (const [, cmd, name] of s.matchAll(
-        /\\(chapter|section|subsection|subsubsection|begin)\*?(?:\[[^\]]*\])?\{([^}]+)\}/g,
+        /\\(chapter|section|subsection|subsubsection|begin|input|include)\*?(?:\[[^\]]*\])?\{([^}]+)\}/g,
       )) {
-        if (cmd !== 'begin' || name === 'abstract')
-          outline.push({
+        if (cmd === 'input' || cmd === 'include') {
+          const path = name.trim().replace(/^\.\//, '')
+          const key = isTex(path) ? path : path + '.tex'
+          entries.push(Object.hasOwn(files, key) ? key : file.slice(0, file.lastIndexOf('/') + 1) + key)
+        } else if (cmd !== 'begin' || name === 'abstract')
+          entries.push({
             file,
             name: cmd === 'begin' ? 'Abstract' : name,
             line: i + 1,
-            level: cmd.startsWith('sub') ? 1 : 0,
+            level: cmd === 'subsubsection' ? 2 : cmd === 'subsection' ? 1 : 0,
           })
       }
       for (const [, key] of s.matchAll(/\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}/g))
@@ -109,6 +116,18 @@ export function indexFiles(files: Files) {
         for (const k of keys.split(',')) if (k.trim() !== '*') used.add(k.trim())
     })
   }
+  // Resolve each file once, including cycles and orphaned project fragments.
+  const visited = new Set<string>()
+  function visit(path: string) {
+    if (visited.has(path)) return
+    visited.add(path)
+    for (const item of sections.get(path) ?? []) {
+      if (typeof item === 'string') visit(item)
+      else outline.push(item)
+    }
+  }
+  visit(main)
+  for (const path of sections.keys()) visit(path)
   const known = new Set(cites.map((c) => c.key))
   return {
     outline,
