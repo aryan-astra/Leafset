@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { HardDrive, KeyRound } from 'lucide-react'
+import { HardDrive, KeyRound, Cable } from 'lucide-react'
 import { useProjectSelection } from './useProjectSelection'
 import { AccountButton, RailHandle } from './Navigation'
 import type { Account } from './main'
@@ -65,6 +65,8 @@ const symbols: Record<string, LucideIcon> = {
   'New project': FolderPlus,
   'New file': FilePlus2,
   Collaborate: Users,
+  'Local agent': Cable,
+  'Review agent edit': ShieldCheck,
   'Join live project': Users,
   Storage: HardDrive,
   'AI connections': KeyRound,

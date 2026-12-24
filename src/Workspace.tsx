@@ -1,3 +1,5 @@
+import { useLocalAgent } from './LocalAgent'
+import { Cable } from 'lucide-react'
 import { useLive } from './LivePanel'
 import { AccountButton, RailHandle } from './Navigation'
 import { Collaboration } from './Collaboration'
@@ -89,6 +91,11 @@ export default function Workspace({
   const [leaving, leave] = useState(false)
   const chat = useThreads()
   const engine = useBuild(p, latest, change)
+  const agent = useLocalAgent(latest, engine.validate, (next, out) => {
+    change(snapshot(next), 'Before agent edit')
+    engine.accept(next, out)
+    reference('')
+  })
   const [active, setActive] = useState(p.main)
   const [tabs, openTabs] = useState([p.main])
   const [panel, switchPanel] = useState('Source')
@@ -334,6 +341,7 @@ export default function Workspace({
           <Settings2 />
         </button>
       </header>
+      {agent.review}
       {live.notice && (
         <Modal
           title="Sync pending"
@@ -782,6 +790,7 @@ export default function Workspace({
       />
       {dialog && (
         <Modal title={dialog} close={() => show('')}>
+          {dialog === 'Local agent' && agent.controls}
           {dialog === 'Project settings' && (
             <>
               <label>
@@ -822,7 +831,11 @@ export default function Workspace({
                   }}
                 >
                   <Settings2 />
-                  Editor and ChatGPT settings
+                  Editor and AI settings
+                </button>
+                <button onClick={() => show('Local agent')}>
+                  <Cable />
+                  Local agent · MCP{agent.enabled ? ' · On' : ''}
                 </button>
                 <button onClick={() => show('Build log')}>
                   <Files />

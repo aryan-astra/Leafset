@@ -1,0 +1,79 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({ channel: 'chrome' })
+const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
+try {
+  const p = await browser.newPage({ reducedMotion: 'reduce' })
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.setDefaultTimeout(15000)
+  await p.route('**/api/session', (r) => r.fulfill({ json: { status: 'disconnected', sharing: false } }))
+  await p.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (value) => (window.testCopy = value) },
+    }),
+  )
+  const click = (name) => p.getByRole('button', { name, exact: true }).last().click()
+  await p.goto(host)
+  await click('Continue locally')
+  await click('Blank document')
+  await click('Create project')
+  await p.locator('.cm-content').waitFor()
+  await click('Project settings')
+  await click('Local agent · MCP')
+  await click('Enable for this project')
+  await click('Copy bearer token')
+  const token = await p.evaluate(() => window.testCopy)
+  assert.ok(token)
+  assert.equal(
+    await p.evaluate(() => JSON.stringify([sessionStorage, localStorage]).includes(window.testCopy)),
+    false,
+  )
+  await click('Close')
+  const post = (method, params, auth = token) =>
+    fetch(host + '/mcp', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + auth,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    })
+  const call = async (name, args = {}) =>
+    (await (await post('tools/call', { name, arguments: args })).json()).result
+  assert.equal((await post('initialize', {}, 'invalid')).status, 401)
+  assert.equal(
+    (await (await post('initialize', { protocolVersion: '2025-11-25' })).json()).result.serverInfo.name,
+    'Leafset',
+  )
+  assert.equal((await (await post('tools/list')).json()).result.tools.length, 3)
+  assert.match((await call('list_files')).content[0].text, /main.tex/)
+  assert.equal((await call('read_text', { file: '../forbidden' })).isError, true)
+  const file = 'main.tex',
+    before = 'Start writing here.',
+    after = 'An approved edit.'
+  assert.ok((await call('read_text', { file })).content[0].text.includes(before))
+  assert.equal((await call('propose_edit', { file, before, after })).isError, false)
+  await p.getByRole('dialog', { name: 'Review agent edit' }).waitFor()
+  assert.ok((await p.locator('.cm-content').innerText()).includes(before))
+  await click('Discard proposal')
+  assert.ok((await p.locator('.cm-content').innerText()).includes(before))
+  assert.equal((await call('propose_edit', { file, before, after })).isError, false)
+  await click('Build and apply')
+  await p.waitForFunction(
+    () => document.querySelector('.cm-content').innerText.includes('An approved edit.'),
+    undefined,
+    { timeout: 90000 },
+  )
+  await p.locator('.page canvas').first().waitFor()
+  await click('Back to projects')
+  await p.locator('.library').waitFor()
+  assert.equal((await post('tools/list')).status, 401)
+  assert.deepEqual(errors, [])
+  console.log(
+    'MCP authorization, text boundaries, rejection, approval, PDF build and access revocation passed.',
+  )
+} finally {
+  await browser.close()
+}
