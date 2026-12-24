@@ -4,6 +4,7 @@ import { Settings } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Account } from './main'
 import { demo } from './mode'
+import { hosted } from './hosted'
 import { Portrait } from './Portrait'
 import { usePortrait } from './usePortrait'
 
@@ -28,12 +29,12 @@ export function AccountButton({ account }: { account: Account }) {
       <button
         className="accountButton"
         aria-label="Settings"
-        title="Account and settings"
+        title={hosted ? 'Settings' : 'Account and settings'}
         onClick={account.settings}
       >
         <Portrait seed={seed} />
         <span className="identity">
-          {demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}
+          {hosted ? 'Browser profile' : demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}
           {state && (
             <small role="status" title={state}>
               {state}

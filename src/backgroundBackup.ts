@@ -12,6 +12,7 @@ import {
 } from './backupDestinations'
 import { compressForBackup } from './copies'
 import { demo } from './mode'
+import { hosted } from './hosted'
 import { library, storedProject } from './storage'
 
 export const backupIntervals = [1, 5, 15, 30, 60, 120, 360]
@@ -45,7 +46,10 @@ const database = new Promise<IDBDatabase>((resolve, reject) => {
 async function readPlan(): Promise<Plan | undefined> {
   const request = (await database).transaction('settings').objectStore('settings').get('schedule')
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const plan: Plan | undefined = request.result
+      resolve(hosted && plan && !('folder' in plan.destination) ? undefined : plan)
+    }
     request.onerror = () => reject(request.error)
   })
 }

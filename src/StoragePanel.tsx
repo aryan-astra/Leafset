@@ -4,6 +4,7 @@ import { Authorize } from './Connections'
 import { compress, importCopy } from './copies'
 import { api } from './changes'
 import { demo } from './mode'
+import { hosted, localSetup } from './hosted'
 import type { Project } from './project'
 import { storedProject } from './storage'
 import {
@@ -216,20 +217,31 @@ export function StoragePanel({
               ? 'Choose a local folder or a folder synced by Google Drive, OneDrive, iCloud, Dropbox, Nextcloud or another desktop sync app.'
               : 'This browser cannot connect to folders. You can still use Import and Export.'}
           </small>
-          <details>
-            <summary>
-              <Cloud /> Google Drive
-            </summary>
-            <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
-          </details>
-          {(['Dropbox', 'OneDrive'] as const).map((provider) => (
-            <details key={provider}>
-              <summary>
-                <Cloud /> {provider}
-              </summary>
-              <CloudToken provider={provider} onConnect={setTarget} />
-            </details>
-          ))}
+          {hosted ? (
+            <small>
+              Direct cloud connections require the local Leafset server.{' '}
+              <a href={localSetup} target="_blank" rel="noreferrer">
+                Local setup guide
+              </a>
+            </small>
+          ) : (
+            <>
+              <details>
+                <summary>
+                  <Cloud /> Google Drive
+                </summary>
+                <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
+              </details>
+              {(['Dropbox', 'OneDrive'] as const).map((provider) => (
+                <details key={provider}>
+                  <summary>
+                    <Cloud /> {provider}
+                  </summary>
+                  <CloudToken provider={provider} onConnect={setTarget} />
+                </details>
+              ))}
+            </>
+          )}
         </>
       ) : (
         <>

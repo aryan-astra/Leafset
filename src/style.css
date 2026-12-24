@@ -346,6 +346,13 @@ footer {
   color: #bcbab7;
   font-size: 14px;
 }
+.welcome a.guest {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-top: 8px;
+}
 footer {
   justify-content: center;
 }

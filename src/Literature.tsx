@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Search, Plus, ExternalLink } from 'lucide-react'
 import { api } from './changes'
 import { demo } from './mode'
+import { hosted } from './hosted'
 import { indexFiles, type Files } from './project'
 
 type Article = { title: string; authors: string[]; year: string; id: string; arxiv?: boolean }
@@ -57,15 +58,30 @@ function entry(p: Article, key: string) {
     '\n}'
   )
 }
-export function Literature({
-  files,
-  seed,
-  save,
-}: {
+type SearchProps = {
   files: Files
   seed: string
   save: (path: string, bib: string) => void
-}) {
+}
+export function Literature(props: SearchProps) {
+  if (hosted)
+    return (
+      <div className="connectStack">
+        <p>Find references in a catalog, then add the BibTeX to a .bib file in your project.</p>
+        <div className="row">
+          <a href="https://search.crossref.org/" target="_blank" rel="noreferrer">
+            Search Crossref <ExternalLink />
+          </a>
+          <a href="https://arxiv.org/search/" target="_blank" rel="noreferrer">
+            Search arXiv <ExternalLink />
+          </a>
+        </div>
+      </div>
+    )
+  return <CatalogSearch {...props} />
+}
+
+function CatalogSearch({ files, seed, save }: SearchProps) {
   const [query, set] = useState(seed.slice(0, 180))
   const [provider, choose] = useState('Crossref')
   const [articles, list] = useState<Article[]>(demo ? [example] : [])
