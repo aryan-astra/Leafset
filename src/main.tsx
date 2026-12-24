@@ -264,10 +264,19 @@ function App() {
         </Modal>
       )}
       {dialog && (
-        <Modal title={dialog} close={() => show('')}>
+        <Modal
+          key={dialog}
+          title={dialog}
+          close={() => {
+            show('')
+            capture(undefined)
+          }}
+        >
           {dialog === 'Storage' && (
             <StoragePanel
-              projects={projects.map((p) => (snapshot?.id === p.id ? snapshot : p))}
+              projects={
+                snapshot ? [snapshot, ...projects.filter((p) => p.id !== snapshot.id)] : projects
+              }
               selected={active?.id}
               target={target}
               setTarget={setTarget}
@@ -283,7 +292,7 @@ function App() {
               initial={preferred}
               proceed={() => {
                 if (screen === 'welcome') enter()
-                else settings()
+                else show('Settings')
               }}
             />
           )}
