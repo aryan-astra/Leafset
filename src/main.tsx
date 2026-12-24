@@ -1,4 +1,5 @@
-import { StoragePanel, type Destination } from './StoragePanel'
+import { savedBackupFolder } from './backgroundBackup'
+import { StoragePanel, destinationName, type Destination } from './StoragePanel'
 import { Connections, useConnections, LinkStatus } from './Connections'
 import { KeyRound, ChevronRight } from 'lucide-react'
 import { savedRules, type Rules, type Link } from './routing'
@@ -151,6 +152,13 @@ function App() {
   }
   const [snapshot, capture] = useState<Project>()
   const [target, setTarget] = useState<Destination>()
+  useEffect(() => {
+    void savedBackupFolder()
+      .then((folder) => {
+        if (folder) setTarget((current) => current ?? { folder })
+      })
+      .catch(() => {})
+  }, [])
   function settings() {
     capture(undefined)
     show('Settings')
@@ -336,9 +344,7 @@ function App() {
               <button className="setting" onClick={() => show('Storage')}>
                 <HardDrive />
                 <span className="fill">Storage</span>
-                <small>
-                  {target ? ('drive' in target ? 'Google Drive' : 'Folder') : 'This browser'}
-                </small>
+                <small>{target ? destinationName(target) : 'This browser'}</small>
                 <ChevronRight />
               </button>
               <button className="setting" onClick={() => connections()}>
