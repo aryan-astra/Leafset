@@ -1,6 +1,6 @@
 import { type Files, indexFiles } from './project.ts'
 export type Edit = { before: string; after: string }
-export type Review = { note: string; edits: Edit[] }
+export type Review = { note: string; edits: Edit[]; action?: unknown }
 export function parseReview(text: string, target: string): Review {
   const obj = JSON.parse(
     text
@@ -30,7 +30,11 @@ export function parseReview(text: string, target: string): Review {
       throw Error('The change did not match one unique passage. Select a smaller section.')
     spans.push([start, end])
   }
-  return { note: obj.note, edits: obj.edits }
+  return {
+    note: obj.note,
+    edits: obj.edits,
+    ...(obj.action === undefined ? {} : { action: obj.action }),
+  }
 }
 export function apply(target: string, edits: Edit[]) {
   const order = edits.map((e) => ({ ...e, at: target.indexOf(e.before) })).sort((a, b) => b.at - a.at)

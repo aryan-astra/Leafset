@@ -1,0 +1,37 @@
+.actionReview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.actionReview h3 {
+  font-size: 16px;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.actionReview pre {
+  max-height: 24vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.actionReview del {
+  color: #f0a9aa;
+}
+.actionReview ins {
+  color: #aed7b4;
+  text-decoration: none;
+}
+.actionReview [role='alert'] {
+  color: #ffb4a7;
+}
+.actionReview > .row {
+  margin-top: 6px;
+}
+.actionReview .row button {
+  white-space: nowrap;
+}
+.actionReview details {
+  min-width: 0;
+}
