@@ -1,0 +1,33 @@
+{
+  "name": "leafset-film",
+  "version": "1.0.0",
+  "description": "Leafset product film",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.551",
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.15.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "studio": "remotion studio",
+    "check": "tsc --noEmit",
+    "picture": "remotion render Leafset picture.mp4 --concurrency=2 --muted --jpeg-quality=95 --crf=14 --x264-preset=veryfast --codec=h264 --pixel-format=yuv420p",
+    "finish": "node finish.mjs"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

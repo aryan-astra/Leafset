@@ -1,0 +1,8 @@
+/public/
+/audio/
+/out/
+*.mp4
+*.wav
+*.dat
+*.log
+*.zip
