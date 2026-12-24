@@ -1,3 +1,4 @@
+import { Hanami } from './Hanami'
 import { lazy, Suspense } from 'react'
 import { HardDrive, KeyRound, Cable } from 'lucide-react'
 import { useProjectSelection } from './useProjectSelection'
@@ -113,6 +114,7 @@ export function Modal({
         <div className="row">
           <Icon />
           <h2>{title}</h2>
+          {title === 'Settings' && <Hanami place="dialog" />}
           <span className="fill" />
           <button aria-label="Close" onClick={close}>
             <X />
@@ -367,6 +369,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       </header>
       <RailHandle />
       <main className={showcase ? 'shelf fresh' : 'shelf'}>
+        <Hanami place="library" />
         {showcase ? (
           <div className="empty">
             <div className="shelfTitle vista">

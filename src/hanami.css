@@ -1,0 +1,226 @@
+.blossomSky,
+.spray {
+  pointer-events: none;
+  user-select: none;
+}
+.blossomSky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 2% 85%, #be3b6944, transparent 40%),
+    radial-gradient(ellipse at 98% 12%, #92396538, transparent 43%);
+}
+svg.spray {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  stroke-width: 1;
+}
+.blossomSky .spray {
+  position: absolute;
+  width: min(36vw, 68vh);
+  filter: drop-shadow(0 8px 12px #410e2845);
+}
+.blossomSky .spray-left {
+  left: -2.3%;
+  bottom: -2.2%;
+}
+.blossomSky .spray-right {
+  right: -3%;
+  top: 12%;
+  width: min(29vw, 55vh);
+  transform: rotate(180deg);
+}
+.blossomSky i {
+  position: absolute;
+  width: clamp(5px, 0.58vw, 10px);
+  aspect-ratio: 0.68;
+  background: linear-gradient(120deg, #fff1ed, #fa96b5 70%, #dc5588);
+  border-radius: 65% 35% 67% 25%;
+  transform: rotate(45deg);
+}
+.shelf:has(.spray-library) {
+  isolation: isolate;
+  position: relative;
+}
+.shelf .spray-library,
+.policy .spray-policy {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  overflow: hidden;
+  width: min(32vw, 445px);
+  transform: scaleX(-1);
+  opacity: 0.84;
+  z-index: -1;
+}
+.shelf:has(.project:nth-child(n + 7), .templateGrid, .empty) .spray-library {
+  opacity: 0.2;
+}
+.policy .spray-policy {
+  position: fixed;
+  opacity: 0.75;
+  width: min(22vw, 390px);
+}
+.policy:has(.spray-policy) {
+  isolation: isolate;
+}
+.panes aside .spray-rail {
+  width: calc(100% + 6px);
+  height: min(16vh, 130px);
+  align-self: flex-start;
+  margin-left: -9px;
+  overflow: hidden;
+}
+.dialogBody .spray-dialog {
+  width: 28px;
+  height: 28px;
+  transform: rotate(-12deg);
+}
+.studio header .spray-mark {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 7px;
+  width: 25px;
+  height: 25px;
+}
+:root[data-theme='hanami'] .welcome .pill.claude {
+  color: #fad7e1;
+  background: #432537;
+  border: 1px solid #ffd2e644;
+}
+:root[data-theme='hanami'] .welcome .pill.claude:hover {
+  background: #5b3046;
+}
+:root[data-theme='hanami'] .welcome .pill.primary {
+  background: linear-gradient(110deg, #fff0f4, #ffd0df);
+}
+:root[data-theme='hanami'] .welcome .pill.primary:hover {
+  background: #fff5f8;
+}
+:root[data-theme='hanami'] .welcome .repoCount svg {
+  color: var(--accent);
+}
+:root[data-theme='hanami'] .donate {
+  background: #381229;
+  box-shadow: 0 3px 23px #fa72b223;
+}
+:root[data-theme='hanami'] .donationSky {
+  mix-blend-mode: screen;
+}
+:root[data-theme='hanami'] .library {
+  background: radial-gradient(ellipse at bottom right, #4a21373d, transparent 55%), var(--bg);
+}
+@media (max-width: 860px) {
+  .blossomSky .spray-left {
+    width: min(53vw, 41vh);
+  }
+  .blossomSky .spray-right {
+    width: min(44vw, 35vh);
+    top: 11%;
+  }
+  .shelf .spray-library {
+    width: min(55vw, 305px);
+  }
+  .policy .spray-policy {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .blossomSky .spray-right {
+    top: 11%;
+    width: min(52vw, 28vh);
+  }
+  .blossomSky .spray-left {
+    width: min(61vw, 33vh);
+    bottom: 0;
+  }
+  .shelf .spray-library {
+    width: 62vw;
+  }
+}
+@media (max-height: 610px) {
+  .blossomSky .spray-left {
+    width: min(30vw, 38vh);
+  }
+  .blossomSky .spray-right {
+    width: min(27vw, 31vh);
+    top: 15%;
+  }
+  .panes aside .spray-rail {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .openingPetal,
+  .openingHeart {
+    transform-origin: 0 0;
+    animation: unfurl 1.05s cubic-bezier(0.19, 0.7, 0.24, 1) var(--open) both;
+  }
+  .openingHeart {
+    animation-name: openHeart;
+    animation-duration: 0.6s;
+  }
+  .bough {
+    animation: inkBranch 0.68s ease both;
+  }
+  .blossomSky i {
+    animation: driftingPetal linear infinite;
+  }
+}
+@keyframes unfurl {
+  from {
+    transform: rotate(-17deg) scale(0.13, 0.08);
+    opacity: 0;
+  }
+  27% {
+    opacity: 1;
+  }
+  75% {
+    transform: rotate(1deg) scale(1.015, 1.035);
+  }
+  to {
+    transform: rotate(0) scale(1);
+  }
+}
+@keyframes openHeart {
+  from {
+    opacity: 0;
+    transform: rotate(-30deg) scale(0.1);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+@keyframes inkBranch {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes driftingPetal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -15vh, 0) rotate(38deg);
+  }
+  14% {
+    opacity: 0.5;
+  }
+  42% {
+    transform: translate3d(-4vw, 1vh, 0) rotate(180deg) scaleX(0.45);
+  }
+  72% {
+    opacity: 0.32;
+    transform: translate3d(2vw, 15vh, 0) rotate(380deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-3vw, 30vh, 0) rotate(500deg) scaleX(0.34);
+  }
+}

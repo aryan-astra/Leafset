@@ -1,3 +1,4 @@
+import { Hanami } from './Hanami'
 import { savedBackupFolder } from './backgroundBackup'
 import { StoragePanel, destinationName, type Destination } from './StoragePanel'
 import { Connections, useConnections, LinkStatus } from './Connections'
@@ -231,6 +232,7 @@ function App() {
       ) : (
         <main className="welcome screen">
           <Sky />
+          <Hanami place="welcome" />
           <WelcomeLinks />
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>

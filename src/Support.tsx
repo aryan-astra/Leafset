@@ -1,3 +1,4 @@
+import { Hanami } from './Hanami'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ArrowLeft, Star } from 'lucide-react'
 import { donationSky } from './donationSky'
@@ -111,6 +112,7 @@ export function Policies({ privacy }: { privacy: boolean }) {
   document.title = title + ' · Leafset'
   return (
     <main className="policy">
+      <Hanami place="policy" />
       <nav>
         <a href="/">
           <Brand />

@@ -1,3 +1,4 @@
+import { Hanami } from './Hanami'
 import { useLocalAgent } from './LocalAgent'
 import { Cable } from 'lucide-react'
 import { useLive } from './LivePanel'
@@ -307,6 +308,7 @@ export default function Workspace({
           <ChevronLeft />
           <span className="wide">
             <Brand />
+            <Hanami place="mark" />
           </span>
         </button>
         <button
@@ -505,6 +507,7 @@ export default function Workspace({
                   ))}
                 </details>
               </div>
+              <Hanami place="rail" />
               <AccountButton account={account} />
             </aside>
             <RailHandle />
