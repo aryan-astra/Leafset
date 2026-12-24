@@ -1,0 +1,57 @@
+Leafset browser compiler — source code and notices
+
+Leafset uses TeXlyre-BusyTeX 1.4.1. The GNU Affero General Public License
+version 3 is available at LICENSE-AGPL.txt in this directory. The software
+is distributed without warranty. The npm adapter declares AGPL-3.0-or-later.
+The upstream build is licensed under AGPL-3.0. TeX Live, fonts, Biber and
+linked dependencies retain their own licenses.
+
+Source and build instructions
+
+* Browser adapter (npm texlyre-busytex 1.4.1), by Fares Abawi
+  https://github.com/TeXlyre/texlyre-busytex/tree/3f85c798a3ded8164bc538eaca5bc978b1d73aa0
+* WebAssembly, glue, dependency sources, patches and build instructions
+  https://github.com/TeXlyre/texlyre-busytex-build/tree/46ebb6216a5c1fe63dd1dc885831d1a8cef2dc86
+  See README.md, Makefile, .github/workflows/build-wasm.yml and versions.txt.
+  For Biber 2.22 and Perl, see biber/fetch_sources.sh, biber/modules.txt,
+  biber/patches/ and .github/workflows/build-biber-wasm.yml in this tree.
+  The release includes the stream cleanup fix in this pipeline source
+  https://github.com/TeXlyre/texlyre-busytex-build/blob/b94d6d2996bdd417aa3ace1ba31600f4a4060203/web/busytex_pipeline.js
+* TeX Live 2026 sources, package files and licenses
+  https://github.com/TeX-Live/texlive-source/tree/tags/texlive-2026.0
+  https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2026/
+  See LICENSE-TeXLive.txt, texlive-recommended.profile and the file list
+  in texlive-recommended.txt. Package-specific notices remain in the TeX
+  files. See https://ctan.org/pkg for the individual packages.
+* Original release archive
+  https://github.com/TeXlyre/texlyre-busytex/releases/download/assets-v1.4.1/busytex-assets.tar.gz
+  SHA-256 4f63731fe4ec9238d877846074ab424350add6f6e956944def389e6752d2c78b
+
+Leafset packaging changes (2026-12-24)
+
+Leafset includes the recommended TeX Live collection and Biber. To fit the
+static file size limit it splits busytex.wasm and texlive-recommended.data
+into parts. The worker imports leafset-asset-parts.js to read these parts
+as streams. busytex_pipeline.js and texlive-recommended.js use this loader
+at their original fetch sites. The engine binaries and package bytes are
+identical to those in the pinned upstream archive.
+
+The loader and modified JavaScript are served as readable source in this
+directory. The full packaging script is leafset-prepare-core.mjs.txt.
+To reproduce the files from the Leafset checkout, install Node.js 24+ and
+tar, run npm ci, then run node scripts/prepare-core.mjs after the Vite build.
+
+Upstream NOTICE
+
+TeXlyre-BusyTeX
+Copyright (c) 2026 [Fares Abawi](https://abawi.me)
+
+This project is based on BusyTeX (https://github.com/busytex/busytex)
+Original BusyTeX work is MIT licensed.
+
+Modifications (AGPL-3.0 licensed) include:
+- Fixes LuaHBTeX build (broken in upstream BusyTeX since TeXlive 2022)
+- Fixes to TeXlive 2026 build process
+- Adds SyncTeX detection
+- Adds TeXlive package and font hosting for download
+- Adds multilingual hyphenation formatting to all engines
