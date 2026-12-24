@@ -24,11 +24,13 @@
     "@lezer/highlight": "1.2.5",
     "codemirror": "6.0.2",
     "fflate": "0.8.4",
+    "katex": "0.19.1",
     "lucide-react": "1.94.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "texlyre-busytex": "1.4.1"
+    "texlyre-busytex": "1.4.1",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
