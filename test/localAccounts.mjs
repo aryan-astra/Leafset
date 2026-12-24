@@ -18,6 +18,8 @@ const model = 'synthetic-text'
 globalThis.fetch = async (url, o) => {
   const u = new URL(url)
   assert.equal(o.redirect, 'error')
+  if (u.href === 'https://api.github.com/repos/aryan-astra/Leafset')
+    return Response.json({ stargazers_count: 1 })
   if (u.host === 'api.anthropic.com') {
     assert.equal(o.headers['x-api-key'], sample)
     if (u.pathname.endsWith('/models')) return Response.json({ data: [{ id: model }] })

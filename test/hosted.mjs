@@ -22,6 +22,14 @@ try {
     const url = new URL(route.request().url())
     if (url.origin === host && url.pathname === '/api/repository')
       return route.fulfill({ json: { stars: 1, slug: 'aryan-astra/Leafset' } })
+    if (url.origin === host && url.pathname === '/api/literature') {
+      assert.deepEqual(route.request().postDataJSON(), { query: 'Synthetic', provider: 'Crossref' })
+      return route.fulfill({
+        json: {
+          articles: [{ id: '10.1234/test', title: 'Test', authors: ['Example Author'], year: '2024' }],
+        },
+      })
+    }
     if (url.origin !== host || url.pathname.startsWith('/api/')) {
       errors.push(url.origin + url.pathname)
       return route.abort()
@@ -49,20 +57,47 @@ try {
   const openStorage = () => page.getByRole('button', { name: /^Storage/ }).click()
   const dialog = page.locator('dialog[open]')
   await page.goto(host + '/?demo=editor')
-  await button('Open workspace').waitFor()
-  assert.doesNotMatch(await page.locator('main').innerText(), /ChatGPT|API key/)
-  assert.match(
-    await page.getByRole('link', { name: 'Local setup guide' }).getAttribute('href'),
-    /^https:\/\/github\.com\/[^/]+\/[^/]+#run-the-prepared-copy$/,
-  )
-  for (const width of [320, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 840 })
-    const box = await button('Open workspace').boundingBox()
-    assert.ok(box.x >= 0 && box.x + box.width <= width)
+  await button('Continue locally').waitFor()
+  assert.doesNotMatch(await page.locator('main').innerText(), /Local setup guide|Open workspace/)
+  const choices = ['Continue with ChatGPT', 'Continue with Claude', 'Continue locally']
+  for (const [width, height] of [
+    [320, 640],
+    [375, 720],
+    [768, 840],
+    [1024, 768],
+    [1440, 840],
+  ]) {
+    await page.setViewportSize({ width, height })
+    for (const choice of choices) {
+      const box = await button(choice).boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height)
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  await click('Open workspace')
+  await click(choices[0])
+  assert.equal(
+    await dialog.getByRole('link', { name: 'Open ChatGPT' }).getAttribute('href'),
+    'https://chatgpt.com/',
+  )
+  await button('Connect my ChatGPT plan').waitFor()
+  await click('Close')
+  await click(choices[1])
+  assert.equal(
+    await dialog.getByRole('link', { name: 'Open Claude' }).getAttribute('href'),
+    'https://claude.ai/new',
+  )
+  await click('Use Claude API key')
+  assert.equal(await dialog.getByLabel('Provider').inputValue(), 'Claude')
+  await button('Connect to use Claude').waitFor()
+  await click('Close')
+  await click('Continue locally')
   await click('Settings')
-  assert.doesNotMatch(await dialog.innerText(), /AI connections|Connect ChatGPT|Disconnect/)
+  await click('AI connections')
+  await dialog.getByLabel('Provider').selectOption('Ollama')
+  await button('Connect to use Ollama').waitFor()
+  await click('Close')
+  await click('Settings')
+  await button('Connect ChatGPT').waitFor()
   await dialog.locator('.ruleSet summary').click()
   for (const task of ['Edit', 'Chat', 'Illustration']) {
     const rule = page.getByLabel(task + ' route')
@@ -70,7 +105,11 @@ try {
     assert.equal(await rule.locator('option[value="Connected"],option[value^="Key:"]').count(), 0)
   }
   await openStorage()
-  assert.equal(await dialog.locator('details').count(), 0)
+  assert.equal(await dialog.locator('details').count(), 3)
+  for (const provider of ['Google Drive', 'Dropbox', 'OneDrive']) {
+    await dialog.locator('summary').filter({ hasText: provider }).click()
+    await button('Connect to use ' + provider).waitFor()
+  }
   await button('Choose folder').waitFor()
   await click('Close')
 
@@ -94,14 +133,19 @@ Synthetic workspace
   await click('Open project')
   await page.locator('.cm-content').waitFor()
   await click('Project settings')
-  assert.doesNotMatch(await dialog.innerText(), /MCP/)
+  await click('Local agent · MCP')
+  await button('Connect for MCP').waitFor()
+  await click('Close')
+  await click('Project settings')
   const download = page.waitForEvent('download')
   await click('Export source ZIP')
   assert.deepEqual(unpack(await readFile(await (await download).path())), files)
   await click('Close')
   await click('Find literature')
-  assert.equal(await dialog.getByRole('link', { name: /Search/ }).count(), 2)
-  assert.equal(await dialog.getByRole('textbox').count(), 0)
+  await dialog.getByLabel('Literature query').fill('Synthetic')
+  await click('Search')
+  await click('Add reference')
+  await dialog.getByText(/Saved to references.bib/).waitFor()
   await click('Close')
   await click('Collaborate')
   await button('Invite to project').waitFor()
