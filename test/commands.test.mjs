@@ -14,6 +14,11 @@ test('Whole commands stay local, while questions and quoted commands stay questi
     ['zoom to 170%', { type: 'zoom', value: 170 }],
     ['create 10 more PDF', { type: 'pdf_batch', count: 10 }],
     ['generate ten PDFs', { type: 'pdf_batch', count: 10 }],
+    ['Create "Meeting notes.tex"', { type: 'new_file', file: 'Meeting notes.tex' }],
+    [
+      'Rename notes.tex to "Draft notes.tex"',
+      { type: 'rename_file', file: 'notes.tex', name: 'Draft notes.tex' },
+    ],
     ['Open notes.tex at line 1', { type: 'open_file', file: 'notes.tex', line: 1 }],
     ['show files', { type: 'panel', value: 'files' }],
     ['Go to page 2', { type: 'page', value: 2 }],
@@ -27,6 +32,9 @@ test('Whole commands stay local, while questions and quoted commands stay questi
     'What does "build PDF" do?',
     'Create 10 different PDFs for attendees',
     'Do not export PDF',
+    'Add a methods section to main.tex',
+    'Remove duplicate citations from bibliography.bib',
+    'Create a title for notes.tex',
     'How can I create 2 PDFs?',
   ])
     assert.equal(localCommand(q), undefined)

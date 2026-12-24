@@ -325,24 +325,32 @@ export function localCommand(input: string) {
   if (/^(save|create|make) (?:a )?checkpoint$/.test(command)) return { type: 'checkpoint' }
   const auto = command.match(/^(?:turn |set )?auto[ -]?(?:build|compile) (on|off)$/)
   if (auto) return { type: 'auto_build', value: auto[1] === 'on' }
+  // Keep prose such as "add an abstract to main.tex" on the model route.
+  // Enclose file names containing spaces in double quotes.
   const path = s.match(
-    /^(open|create|add|remove|delete|new) (?:file )?(.+\.[a-z0-9]{1,6})(?: (?:at )?line (\d+))?$/i,
+    /^(open|create|add|remove|delete|new) (?:file )?("[^"\n]+"|[^\s"]+)(?: (?:at )?line (\d+))?$/i,
   )
-  if (path) {
+  const unquote = (name: string) => name.replace(/^"|"$/g, '')
+  if (
+    path &&
+    /\.[a-z0-9]{1,6}$/i.test(unquote(path[2])) &&
+    (!path[3] || path[1].toLowerCase() === 'open')
+  ) {
     const type =
       path[1].toLowerCase() === 'open'
         ? 'open_file'
         : /^(remove|delete)$/i.test(path[1])
           ? 'remove_file'
           : 'new_file'
-    return { type, file: path[2], ...(path[3] ? { line: Number(path[3]) } : {}) }
+    return { type, file: unquote(path[2]), ...(path[3] ? { line: Number(path[3]) } : {}) }
   }
-  const rename = s.match(/^rename (?:file )?(.+\.[a-z0-9]{1,6}) to (.+\.[a-z0-9]{1,6})$/i)
-  if (rename) return { type: 'rename_file', file: rename[1], name: rename[2] }
+  const rename = s.match(/^rename (?:file )?("[^"\n]+"|[^\s"]+) to ("[^"\n]+"|[^\s"]+)$/i)
+  if (rename && rename.slice(1).every((name) => /\.[a-z0-9]{1,6}$/i.test(unquote(name))))
+    return { type: 'rename_file', file: unquote(rename[1]), name: unquote(rename[2]) }
   const project = s.match(/^rename (?:this |the )?project to (.+)$/i)
   if (project) return { type: 'rename_project', name: project[1] }
-  const main = s.match(/^set (?:the )?main (?:file )?(?:to )?(.+\.tex)$/i)
-  if (main) return { type: 'set_main', file: main[1] }
+  const main = s.match(/^set (?:the )?main (?:file )?(?:to )?("[^"\n]+\.tex"|[^\s"]+\.tex)$/i)
+  if (main) return { type: 'set_main', file: unquote(main[1]) }
   const compiler = ['pdfLaTeX', 'XeLaTeX', 'LuaLaTeX'].find((v) =>
     ['use ', 'set compiler to '].some((prefix) => command === prefix + v.toLowerCase()),
   )
