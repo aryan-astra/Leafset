@@ -307,3 +307,27 @@ option {
     transition: none;
   }
 }
+dialog[aria-label='Find literature'] {
+  width: min(530px, 94vw);
+}
+.record {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: grid;
+  gap: 9px;
+}
+.record a {
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 520;
+}
+.record a svg {
+  height: 12px;
+}
+.record p,
+.record summary {
+  font-size: 12px;
+}
+.record .outline {
+  justify-self: start;
+}

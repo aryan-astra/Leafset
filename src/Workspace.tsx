@@ -1,3 +1,4 @@
+import { Literature } from './Literature'
 import { useThreads } from './Threads'
 import { Divider } from './Divider'
 import { PreviewArt } from './PreviewArt'
@@ -5,6 +6,7 @@ import { Actions } from './Actions'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, lazy, Suspense } from 'react'
 import {
   PanelLeft,
+  LibraryBig,
   MessageSquare,
   Undo2,
   Redo2,
@@ -413,6 +415,10 @@ export default function Workspace({
                 References <small>{idx.cites.length}</small>
                 {!!(idx.missing.length + idx.duplicates.length) && <AlertCircle />}
               </button>
+              <button className="citeLink" onClick={() => show('Find literature')}>
+                <LibraryBig />
+                Find literature
+              </button>
               <hr />
               <details className="outlineTree" open>
                 <summary>
@@ -780,6 +786,28 @@ export default function Workspace({
               ))}
             </div>
           )}
+          {dialog === 'Find literature' && (
+            <Literature
+              files={p.files}
+              seed={
+                view.current?.state.sliceDoc(
+                  view.current.state.selection.main.from,
+                  view.current.state.selection.main.to,
+                ) || find
+              }
+              save={(path, bib) => {
+                const files = latest.current.files
+                if (Object.hasOwn(files, path) && typeof files[path] !== 'string') {
+                  warn('Choose an editable bibliography file.')
+                  return
+                }
+                change(
+                  { files: { ...files, [path]: textOf(files, path).trimEnd() + '\n\n' + bib + '\n' } },
+                  'Before adding reference',
+                )
+              }}
+            />
+          )}
           {dialog === 'References' && (
             <>
               <label className="search row">
@@ -790,6 +818,10 @@ export default function Workspace({
                   placeholder="Search author, title or key"
                 />
               </label>
+              <button className="outline" onClick={() => show('Find literature')}>
+                <LibraryBig />
+                Find literature
+              </button>
               {idx.missing.length > 0 && (
                 <p className="danger">Missing keys · {idx.missing.join(', ')}</p>
               )}
