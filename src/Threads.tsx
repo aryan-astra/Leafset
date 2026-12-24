@@ -20,8 +20,8 @@ export function useThreads() {
     show(true)
   }
   const recent = current.turns
-    .slice(-4)
-    .map((t) => ({ ...t, request: t.request.slice(0, 900), answer: t.answer.slice(0, 2000) }))
+    .slice(-2)
+    .map((t) => ({ ...t, request: t.request.slice(0, 480), answer: t.answer.slice(0, 1000) }))
   const change = (to: string) => {
     activate(to)
     show(true)

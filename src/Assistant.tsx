@@ -4,7 +4,16 @@ import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { useState, useRef, useEffect } from 'react'
 import { ArrowUp, Paperclip, Square, Check, X, LoaderCircle } from 'lucide-react'
-import { apply, api, caution, checkReferences, parseReview, contextFor, type Review } from './changes'
+import {
+  passages,
+  apply,
+  api,
+  caution,
+  checkReferences,
+  parseReview,
+  contextFor,
+  type Review,
+} from './changes'
 import { type Project, textOf } from './project'
 import type { Account } from './main'
 import { Modal } from './Library'
@@ -135,12 +144,12 @@ export function Assistant({
           display: account.model.displayName,
           base: p,
           readOnly: true,
-          partial: result.partial,
+          partial: result.partial || result.text.length > 12000,
           source: '',
           file: pdfMode ? pdfName : 'General',
           from: 0,
           to: 0,
-          target: result.text,
+          target: passages(result.text, question),
           request: question,
           context: { conversation: chat.recent },
         })
@@ -162,7 +171,8 @@ export function Assistant({
     }
     const from = selection && !selection.empty ? offset(selection.from) : 0,
       to = selection && !selection.empty ? offset(selection.to) : src.length
-    const target = src.slice(from, to)
+    const original = src.slice(from, to)
+    const target = chatting ? passages(original, question) : original
     if (!target.trim() || !question.trim()) {
       reply('Open a non-empty text file and describe your edit.')
       return
@@ -173,6 +183,7 @@ export function Assistant({
     }
     confirm({
       readOnly: chatting,
+      partial: target !== original,
       model: account.model.slug,
       display: account.model.displayName,
       base: p,
@@ -182,7 +193,7 @@ export function Assistant({
       to,
       target,
       request: question,
-      context: { ...contextFor(p.files, file, question, target, from), conversation: chat.recent },
+      context: { ...contextFor(p.files, file, question, original, from), conversation: chat.recent },
     })
     allow(false)
     reply('')
@@ -562,7 +573,7 @@ export function Assistant({
           {job.readOnly ? (
             <p>
               {job.partial
-                ? 'Only the first 32 pages or 48,000 characters are included, whichever comes first. '
+                ? 'The request includes selected excerpts. For PDFs, Leafset searches the first 32 pages or 48,000 characters. '
                 : ''}
               Chat can answer questions. Open a source tab to make changes.
             </p>

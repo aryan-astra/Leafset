@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { strToU8, zipSync } from 'fflate'
 import { decode, pack, unpack, flattenRoot } from '../src/archive.ts'
 import { indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
-import { parseReview, apply, caution, checkReferences, contextFor } from '../src/changes.ts'
+import { passages, parseReview, apply, caution, checkReferences, contextFor } from '../src/changes.ts'
 
 test('portable upload preserves files, unicode and binary data', () => {
   const files = {
@@ -126,4 +126,28 @@ test('outline follows nested inputs in document order and tolerates cycles', () 
   )
   assert.equal(outline[2].file, 'parts/results.tex')
   assert.equal(outline[3].line, 3)
+})
+test('bounded context ranks distant evidence and avoids repeated target text', () => {
+  const pages = Array.from(
+    { length: 30 },
+    (_, i) =>
+      '[Page ' + (i + 1) + ']\n' + (i === 21 ? 'orbital velocity' : 'tundra') + ' data'.repeat(205),
+  ).join('\n')
+  const result = passages(pages, 'How is orbital velocity estimated?')
+  assert.ok(result.length <= 12000)
+  assert.match(result, /\[Page 22\]\norbital velocity/)
+  const source = '\\begin{equation}v = 2\\end{equation}'
+  const extra = contextFor(
+    {
+      'main.tex': source,
+      'orbit.tex': 'Deriving orbital velocity',
+      'unrelated.tex': 'A clinical report',
+    },
+    'main.tex',
+    'Explain orbital velocity',
+    source,
+  )
+  assert.deepEqual(extra.files, ['main.tex', 'orbit.tex'])
+  assert.equal(extra.excerpts.length, 1)
+  assert(!JSON.stringify(extra).includes('equation'))
 })

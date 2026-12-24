@@ -59,6 +59,52 @@ export function checkReferences(base: Files, candidate: Files) {
     )
   }
 }
+const common = new Set(
+  'this that would should your have these where will them only does what which from into with about could there their here using when than then more make edit please text paper document section begin latex explain write improve'.split(
+    ' ',
+  ),
+)
+function terms(s: string) {
+  return new Set(
+    (s.toLowerCase().match(/[\p{L}\p{N}_:-]{3,}/gu) || []).filter((w) => !common.has(w)).slice(0, 90),
+  )
+}
+export function rankFor(question: string, target = '') {
+  const primary = terms(question),
+    secondary = terms(target.slice(0, 1100))
+  return (part: string) => {
+    let count = 0
+    for (const w of terms(part)) count += primary.has(w) ? 6 : secondary.has(w) ? 1 : 0
+    return count
+  }
+}
+// Keep the original order of the most relevant passages. Always disclose sampling.
+export function passages(text: string, question: string, limit = 12000) {
+  if (text.length <= limit) return text
+  const score = rankFor(question)
+  const sections = []
+  let page = ''
+  for (const part of text.split(/(?=\[Page \d+\]\n)/)) {
+    page = part.match(/^\[Page \d+\]\n/)?.[0] || ''
+    const body = part.slice(page.length)
+    for (let start = 0; start < body.length; start += 1100) {
+      const excerpt = page + body.slice(start, start + 1100)
+      sections.push({ excerpt, at: sections.length, score: score(excerpt) })
+    }
+  }
+  const order = sections.sort((a, b) => b.score - a.score || a.at - b.at)
+  const keep = new Set([
+    0,
+    order.length - 1,
+    ...order.slice(0, Math.max(1, Math.floor(limit / 1140) - 2)).map((e) => e.at),
+  ])
+  return order
+    .filter((e) => keep.has(e.at))
+    .sort((a, b) => a.at - b.at)
+    .map((e) => e.excerpt)
+    .join('\n[…]\n')
+    .slice(0, limit)
+}
 export function contextFor(files: Files, file: string, prompt: string, target: string, offset?: number) {
   const { outline, cites } = indexFiles(files)
   const source = String(files[file] ?? '')
@@ -67,39 +113,42 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
     start < 0
       ? undefined
       : {
-          before: source.slice(Math.max(0, start - 1400), start),
-          after: source.slice(start + target.length, start + target.length + 1400),
+          before: source.slice(Math.max(0, start - 560), start),
+          after: source.slice(start + target.length, start + target.length + 560),
         }
-  const structure = Object.entries(files)
-    .flatMap(([path, text]) => {
-      if (typeof text !== 'string' || !/\.tex$/i.test(path)) return []
-      const parts = text.match(
-        /\\(?:begin\{(?:equation\*?|align\*?|figure\*?)\}[\s\S]{0,900}?\\end\{(?:equation\*?|align\*?|figure\*?)\}|(?:includegraphics|caption|label|ref|input|title|bibliography)(?:\[[^\]]*\])?\{[^}]{1,220}\})/g,
-      )
-      return parts?.slice(0, 16).map((item) => ({ path, item })) || []
-    })
-    .slice(0, 18)
-  const words = new Set((prompt + ' ' + target.slice(0, 400)).toLowerCase().match(/[\p{L}]{4,}/gu))
-  const relevant = (s: string) => [...words].some((w) => s.toLowerCase().includes(w))
-  const excerpts = Object.entries(files)
-    .filter(
-      ([name, v]) => name !== file && typeof v === 'string' && /\.(tex|sty|txt|md|cls)$/i.test(name),
-    )
-    .flatMap(([name, v]) =>
-      String(v)
-        .split(/\n\s*\n/)
-        .filter(relevant)
-        .slice(0, 2)
-        .map((s) => name + ': ' + s.slice(0, 750)),
-    )
-    .slice(0, 5)
+  const score = rankFor(prompt, target)
+  const pieces: { path: string; item: string; rank: number }[] = []
+  const links = new Set(
+    Array.from(target.matchAll(/\\(?:input|include)\{([^}]+)\}/g), (m) => m[1].replace(/\.tex$/i, '')),
+  )
+  const seen = new Set<string>()
+  for (const [path, text] of Object.entries(files)) {
+    if (typeof text !== 'string' || !/\.(tex|sty|txt|md|cls)$/i.test(path)) continue
+    if (path === file && source === target) continue
+    const linked = links.has(path.replace(/\.tex$/i, ''))
+    let i = 0
+    for (const block of text.split(/\n\s*\n/)) {
+      const item = block.trim().slice(0, 800)
+      if (!item || seen.has(item) || target.includes(item)) continue
+      const rank = score(item) + (linked && i++ === 0 ? 4 : 0)
+      if (!rank) continue
+      seen.add(item)
+      pieces.push({ path, item, rank })
+      if (pieces.length >= 500) break
+    }
+    if (pieces.length >= 500) break
+  }
+  const best = pieces.sort((a, b) => b.rank - a.rank).slice(0, 4)
   return {
     surrounding,
-    structure,
-    files: Object.keys(files).slice(0, 65),
-    outline: outline.slice(0, 40),
-    citations: cites.filter((c) => relevant(c.title + ' ' + c.key)).slice(0, 15),
-    excerpts,
+    files: [...new Set([file, ...best.map((p) => p.path)])],
+    outline: outline.slice(0, 26).map((s) => [s.name.slice(0, 96), s.file, s.line]),
+    citations: cites
+      .filter((c) => target.includes(c.key) || prompt.includes(c.key) || score(c.title) > 0)
+      .sort((a, b) => Number(target.includes(b.key)) - Number(target.includes(a.key)))
+      .slice(0, 10)
+      .map((c) => [c.key, c.title.slice(0, 160)]),
+    excerpts: best.map((e) => e.path + ': ' + e.item),
   }
 }
 export async function api(route: string, body: unknown = {}, signal?: AbortSignal) {
