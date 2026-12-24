@@ -29,7 +29,7 @@ const theme = EditorView.theme(
     '&': {
       height: '100%',
       fontSize: 'var(--code-size)',
-      color: '#e5e3df',
+      color: 'var(--code-text, #e5e3df)',
       backgroundColor: 'transparent',
     },
     '.cm-content': { padding: '18px 0', caretColor: 'white' },
@@ -46,7 +46,9 @@ const theme = EditorView.theme(
     '.cm-activeLineGutter,.cm-activeLine': { backgroundColor: '#ffffff05' },
     '.cm-activeLineGutter': { color: '#eeeee9' },
     '&.cm-focused': { outline: 'none' },
-    '.cm-selectionBackground,&.cm-focused .cm-selectionBackground': { background: '#45474d' },
+    '.cm-selectionBackground,&.cm-focused .cm-selectionBackground': {
+      background: 'var(--selection, #45474d)',
+    },
     '.cm-tooltip': {
       background: '#252527',
       border: '1px solid #414144',
@@ -71,11 +73,11 @@ const style = syntaxHighlighting(
   HighlightStyle.define([
     {
       tag: [tags.keyword, tags.tagName, tags.macroName, tags.atom, tags.special(tags.variableName)],
-      color: '#a6d3c9',
+      color: 'var(--syntax, #a6d3c9)',
     },
-    { tag: [tags.string, tags.number, tags.attributeName], color: '#ead1a7' },
-    { tag: tags.comment, color: '#949894', fontStyle: 'italic' },
-    { tag: [tags.bracket, tags.operator], color: '#d3b5cd' },
+    { tag: [tags.string, tags.number, tags.attributeName], color: 'var(--number, #ead1a7)' },
+    { tag: tags.comment, color: 'var(--comment, #949894)', fontStyle: 'italic' },
+    { tag: [tags.bracket, tags.operator], color: 'var(--bracket, #d3b5cd)' },
   ]),
 )
 type Props = {

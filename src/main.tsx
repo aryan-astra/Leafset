@@ -29,6 +29,7 @@ import { library } from './storage'
 import type { Project } from './project'
 import { Library, Modal } from './Library'
 import './style.css'
+import { ThemePicker } from './ThemePicker'
 import { WelcomeLinks, Policies } from './Support'
 
 const Workspace = lazy(() => import('./Workspace'))
@@ -302,6 +303,7 @@ function App() {
           {dialog === 'Settings' && (
             <div className="preferences">
               <PortraitPicker key={session.avatarSeed ?? session.status} session={session} />
+              <ThemePicker />
               <div className="setting">
                 <Type />
                 <span className="fill">Text size</span>

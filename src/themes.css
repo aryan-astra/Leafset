@@ -1,0 +1,289 @@
+/* Preview tiles and the live workspace use the same palette. */
+[data-palette='cosmos'] {
+  --bg: #000;
+  --rail-bg: #0e0e0f;
+  --accent: #efdbc0;
+  --line: #323233;
+  --text: #f1f0ed;
+  --soft: #202021;
+}
+:is(:root[data-theme='mono'], [data-palette='mono']) {
+  --bg: #040404;
+  --rail-bg: #101010;
+  --accent: #fff;
+  --line: #343434;
+  --text: #fafafa;
+  --soft: #262626;
+  --dim: #989898;
+  --muted: #b3b3b3;
+  --sky-filter: grayscale(1);
+}
+:is(:root[data-theme='hanami'], [data-palette='hanami']) {
+  --bg: #170e16;
+  --rail-bg: #231520;
+  --accent: #ffb8cf;
+  --line: #492a3b;
+  --text: #fff1f5;
+  --soft: #3c2333;
+  --dim: #b897a8;
+  --muted: #d4b1c3;
+  --sky-filter: hue-rotate(115deg) saturate(1.28);
+}
+:is(:root[data-theme='aurora'], [data-palette='aurora']) {
+  --bg: #051410;
+  --rail-bg: #0b201b;
+  --accent: #8ee6c1;
+  --line: #23473e;
+  --text: #e7faf2;
+  --soft: #14342c;
+  --dim: #83aa9e;
+  --muted: #a9c8bd;
+  --sky-filter: hue-rotate(-57deg) saturate(1.45);
+}
+:is(:root[data-theme='tidal'], [data-palette='tidal']) {
+  --bg: #080f1d;
+  --rail-bg: #0e1a2e;
+  --accent: #98caff;
+  --line: #253b59;
+  --text: #f0f6ff;
+  --soft: #193052;
+  --dim: #91a7c5;
+  --muted: #b4c5de;
+  --sky-filter: saturate(1.8) brightness(1.16);
+}
+:is(:root[data-theme='ember'], [data-palette='ember']) {
+  --bg: #17110d;
+  --rail-bg: #241a14;
+  --accent: #ffbd82;
+  --line: #45352a;
+  --text: #fff1e2;
+  --soft: #3b2a20;
+  --dim: #b19c8e;
+  --muted: #d6bcac;
+  --sky-filter: sepia(0.78) saturate(1.85) hue-rotate(-13deg);
+}
+:root[data-theme]:not([data-theme='cosmos']) {
+  --focus: var(--accent);
+  --code-text: color-mix(in srgb, var(--text) 92%, var(--bg));
+  --selection: color-mix(in srgb, var(--accent) 29%, var(--bg));
+  --comment: var(--dim);
+  --bracket: color-mix(in srgb, var(--muted) 68%, white);
+
+  --panel: color-mix(in srgb, var(--rail-bg) 60%, var(--soft));
+  --edge: color-mix(in srgb, var(--accent) 18%, var(--soft));
+  --floating:
+    linear-gradient(140deg, #ffffff08, transparent 55%),
+    color-mix(in srgb, var(--panel) 94%, transparent);
+  --selected: color-mix(in srgb, var(--accent) 13%, var(--rail-bg));
+  --syntax: color-mix(in srgb, var(--accent) 80%, white);
+  --number: color-mix(in srgb, var(--accent) 36%, var(--text));
+}
+.themePicker .setting i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #fff4;
+  border-radius: 50%;
+  background: linear-gradient(125deg, var(--rail-bg) 45%, var(--accent) 46%);
+  margin-right: -4px;
+}
+.themePicker .setting > svg:last-child {
+  transition: rotate 0.2s var(--ease);
+}
+.themePicker .setting[aria-expanded='true'] > svg:last-child {
+  rotate: 180deg;
+}
+.themeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 5px 0 10px;
+  animation: appear 0.22s var(--ease);
+}
+.themeGrid button[data-palette] {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  background: var(--rail-bg);
+  color: var(--text);
+  padding: 4px 4px 7px;
+  gap: 5px;
+  font-size: 11.5px;
+  border: 1px solid #ffffff1c;
+  letter-spacing: -0.015em;
+}
+.themeGrid button:is([aria-pressed='true'], :hover, :focus-visible) {
+  border-color: var(--accent);
+}
+.themeSample {
+  border-radius: 7px;
+  position: relative;
+  background: linear-gradient(115deg, var(--bg) 40%, var(--soft));
+  width: 100%;
+  height: 47px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 9%;
+  overflow: hidden;
+}
+.themeSample i {
+  display: block;
+  background: var(--text);
+  height: 3px;
+  border-radius: 10px;
+  opacity: 0.48;
+  width: 49%;
+}
+.themeSample i:first-child {
+  background: var(--accent);
+  width: 33%;
+  height: 6px;
+  margin-bottom: 2px;
+  opacity: 1;
+}
+.themeSample i:nth-child(3) {
+  width: 37%;
+  opacity: 0.3;
+}
+.themeSample svg {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  padding: 3px;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+@media (max-width: 375px) {
+  .themeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+:root:not([data-theme='cosmos']) :is(.welcome, .policy) {
+  background: var(--bg);
+  color: var(--text);
+}
+:root:not([data-theme='cosmos']) .sky {
+  mix-blend-mode: screen;
+  filter: var(--sky-filter);
+}
+:root:not([data-theme='cosmos']) .donationSky {
+  filter: var(--sky-filter);
+}
+:root:not([data-theme='cosmos'])
+  :is(
+    .leafset,
+    .policy h1,
+    .library nav [aria-pressed='true'] svg,
+    .setting > svg:first-child,
+    .dialogBody > .row:first-child > svg,
+    .studio header > button:first-child,
+    .ruleSet summary svg,
+    .citeLink svg
+  ) {
+  color: var(--accent);
+}
+:root:not([data-theme='cosmos']) :is(.primary:not(.preview *), .composer .send, .chosenTick) {
+  background: var(--accent);
+  color: var(--bg);
+}
+:root:not([data-theme='cosmos']) :is(.primary:not(.preview *), .composer .send):enabled:hover {
+  background: color-mix(in srgb, var(--accent) 70%, white);
+}
+:root:not([data-theme='cosmos'])
+  :is(
+    .library header button,
+    .studio header,
+    .panes aside,
+    .outlineItem,
+    .recent h2,
+    .tabs,
+    .composer .row button:not(.send),
+    .policy p,
+    .library .columnHead
+  ) {
+  color: var(--muted);
+}
+:root:not([data-theme='cosmos'])
+  :is(.library header button:hover, .outlineItem:hover, .file:hover, .studio header button:hover) {
+  color: var(--text);
+}
+:root:not([data-theme='cosmos'])
+  :is(
+    .file.active,
+    .tab.selected,
+    .library nav [aria-pressed='true'],
+    .list .project[data-picked='true']
+  ) {
+  background: var(--selected);
+  color: var(--text);
+}
+:root:not([data-theme='cosmos']) .star[aria-pressed='true'] svg {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+:root:not([data-theme='cosmos'])
+  :is(.outline, .composer, .specimen, .gallery .cover, .library .search, .stepper, .dropHint) {
+  background-color: var(--panel);
+  border-color: var(--line);
+}
+:root:not([data-theme='cosmos'])
+  :is(.templateGrid .chosen .specimen, .composer:focus-within, .library .search:focus-within) {
+  border-color: color-mix(in srgb, var(--accent) 53%, var(--line));
+}
+:root:not([data-theme='cosmos']) .library .switch:before {
+  background: var(--selected);
+}
+:root:not([data-theme='cosmos']) :is(.dialogBody input, .dialogBody textarea, .dialogBody select) {
+  accent-color: var(--accent);
+}
+:root:not([data-theme='cosmos']) .studio .editing {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root:not([data-theme='cosmos']) .studio .tabs {
+  background: var(--rail-bg);
+}
+:root:not([data-theme='cosmos']) :is(.divider, .railHandle):hover:after {
+  background: var(--accent);
+}
+/* Leave the actual document and imported artwork in their original colors. */
+:root[data-theme='mono']
+  :is(
+    .welcome,
+    .policy,
+    .library header,
+    .library .shelf,
+    .studio header,
+    .studio aside,
+    .studio .editing:not(:has(.imagefile)),
+    .phoneNav,
+    .actionMenu,
+    .preview .tools,
+    dialog:not([aria-label='Settings']),
+    .avatar,
+    .statusBadge,
+    .ruleSet,
+    .providerSettings,
+    .profileLine,
+    .portraitPicker
+  ) {
+  filter: grayscale(1);
+}
+:root[data-theme='mono']
+  :is(.setting, .setting > svg, .setting small, .preferences .setting > button, .stepper) {
+  color: var(--text);
+}
+:root[data-theme='mono'] .welcome .pill.claude {
+  background: #343434;
+  color: #fff;
+  border: 1px solid #ffffff26;
+}
+:root[data-theme='mono'] .welcome .pill.claude:hover {
+  background: #444;
+}
