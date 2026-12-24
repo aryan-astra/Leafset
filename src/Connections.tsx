@@ -117,10 +117,15 @@ export function Connections({
   proceed?: () => void
   initial?: string
 }) {
+  function assigned(provider: string) {
+    const chat = rules.Chat === 'Key:' + provider,
+      edit = rules.Edit === 'Key:' + provider
+    return chat === edit ? 'both' : chat ? 'Chat' : 'Edit'
+  }
   const [provider, choose] = useState(initial || links[0]?.provider || 'OpenAI')
   const [busy, wait] = useState(false),
     [error, warn] = useState(''),
-    [task, assign] = useState('both')
+    [task, assign] = useState(() => assigned(provider))
   const key = useRef<HTMLInputElement>(null)
   const current = links.find((l) => l.provider === provider)
   const [model, select] = useState(current?.model || '')
@@ -166,6 +171,7 @@ export function Connections({
           onChange={(e) => {
             const p = e.target.value
             choose(p)
+            assign(assigned(p))
             warn('')
             select(links.find((l) => l.provider === p)?.model || '')
           }}

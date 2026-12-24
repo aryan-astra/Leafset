@@ -37,7 +37,7 @@ export type Account = {
   links: Link[]
   storage: () => void
   projectSettings: (p: Project) => void
-  connections: () => void
+  connections: (provider?: string, current?: Project) => void
   rules: Rules
   models: Model[]
   model?: Model
@@ -166,8 +166,10 @@ function App() {
   const [rules, assign] = useState(savedRules)
   const [links, update] = useState<Link[]>([])
   const [preferred, prefer] = useState('')
-  const connections = () => {
-    prefer('')
+  const connections = (provider = '', current?: Project) => {
+    if (current) capture(current)
+    update((items) => items.filter((item) => item.expires > Date.now()))
+    prefer(provider)
     show('AI connections')
   }
   const save = (next: Rules) => {
@@ -233,13 +235,7 @@ function App() {
               )}
               {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
             </button>
-            <button
-              className="pill claude"
-              onClick={() => {
-                prefer('Claude')
-                show('AI connections')
-              }}
-            >
+            <button className="pill claude" onClick={() => connections('Claude')}>
               <span className="claudeSymbol" aria-hidden="true" />
               Use Claude API key
             </button>
@@ -346,7 +342,7 @@ function App() {
                 </small>
                 <ChevronRight />
               </button>
-              <button className="setting" onClick={connections}>
+              <button className="setting" onClick={() => connections()}>
                 <KeyRound />
                 <span className="fill">AI connections</span>
                 <ChevronRight />

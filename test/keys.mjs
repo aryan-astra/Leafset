@@ -44,6 +44,9 @@ try {
   await p.getByLabel('Message Leafset').fill('Edit paragraph')
   await click('Send message')
   await p.getByRole('dialog', { name: 'AI connections' }).waitFor()
+  assert.equal(await p.getByRole('combobox', { name: 'Provider' }).inputValue(), 'Gemini')
+  await click('Preview connection')
+  assert.equal(await p.getByLabel('Use for').inputValue(), 'Edit')
   assert.deepEqual(errors, [])
   console.log('Separate chat and editing routes, preview review and reconnect passed')
 } finally {

@@ -154,7 +154,7 @@ export function Assistant({
       return
     }
     if (keyed && (!link?.model || link.expires <= Date.now())) {
-      account.connections()
+      account.connections(route.slice(4), p)
       return
     }
     if (route === 'Connected' && !account.session.sharing) {
@@ -604,7 +604,7 @@ export function Assistant({
                 <button
                   className="provider"
                   title={link?.model || 'AI routing'}
-                  onClick={keyed ? account.connections : account.settings}
+                  onClick={keyed ? () => account.connections(route.slice(4), p) : account.settings}
                 >
                   {keyed ? route.slice(4) : route === 'Browser' ? 'On device' : route}
                 </button>
