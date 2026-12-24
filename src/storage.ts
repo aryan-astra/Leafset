@@ -13,20 +13,26 @@ export async function library(): Promise<Project[]> {
     request.onerror = () => reject(request.error)
   })
 }
-export async function persist(p: Project, remove = false): Promise<void> {
+export function persist(p: Project, remove = false) {
+  return persistMany([p], remove)
+}
+// A stale project or storage failure must leave every other selected project intact.
+export async function persistMany(projects: Project[], remove = false): Promise<void> {
   const tx = (await db).transaction('projects', 'readwrite')
   const store = tx.objectStore('projects')
-  const read = store.get(p.id)
   return new Promise((resolve, reject) => {
-    read.onsuccess = () => {
-      const revision = read.result?.revision ?? -1
-      if (revision !== p.revision - (remove ? 0 : 1)) {
-        reject(Error('Project changed in another tab. Export this copy as ZIP before reloading.'))
-        tx.abort()
-        return
+    for (const p of projects) {
+      const read = store.get(p.id)
+      read.onsuccess = () => {
+        const revision = read.result?.revision ?? -1
+        if (revision !== p.revision - (remove ? 0 : 1)) {
+          reject(Error('Project changed in another tab. Export this copy as ZIP before reloading.'))
+          tx.abort()
+          return
+        }
+        if (remove) store.delete(p.id)
+        else store.put(p)
       }
-      if (remove) store.delete(p.id)
-      else store.put(p)
     }
     tx.oncomplete = () => resolve()
     tx.onabort = () =>
