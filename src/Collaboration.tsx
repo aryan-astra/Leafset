@@ -1,3 +1,4 @@
+import { ProjectTransfer } from './ProjectTransfer'
 import { useState, useLayoutEffect, useRef, useEffect, type RefObject } from 'react'
 import type { EditorView } from '@codemirror/view'
 import { createPortal } from 'react-dom'
@@ -17,7 +18,7 @@ type Connection = { link: WritingRoom; path: string }
 export function Collaboration({ project, latest, active, change, open, view }: Props) {
   const disposed = useRef(false)
   const current = useRef<Connection | null>(null)
-  const [dialog, show] = useState<'Collaborate' | 'Comments' | ''>('')
+  const [dialog, show] = useState<'Collaborate' | 'Comments' | 'Send project copy' | ''>('')
   const [mode, set] = useState<'host' | 'guest' | ''>('')
   const [code, output] = useState(''),
     [input, enter] = useState(''),
@@ -159,7 +160,9 @@ export function Collaboration({ project, latest, active, change, open, view }: P
       {dialog &&
         createPortal(
           <Modal title={dialog} close={() => show('')}>
-            {dialog === 'Comments' ? (
+            {dialog === 'Send project copy' ? (
+              <ProjectTransfer project={project} />
+            ) : dialog === 'Comments' ? (
               <>
                 <p>{active} · Select a passage or place the cursor to anchor a comment.</p>
                 <label>
@@ -261,7 +264,14 @@ export function Collaboration({ project, latest, active, change, open, view }: P
                     </small>
                   </>
                 )}
-                {!mode && <hr />}
+                {!mode && (
+                  <>
+                    <button className="outline" onClick={() => show('Send project copy')}>
+                      Send project copy
+                    </button>
+                    <hr />
+                  </>
+                )}
                 {(!mode || (mode === 'host' && code)) && (
                   <>
                     <label>

@@ -1,3 +1,4 @@
+import { ProjectTransfer } from './ProjectTransfer'
 import { HardDrive, KeyRound } from 'lucide-react'
 import { useProjectSelection } from './useProjectSelection'
 import { AccountButton, RailHandle } from './Navigation'
@@ -63,6 +64,8 @@ const symbols: Record<string, LucideIcon> = {
   'New project': FolderPlus,
   'New file': FilePlus2,
   Collaborate: Users,
+  'Receive project': Users,
+  'Send project copy': Users,
   Storage: HardDrive,
   'AI connections': KeyRound,
   Comments: MessageSquare,
@@ -631,6 +634,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>
+          {dialog === 'Receive project' && <ProjectTransfer reload={reload} />}
           {dialog === 'Import' && (
             <div className="choices">
               <div className="dropHint">
@@ -679,6 +683,10 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               >
                 <HardDrive />
                 Drive or backup folder
+              </button>
+              <button onClick={() => start('Receive project')}>
+                <Users />
+                Receive project
               </button>
               <button
                 onClick={() => {
