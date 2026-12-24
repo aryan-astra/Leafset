@@ -46,6 +46,21 @@ export function caution(edits: Edit[]) {
     )
   return edits.some((e) => check(e.before) !== check(e.after))
 }
+// Rewording should leave structural tokens and paragraph boundaries intact.
+export function checkProse(before: string, after: string) {
+  const shape = (s: string) =>
+    s
+      .replace(/\r\n?/g, '\n')
+      .split(/\n[ \t]*\n/)
+      .map(
+        (p) =>
+          p.match(
+            /\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|url|href|begin|end)\*?(?:\[[^\]]*\])*\{[^}]*\}|\\[a-zA-Z@]+|\\\\|\\[%&#]|\d+(?:[.,]\d+)*|[{}%&#]/g,
+          ) ?? [],
+      )
+  if (caution([{ before, after }]) || JSON.stringify(shape(before)) !== JSON.stringify(shape(after)))
+    throw Error('The revision changed protected LaTeX, numbers or paragraph breaks. No edits applied.')
+}
 // TeX can produce a PDF with [?] for an unknown citation. Check before building.
 export function checkReferences(base: Files, candidate: Files) {
   const original = indexFiles(base)

@@ -1,3 +1,4 @@
+import { checkProse } from '../src/changes.ts'
 import { classify, writingRequest, packagePrompt } from '../src/routing.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -180,4 +181,15 @@ test('image prompts and source commands use different routes', () => {
     base: { files: { 'b.tex': 'private' } },
   })
   assert(!prompt.includes('private'))
+})
+test('voice revisions protect equations, numbers, paragraphs and citations', () => {
+  const original = 'We found $a=b$ at 12 sites.\\cite{source}\n\nThen we left.'
+  assert.doesNotThrow(() => checkProse(original, original.replace('found', 'observed')))
+  for (const [from, to] of [
+    ['12', '13'],
+    ['source', 'other'],
+    ['a=b', 'x=y'],
+    ['\n\n', ' '],
+  ])
+    assert.throws(() => checkProse(original, original.replace(from, to)))
 })

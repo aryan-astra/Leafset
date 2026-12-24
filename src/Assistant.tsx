@@ -13,6 +13,7 @@ import {
   api,
   caution,
   checkReferences,
+  checkProse,
   parseReview,
   contextFor,
   type Review,
@@ -26,6 +27,7 @@ import { diagnostic, type Output } from './compile'
 type Request = {
   route: Route
   image?: boolean
+  proseOnly?: boolean
   readOnly?: boolean
   partial?: boolean
   model: string
@@ -214,6 +216,7 @@ export function Assistant({
     }
     confirm({
       readOnly: chatting,
+      proseOnly: !chatting && writingRequest(question) !== question,
       partial: target !== original,
       route,
       model: account.model?.slug ?? '',
@@ -251,6 +254,7 @@ export function Assistant({
     const replacement = apply(j.target, selected)
     const next = j.source.slice(0, j.from) + replacement + j.source.slice(j.to)
     const candidate = { ...j.base, files: { ...j.base.files, [j.file]: next } }
+    if (j.proseOnly) checkProse(j.source, next)
     checkReferences(j.base.files, candidate.files)
     status('Checking LaTeX…')
     const out = cache.current?.text === next ? cache.current.out : await validate(candidate, signal)
@@ -337,6 +341,7 @@ export function Assistant({
         const candidateText =
           j.source.slice(0, j.from) + apply(j.target, result.edits) + j.source.slice(j.to)
         const protectedEdit =
+          !!j.proseOnly ||
           j.route !== 'Connected' ||
           /\.bib$/i.test(j.file) ||
           caution(result.edits) ||
