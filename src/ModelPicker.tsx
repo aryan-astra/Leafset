@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Settings2, ExternalLink } from 'lucide-react'
+import { demo } from './mode'
 import { apps, refreshCatalog, type App } from './routing'
 import { hosted } from './hosted'
 import type { Account } from './main'
@@ -141,7 +142,15 @@ export function ModelPicker({
         aria-label={'Model and provider · ' + caption}
         title={modelID && modelID !== model ? `${caption} (${modelID})` : caption}
       >
-        <span>{caption}</span>
+        {model ? (
+          <span className="modelCaption">
+            <span className="modelProvider">{provider} · </span>
+            {model}
+            {effectiveEffort && <span className="modelLevel"> · {effortLabel(effectiveEffort)}</span>}
+          </span>
+        ) : (
+          <span>{caption}</span>
+        )}
         <ChevronDown aria-hidden="true" />
       </button>
       {createPortal(
@@ -156,7 +165,7 @@ export function ModelPicker({
           aria-label="Model and provider"
           role="group"
         >
-          <div className="connectStack">
+          <div className="connectStack modelFields">
             <label>
               Provider
               <select
@@ -221,9 +230,17 @@ export function ModelPicker({
                 {connectedLink ? 'No text models available' : connectionLabel(link)}
               </small>
             ) : null}
-            <button className="outline" onClick={manage}>
-              {signIn ? 'Connect ChatGPT' : keyed ? 'Manage connection' : 'AI settings'}
-            </button>
+            <div className="planActions">
+              <button onClick={manage}>
+                <Settings2 aria-hidden="true" />
+                {signIn ? 'Connect ChatGPT' : keyed ? 'Manage connection' : 'AI settings'}
+              </button>
+              {chatgpt && account.session.sharing && !demo && (
+                <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
+                  Manage usage <ExternalLink aria-hidden="true" />
+                </a>
+              )}
+            </div>
           </div>
         </div>,
         document.body,

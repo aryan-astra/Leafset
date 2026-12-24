@@ -119,15 +119,34 @@ button.setting svg:last-child {
   min-width: 0;
   max-width: 52%;
 }
-.modelTrigger span {
+.modelTrigger > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .composer .row button.modelTrigger svg {
-  width: 12px;
-  height: 12px;
+  width: var(--ui-icon);
+  height: var(--ui-icon);
   flex-shrink: 0;
+  color: var(--muted);
+  transition: rotate var(--ui-duration) var(--ease);
+}
+.composer:has(.modelTrigger:focus-visible) .modelTrigger {
+  color: var(--text);
+}
+.modelLevel {
+  color: var(--muted);
+  font-weight: 420;
+}
+@container (max-width: 515px) {
+  .modelCaption .modelProvider {
+    display: none;
+  }
+}
+@container (max-width: 435px) {
+  .modelCaption .modelLevel {
+    display: none;
+  }
 }
 .modelPopover {
   position: fixed;
@@ -137,12 +156,62 @@ button.setting svg:last-child {
   max-height: calc(100dvh - 24px);
   overflow: auto;
   margin: auto 12px 12px auto;
-  padding: 12px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  background: var(--panel);
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: 18px;
+  background: var(--floating);
   color: var(--text);
-  box-shadow: 0 10px 28px #0006;
+  box-shadow: var(--lift);
+  backdrop-filter: blur(28px) saturate(120%);
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .modelPopover:popover-open {
+    animation: menuIn var(--ui-duration) var(--ease);
+  }
+}
+.modelFields.connectStack {
+  gap: 2px;
+}
+.modelFields label {
+  gap: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 450;
+  padding: 6px 10px;
+  border-radius: var(--ui-radius);
+  transition: background-color var(--ui-duration);
+}
+.modelFields label:has(select:is(:hover, :open, :focus-visible)) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.modelFields select {
+  color: var(--text);
+  font-size: 13px;
+  min-height: 28px;
+  font-weight: 480;
+  padding: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+.modelFields label select:hover:not(:disabled) {
+  background: transparent;
+}
+.modelFields select::picker-icon {
+  margin-left: auto;
+}
+.modelFields .planActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 4px 4px 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.modelFields small {
+  font-size: 12px;
+  padding: 4px 10px;
 }
 @supports (position-area: top span-left) {
   .modelPopover {
@@ -150,6 +219,12 @@ button.setting svg:last-child {
     margin: 0 0 6px;
     position-area: top span-left;
     position-try-fallbacks: flip-block;
+  }
+  @media (max-width: 520px) {
+    .modelPopover {
+      position-area: top span-all;
+      justify-self: center;
+    }
   }
 }
 @container (max-width: 330px) {
