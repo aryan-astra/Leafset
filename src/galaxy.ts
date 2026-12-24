@@ -110,3 +110,55 @@ export function rasterize(orbit: Orbit) {
 
   return { image, points }
 }
+
+// Inverse-map just the moving patch. Sampling the original cloud field at each
+// frame lets the filaments drift through the flow without accumulating blur.
+export function displaceGas(
+  source: ImageData,
+  patch: ImageData,
+  radius: number,
+  weight: number,
+  center: { x: number; y: number },
+  orbit: { x: number; y: number; cos: number; sinX: number; sinY: number },
+) {
+  const { width, height, data } = source
+  const stride = width * 4
+  const pixels = patch.data
+  const invRadius2 = 1 / (radius * radius)
+  const border = (radius + 1) ** 2 * invRadius2
+  for (let j = 0; j < patch.height; j++) {
+    const dy = j + 0.5 - center.y
+    for (let i = 0; i < patch.width; i++) {
+      const dx = i + 0.5 - center.x
+      const t = (dx * dx + dy * dy) * invRadius2
+      // The canvas clips the corners. Include its antialiased fringe.
+      if (t > border) continue
+      const f = Math.max(0, 1 - t)
+      const bend = 0.68 * weight * f * f * f
+      const scale = 1 - bend * f
+      const x = orbit.x + (dx * orbit.cos + dy * orbit.sinX) * scale - 0.5
+      const y = orbit.y + (dy * orbit.cos - dx * orbit.sinY) * scale - 0.5
+      const out = 4 * (j * patch.width + i)
+      if (x < 0 || x >= width - 1 || y < 0 || y >= height - 1) {
+        pixels[out + 3] = 0
+        continue
+      }
+
+      // Thin the gas as it spreads, and brighten it gently where it gathers.
+      const density = scale * (scale + 8 * t * bend)
+      const light = 0.25 + 0.75 * Math.min(density, 1.16)
+      const a = Math.floor(x),
+        b = Math.floor(y)
+      const u = x - a,
+        v = y - b
+      const base = b * stride + a * 4
+      for (let k = 0; k < 3; k++) {
+        const p = base + k
+        const top = mix(data[p], data[p + 4], u)
+        const bottom = mix(data[p + stride], data[p + stride + 4], u)
+        pixels[out + k] = light * mix(top, bottom, v)
+      }
+      pixels[out + 3] = 255
+    }
+  }
+}

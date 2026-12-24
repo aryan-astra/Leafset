@@ -7,6 +7,7 @@ import {
   clouds,
   geometry,
   distance,
+  displaceGas,
   rasterize,
   type Star,
   type Orbit,
@@ -32,14 +33,9 @@ function render(
   stars.height = Math.round(height * scale)
   const dust = stars.getContext('2d')!
   dust.scale(scale, scale)
-  // Keep a fog-only plate for the area where the cursor displaces the particulate dust.
   const plate = document.createElement('canvas')
-  const fog = document.createElement('canvas')
   plate.width = cols
   plate.height = rows
-  fog.width = cols
-  fog.height = rows
-  fog.getContext('2d')!.putImageData(image, 0, 0)
   const gas = plate.getContext('2d')!
   gas.putImageData(image, 0, 0)
   gas.fillStyle = '#fbf3e6'
@@ -48,6 +44,11 @@ function render(
     gas.fillRect(star.x * density, star.y * density, star.size * density, star.size * density)
   }
   const focus = Math.min(119, width * 0.22)
+  const radius = focus * density
+  const fog = document.createElement('canvas')
+  fog.width = fog.height = Math.ceil(radius) * 2 + 2
+  const cloud = fog.getContext('2d')!
+  const patch = cloud.createImageData(fog.width, fog.height)
   const cell = 96
   const dustGrid = new Map<number, Map<number, Star[]>>()
   for (const point of points) {
@@ -65,31 +66,32 @@ function render(
   function exposure(progress: number, alpha: number, pointer: Pointer) {
     if (alpha <= 0) return
     const angle = progress * 0.196
-    function drawPlate(source: HTMLCanvasElement) {
+    function drawPlate() {
       context.save()
       context.globalAlpha = alpha
       context.translate(cx * density, cy * density)
       context.scale(rx, ry)
       context.rotate(angle)
       context.scale(1 / rx, 1 / ry)
-      context.drawImage(source, -cx * density, -cy * density)
+      context.drawImage(plate, -cx * density, -cy * density)
       context.restore()
     }
-    if (pointer.weight < 0.004) {
-      drawPlate(plate)
+    if (pointer.weight < 0.004 || pointer.x - focus >= end) {
+      drawPlate()
       return
     }
     const area = new Path2D()
-    area.arc(pointer.x * density, pointer.y * density, focus * density, 0, Math.PI * 2)
+    const px = pointer.x * density,
+      py = pointer.y * density
+    area.arc(px, py, radius, 0, Math.PI * 2)
     const outside = new Path2D(area)
     outside.rect(0, 0, canvas.width, canvas.height)
     context.save()
     context.clip(outside, 'evenodd')
-    drawPlate(plate)
+    drawPlate()
     context.restore()
     context.save()
     context.clip(area)
-    drawPlate(fog)
     const cos = Math.cos(angle),
       sin = Math.sin(angle)
     const dx = pointer.x - cx,
@@ -98,6 +100,25 @@ function render(
       v = ry / rx
     const fromX = cx + dx * cos + dy * h * sin
     const fromY = cy - dx * v * sin + dy * cos
+    const left = Math.floor(px - radius),
+      top = Math.floor(py - radius)
+    displaceGas(
+      image,
+      patch,
+      radius,
+      pointer.weight,
+      { x: px - left, y: py - top },
+      {
+        x: fromX * density,
+        y: fromY * density,
+        cos,
+        sinX: h * sin,
+        sinY: v * sin,
+      },
+    )
+    cloud.putImageData(patch, 0, 0)
+    context.globalAlpha = alpha
+    context.drawImage(fog, left, top)
     const reach = (focus + 2) * Math.max(h, v)
     context.fillStyle = '#fbf3e6'
     for (let i = Math.floor((fromX - reach) / cell); i <= Math.floor((fromX + reach) / cell); i++) {
