@@ -30,7 +30,7 @@ const repeat = (n: number, draw: (i: number) => React.ReactNode) =>
   Array.from({ length: n }, (_, i) => draw(i))
 
 // One of each pattern and six different inks, even after shuffling.
-export function portraitOptions(current?: number) {
+export function portraitOptions(current?: number, previous?: number[]) {
   const seeds = crypto.getRandomValues(new Uint32Array(names.length))
   const colors = inks.map((_, i) => i)
   const reserve = current === undefined ? -1 : Math.floor(current / names.length) % inks.length
@@ -39,7 +39,10 @@ export function portraitOptions(current?: number) {
   return names.map((_, i) => {
     if (current !== undefined && current % names.length === i) return current
     const seed = seeds[i]
-    const color = colors.splice((seed >>> 16) % colors.length, 1)[0]
+    const last = previous && Math.floor(previous[i] / names.length) % inks.length
+    const available = colors.filter((c) => c !== last)
+    const color = available[(seed >>> 16) % available.length]
+    colors.splice(colors.indexOf(color), 1)
     return Math.floor((seed >>> 1) / period) * period + color * names.length + i
   })
 }

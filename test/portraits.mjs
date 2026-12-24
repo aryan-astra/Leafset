@@ -42,6 +42,15 @@ try {
   await click('Shuffle')
   const next = await grid()
   assert.notDeepEqual(first, next)
+  const colors = async () =>
+    choices.evaluateAll((buttons) => buttons.map((b) => b.querySelector('circle').getAttribute('fill')))
+  let recent = await colors()
+  for (let i = 0; i < 4; i++) {
+    await click('Shuffle')
+    const ink = await colors()
+    assert.ok(ink.every((value, j) => value !== recent[j]))
+    recent = ink
+  }
   assert.equal(await portrait(p), original)
   assert.equal(
     new Set(

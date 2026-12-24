@@ -53,7 +53,7 @@ export function PortraitPicker({ session }: { session: Session }) {
               </button>
             )}
             <span className="fill" />
-            <button type="button" onClick={() => show(portraitOptions())}>
+            <button type="button" onClick={() => show(portraitOptions(undefined, options))}>
               <Shuffle />
               Shuffle
             </button>
