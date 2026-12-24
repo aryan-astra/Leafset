@@ -1,0 +1,30 @@
+.livePanel .livePeers {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #ffffff08;
+  border-radius: 12px;
+  padding: 12px;
+}
+.livePeers span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.livePeers svg {
+  color: #a2cfb9;
+}
+.livePanel textarea {
+  font: 12px/1.4 var(--mono, monospace);
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.livePanel details {
+  padding-inline: 10px;
+}
+.livePanel details[open] {
+  padding-bottom: 10px;
+}
+.livePanel progress {
+  max-width: 100%;
+}

@@ -1,33 +1,61 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const b = await chromium.launch({ channel: 'chrome' })
+const host = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
+const errors = []
+const click = (p, name) => p.getByRole('button', { name, exact: true }).last().click()
+const code = (p) => p.locator('dialog textarea[readonly]').inputValue()
+async function pair(a, z, rejoin = false) {
+  await click(a, 'Collaborate')
+  await a.getByLabel('Display name').fill('Author')
+  await click(
+    a,
+    (await a.getByRole('button', { name: 'Invite another editor' }).count())
+      ? 'Invite another editor'
+      : 'Invite to project',
+  )
+  if (rejoin) {
+    await click(z, 'Collaborate')
+    await click(z, 'Reconnect')
+  } else {
+    await click(z, 'Import')
+    await click(z, 'Join live project')
+  }
+  await z.getByLabel('Display name').fill('Guest')
+  await z.getByPlaceholder('Paste an invitation code').fill(await code(a))
+  await click(z, 'Create reply')
+  await a.getByPlaceholder('Reply code').fill(await code(z))
+  const n = Number((await a.locator('button[aria-label=Collaborate] small').allTextContents())[0] || 0)
+  await click(a, 'Approve sharing')
+  await a.waitForFunction(
+    (n) => Number(document.querySelector('button[aria-label=Collaborate] small')?.textContent) > n,
+    n,
+  )
+  await a.getByText('Synced', { exact: true }).waitFor()
+  await z.locator('.cm-content').waitFor()
+  await click(a, 'Close')
+  if (rejoin) await click(z, 'Close')
+}
+async function edit(p, text) {
+  await p.locator('.cm-content').focus()
+  await p.keyboard.press('Control+Home')
+  await p.keyboard.insertText('% ' + text + '\n')
+}
+const verify = (p, text) =>
+  p.waitForFunction((s) => document.querySelector('.cm-content')?.innerText.includes(s), text)
 try {
   const a = await b.newPage(),
-    z = await b.newPage({ viewport: { width: 390, height: 730 } })
-  const click = (p, name) => p.getByRole('button', { name, exact: true }).last().click()
-  const errors = []
-  for (const p of [a, z]) {
-    p.setDefaultTimeout(15000)
+    z = await b.newPage(),
+    c = await b.newPage()
+  for (const p of [a, z, c]) {
+    p.setDefaultTimeout(18000)
     p.on('pageerror', (e) => errors.push(e.message))
-    await p.goto('http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187) + '/?demo=editor')
-    await p.locator('.cm-content').waitFor()
-    await click(p, 'Collaborate')
+    await p.goto(host + '/?demo=' + (p === a ? 'editor' : 'projects'))
   }
-  const code = async (p) => {
-    await p.waitForFunction(() => document.querySelector('dialog textarea[readonly]')?.value)
-    return p.locator('dialog textarea[readonly]').inputValue()
-  }
-  await click(a, 'Invite to main.tex')
-  await z.getByPlaceholder('Paste an invitation code').fill(await code(a))
-  await click(z, 'Join as a new file')
-  await a.getByPlaceholder('Reply code').fill(await code(z))
-  await click(a, 'Approve sharing')
-  await z.locator('dialog').waitFor({ state: 'hidden' })
-  await click(a, 'Close')
-  await z.locator('.cm-content').focus()
-  await z.keyboard.press('Control+Home')
-  await z.keyboard.insertText('% Shared test\n')
-  await a.waitForFunction(() => document.querySelector('.cm-content').innerText.includes('Shared test'))
+  await a.locator('.cm-content').waitFor()
+  await pair(a, z)
+  await edit(z, 'Shared test')
+  await verify(a, 'Shared test')
   await a.locator('.cm-content').focus()
   await a.keyboard.press('Control+z')
   assert.match(await a.locator('.cm-content').innerText(), /Shared test/)
@@ -37,12 +65,45 @@ try {
   await click(z, 'Comments')
   await z.getByText('Check the notation', { exact: true }).waitFor()
   await click(z, 'Resolve')
+  await click(z, 'Close')
   await a.getByText('Check the notation', { exact: true }).waitFor({ state: 'hidden' })
   await click(a, 'Close')
-  await click(a, 'Collaborate')
-  await click(a, 'End session')
+  await pair(a, c)
+  await c.waitForFunction(
+    () => document.querySelector('button[aria-label=Collaborate] small')?.textContent === '2',
+  )
+  await click(z, 'methods.tex')
+  await edit(z, 'Shared methods')
+  await click(c, 'methods.tex')
+  await verify(c, 'Shared methods')
+  await click(a, 'Back to projects')
+  await z.waitForFunction(
+    () => document.querySelector('button[aria-label=Collaborate] small')?.textContent === '1',
+  )
+  await edit(c, 'Host gone')
+  await verify(z, 'Host gone')
+  await click(c, 'Collaborate')
+  await click(c, 'End session')
+  await z.waitForFunction(() => !document.querySelector('button[aria-label=Collaborate] small'))
+  await edit(c, 'Offline first')
+  await click(z, 'main.tex')
+  await edit(z, 'Offline second')
+  await click(c, 'Back to projects')
+  await c.locator('.project .openProject').first().click()
+  await c.locator('.cm-content').waitFor()
+  await pair(z, c, true)
+  await verify(c, 'Offline second')
+  await click(z, 'methods.tex')
+  await verify(z, 'Offline first')
   assert.deepEqual(errors, [])
-  console.log('Shared source, comments, resolution and disconnect passed')
+  console.log(
+    'Three live editors, comments, multiple files, inviter departure, offline restart and merge passed',
+  )
+} catch (e) {
+  for (const p of b.contexts().flatMap((c) => c.pages()))
+    console.log((await p.locator('dialog').allInnerTexts()).join('').slice(-350))
+  console.log(errors)
+  throw e
 } finally {
   await b.close()
 }

@@ -308,6 +308,9 @@ export class LiveRoom {
     if (!ok) this.warning('Could not save a shared update locally. Keep this tab open.')
     return ok
   }
+  resync() {
+    if (this.data.ready) for (const peer of this.online) peer.update(this.data.diff())
+  }
   async drain() {
     const before = Date.now(),
       count = this.online.length

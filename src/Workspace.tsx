@@ -1,3 +1,4 @@
+import { useLive } from './LivePanel'
 import { AccountButton, RailHandle } from './Navigation'
 import { Collaboration } from './Collaboration'
 import { Literature } from './Literature'
@@ -81,6 +82,11 @@ export default function Workspace({
   const { p, latest, change, flush, error } = useProject(initial)
   const account = { ...session, settings: () => session.projectSettings(latest.current) }
   const peerFiles = useRef<Project['files'] | null>(null)
+  const live = useLive(p, latest, change, flush, (delta, why) => {
+    if (delta.files) peerFiles.current = delta.files
+    change(delta, why)
+  })
+  const [leaving, leave] = useState(false)
   const chat = useThreads()
   const engine = useBuild(p, latest, change)
   const [active, setActive] = useState(p.main)
@@ -122,6 +128,16 @@ export default function Workspace({
       phone.removeEventListener('change', resize)
     }
   }, [])
+  useLayoutEffect(() => {
+    if (!p.shared) return
+    if (!Object.hasOwn(p.files, active)) setActive(p.main)
+    openTabs((t) => {
+      const keep = t.filter((f) => Object.hasOwn(p.files, f))
+      if (!keep.length) return [p.main]
+      return keep.length === t.length ? t : keep
+    })
+    if (ref && !Object.hasOwn(p.files, ref)) reference('')
+  }, [p.files])
   function open(file: string, line?: number) {
     chat.expand(false)
     if (view.current)
@@ -274,8 +290,10 @@ export default function Workspace({
       <header>
         <button
           onClick={async () => {
-            if (await flush()) await back()
+            leave(true)
+            if (await live.finish()) await back()
           }}
+          disabled={live.ending}
           aria-label="Back to projects"
           title="Projects"
         >
@@ -304,17 +322,7 @@ export default function Workspace({
         </button>
         <span className="fill" />
 
-        <Collaboration
-          project={p}
-          latest={latest}
-          active={active}
-          view={view}
-          open={open}
-          change={(delta, why) => {
-            if (delta.files) peerFiles.current = delta.files
-            change(delta, why)
-          }}
-        />
+        <Collaboration live={live} project={p} active={active} view={view} open={open} change={change} />
         <button aria-label="History" title="History" onClick={() => show('History')}>
           <History />
         </button>
@@ -326,6 +334,33 @@ export default function Workspace({
           <Settings2 />
         </button>
       </header>
+      {live.notice && (
+        <Modal
+          title="Sync pending"
+          close={() => {
+            live.warn('')
+            leave(false)
+          }}
+        >
+          <p>{live.notice}</p>
+          <button
+            className="outline"
+            onClick={() => {
+              live.warn('')
+              leave(false)
+            }}
+          >
+            Stay here
+          </button>
+          <button
+            onClick={async () => {
+              if ((await live.finish(true)) && leaving) await back()
+            }}
+          >
+            Continue with local copy
+          </button>
+        </Modal>
+      )}
       {error && (
         <div className="unsaved">
           {error}

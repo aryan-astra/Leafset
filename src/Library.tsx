@@ -1,4 +1,4 @@
-import { ProjectTransfer } from './ProjectTransfer'
+import { lazy, Suspense } from 'react'
 import { HardDrive, KeyRound } from 'lucide-react'
 import { useProjectSelection } from './useProjectSelection'
 import { AccountButton, RailHandle } from './Navigation'
@@ -52,6 +52,7 @@ import { pack, readImport, flattenRoot } from './archive'
 import { download, persist, persistMany } from './storage'
 import { Brand } from './brand/Brand'
 
+const LivePanel = lazy(() => import('./LivePanel').then(({ LivePanel }) => ({ default: LivePanel })))
 const symbols: Record<string, LucideIcon> = {
   Settings,
   'Whiteboard to LaTeX': ScanText,
@@ -64,8 +65,7 @@ const symbols: Record<string, LucideIcon> = {
   'New project': FolderPlus,
   'New file': FilePlus2,
   Collaborate: Users,
-  'Receive project': Users,
-  'Send project copy': Users,
+  'Join live project': Users,
   Storage: HardDrive,
   'AI connections': KeyRound,
   Comments: MessageSquare,
@@ -550,6 +550,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                           <small className="shortMeta">
                             {Object.keys(p.files).length}{' '}
                             {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
+                            {p.shared ? ' · Shared' : ''}
                           </small>
                         </div>
                         {!grid && (
@@ -632,7 +633,11 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>
-          {dialog === 'Receive project' && <ProjectTransfer reload={reload} />}
+          {dialog === 'Join live project' && (
+            <Suspense fallback={<p>Opening…</p>}>
+              <LivePanel open={open} close={() => start('')} />
+            </Suspense>
+          )}
           {dialog === 'Import' && (
             <div className="choices">
               <div className="dropHint">
@@ -682,9 +687,9 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 <HardDrive />
                 Drive or backup folder
               </button>
-              <button onClick={() => start('Receive project')}>
+              <button onClick={() => start('Join live project')}>
                 <Users />
-                Receive project
+                Join live project
               </button>
               <button
                 onClick={() => {
