@@ -43,9 +43,13 @@ try {
   assert(sample.start > 100 && sample.neutral > 100)
   assert.equal(sample.far + sample.cool, 0)
   const sampleStars = () =>
-    sky.evaluate((c) =>
-      Array.from(c.getContext('2d').getImageData(205, 191, 24, 24).data).reduce((a, b) => a + b, 0),
-    )
+    sky.evaluate((c) => {
+      // Fingerprint a populated area of the sparse foreground, including star positions.
+      const pixels = c.getContext('2d').getImageData(128, 128, 288, 288).data
+      let sum = 0
+      for (let i = 3; i < pixels.length; i += 4) sum += i * pixels[i]
+      return sum
+    })
   const before = await sampleStars()
   const contents = () =>
     sky.evaluate((c) => {

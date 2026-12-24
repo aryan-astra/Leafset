@@ -257,8 +257,12 @@ header {
   pointer-events: none;
   user-select: none;
   z-index: -1;
-
   overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+.sky.lit {
+  opacity: 1;
 }
 .sky canvas {
   position: absolute;

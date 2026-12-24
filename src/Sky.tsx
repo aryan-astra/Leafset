@@ -1,115 +1,36 @@
 import { useEffect, useRef } from 'react'
 
-const fade = (v: number) => {
-  const t = Math.max(0, Math.min(1, v))
-  return t * t * (3 - 2 * t)
-}
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-function generator(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
-const random = generator(1643)
-const field = Float32Array.from({ length: 256 * 256 }, () => random() - 0.5)
-function noise(x: number, y: number) {
-  const a = Math.floor(x),
-    b = Math.floor(y),
-    u = fade(x - a),
-    v = fade(y - b)
-  const i = a & 255,
-    j = (a + 1) & 255,
-    k = (b & 255) << 8,
-    l = ((b + 1) & 255) << 8
-  return mix(mix(field[k + i], field[k + j], u), mix(field[l + i], field[l + j], u), v)
-}
-function clouds(x: number, y: number) {
-  let f = 0,
-    amp = 1
-  for (let i = 0; i < 6; i++) {
-    f += noise(x, y) * amp
-    const next = x * 1.75 - y * 1.05 + 31
-    y = x * 1.05 + y * 1.75 + 16
-    x = next
-    amp *= 0.65
-  }
-  return f
-}
-
-type Star = { x: number; y: number; size: number; light: number; phase: number }
-// Project the cloud onto an ellipse, keeping the far rim clear of the controls.
-function render(canvas: HTMLCanvasElement, stars: HTMLCanvasElement, title: HTMLElement) {
-  const width = canvas.clientWidth,
-    height = canvas.clientHeight
-  if (!width || !height) return
-  const mobile = width < 700
-  const right = (width + title.offsetWidth) / 2
-  const end = Math.min(width * (mobile ? 0.98 : 0.88), right + width * (mobile ? 0.03 : 0.085))
-  const cx = end * 1.07,
-    cy = -height * 0.1
-  const rx = cx - width * (mobile ? 0.035 : 0.12),
-    ry = height * (mobile ? 1.03 : 0.995)
-  const lightEnd = Math.min(width * 0.62, right - 15)
-  const density = Math.min(1, Math.sqrt(980000 / (width * height)))
+import {
+  fade,
+  mix,
+  generator,
+  clouds,
+  geometry,
+  distance,
+  rasterize,
+  type Star,
+  type Orbit,
+} from './galaxy'
+function render(
+  canvas: HTMLCanvasElement,
+  stars: HTMLCanvasElement,
+  orbit: Orbit,
+  texture: ReturnType<typeof rasterize>,
+) {
+  const { width, height, density, cx, cy, rx, ry, end } = orbit
+  const lane = distance(orbit),
+    rng = generator(71943)
+  const { image, points } = texture,
+    cols = image.width,
+    rows = image.height
+  const context = canvas.getContext('2d')!
   canvas.width = Math.round(width * density)
   canvas.height = Math.round(height * density)
-  const cols = Math.ceil(canvas.width * 1.18),
-    rows = Math.ceil(canvas.height * 1.23)
-  const context = canvas.getContext('2d')!,
-    image = context.createImageData(cols, rows)
-  const rng = generator(72943)
-  const spread = Math.min(width * 0.125, height * 0.128)
-  const lane = (x: number, y: number) => {
-    const u = (x - cx) / rx,
-      v = (y - cy) / ry
-    return (u * u + v * v - 1) / (2 * spread * Math.sqrt((u / rx) ** 2 + (v / ry) ** 2))
-  }
-  const points: Star[] = []
   const scale = Math.min(devicePixelRatio, 2)
   stars.width = Math.round(width * scale)
   stars.height = Math.round(height * scale)
   const dust = stars.getContext('2d')!
   dust.scale(scale, scale)
-  for (let i = 0; i < cols; i++) {
-    const x = i / density,
-      t = x / width
-    const taper = fade((end + width * 0.155 - x) / (width * 0.155))
-    if (taper === 0) break
-    const tint = fade((lightEnd - x) / (width * 0.24))
-    const a = x / spread
-    const core = 0.23 + 0.77 * fade(Math.abs(t - 0.49) * 5.8)
-    for (let j = 0; j < rows; j++) {
-      const y = j / density
-      const v = lane(x, y)
-      if (Math.abs(v) > 3.1) continue
-      const b = v + 0.46 * noise(a * 1.6 + 3, v * 0.8 + 12) + 0.13 * noise(a * 3.5, v * 3)
-      const haze = clouds((a + (y / spread) * 0.57) * 1.7 + 17, b * 2.4 + 1)
-      const ridge = b + 0.28 * haze
-      const wide = Math.exp(-b * b * 0.78)
-      const band = Math.exp(-ridge * ridge * 3.1)
-      const vein = clouds(a * 3.4 + 13, b * 7.2 + haze)
-      const glint = Math.exp(-Math.abs(ridge) * 3.9)
-      const grain = rng() + rng() - 1
-      const strength = core * taper * Math.max(0, 0.95 + haze * 0.78 + vein * 0.36 + grain * 0.49)
-      const ash = (wide * 9 + band * 18 + glint * 24) * strength
-      const cool = (wide * 25 + band * 16) * strength * tint * (1 - fade((y / height - 0.41) / 0.37))
-      const p = 4 * (j * cols + i)
-      image.data[p] = ash * 1.09 + cool * 0.14
-      image.data[p + 1] = ash * 1.02 + cool * 0.55
-      image.data[p + 2] = ash * 0.94 + cool * 1.15
-      image.data[p + 3] = 255
-      if (rng() < strength * (0.045 * band + 0.008 * wide)) {
-        points.push({
-          x,
-          y,
-          size: (0.32 + 0.88 * rng() ** 4) / density,
-          light: 0.16 + 0.54 * rng() ** 3,
-          phase: rng() * Math.PI * 2,
-        })
-      }
-    }
-  }
   // Bake the fine-grained dust once, then advect two overlapping exposures
   // along the same ellipse. Reset each exposure only at zero opacity.
   const plate = document.createElement('canvas')
@@ -187,6 +108,11 @@ function render(canvas: HTMLCanvasElement, stars: HTMLCanvasElement, title: HTML
       }
     }
     dust.globalAlpha = 1
+    if (!seconds) {
+      bursts.length = 0
+      next = 1.4
+      index = 0
+    }
     if (seconds >= next) {
       const big = index % 3 === 1
       const angle = (index % 3 === 2 ? 0.94 : 0.32) + embers() * 0.32
@@ -275,6 +201,9 @@ export function Sky() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const pointer = { x: 0, y: 0, weight: 0 }
     const target = { ...pointer }
+    let worker: Worker | undefined,
+      resizeFrame = 0,
+      layout = ''
     let frame = 0,
       last = 0,
       clock = 0,
@@ -282,6 +211,7 @@ export function Sky() {
     function animate(now: number) {
       if (document.hidden || !draw) return
       if (reduced.matches) {
+        clock = 0
         draw(0, { x: 0, y: 0, weight: 0 })
         return
       }
@@ -297,14 +227,41 @@ export function Sky() {
       }
       frame = requestAnimationFrame(animate)
     }
-    function resize() {
+    function resume() {
       cancelAnimationFrame(frame)
-      if (document.hidden) return
-      frame = requestAnimationFrame(() => {
-        draw = render(sky, stars, title)
-        clock = 0
-        last = performance.now() - 30
-        animate(performance.now())
+      last = performance.now() - 30
+      animate(performance.now())
+    }
+    function stopWorker() {
+      worker?.terminate()
+      worker = undefined
+    }
+    function resize() {
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(() => {
+        const width = sky.clientWidth,
+          height = sky.clientHeight
+        const key = [width, height, title.offsetWidth, devicePixelRatio].join('/')
+        if (!width || !height || key === layout) return
+        layout = key
+        stopWorker()
+        const orbit = geometry(width, height, title.offsetWidth)
+        function ready(data: ReturnType<typeof rasterize>) {
+          if (layout !== key) return
+          stopWorker()
+          draw = render(sky, stars, orbit, data)
+          clock = 0
+          resume()
+          root.classList.add('lit')
+        }
+        try {
+          worker = new Worker(new URL('./galaxy.worker.ts', import.meta.url), { type: 'module' })
+          worker.onmessage = ({ data }) => ready(data)
+          worker.onerror = () => ready(rasterize(orbit))
+          worker.postMessage(orbit)
+        } catch {
+          ready(rasterize(orbit))
+        }
       })
     }
     function move(e: PointerEvent) {
@@ -326,16 +283,19 @@ export function Sky() {
     window.addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
     window.addEventListener('blur', leave)
-    document.addEventListener('visibilitychange', resize)
-    reduced.addEventListener('change', resize)
+    document.addEventListener('visibilitychange', resume)
+    reduced.addEventListener('change', resume)
     return () => {
+      layout = ''
+      stopWorker()
+      cancelAnimationFrame(resizeFrame)
       observer.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
       document.documentElement.removeEventListener('pointerleave', leave)
       window.removeEventListener('blur', leave)
-      document.removeEventListener('visibilitychange', resize)
-      reduced.removeEventListener('change', resize)
+      document.removeEventListener('visibilitychange', resume)
+      reduced.removeEventListener('change', resume)
     }
   }, [])
   return (
