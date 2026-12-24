@@ -1,3 +1,4 @@
+import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { useState, useRef, useEffect } from 'react'
 import { ArrowUp, Paperclip, Square, Check, X, LoaderCircle } from 'lucide-react'
@@ -17,11 +18,12 @@ type Request = {
   file: string
   request: string
   target: string
-  context: ReturnType<typeof contextFor>
+  context: ReturnType<typeof contextFor> & { conversation: Threads['recent'] }
   base: Project
 }
 type Proposal = Review & { job: Request }
 type Props = {
+  chat: Threads
   p: Project
   account: Account
   file: string
@@ -35,6 +37,7 @@ type Props = {
   busy: boolean
 }
 export function Assistant({
+  chat,
   p,
   file,
   view,
@@ -48,7 +51,10 @@ export function Assistant({
   busy,
 }: Props) {
   const [mode, choose] = useState('Assisted')
-  const [question, ask] = useState('')
+  const {
+    ask,
+    current: { draft: question },
+  } = chat
   const [note, reply] = useState('')
   const [proposal, review] = useState<Proposal>()
   const [job, confirm] = useState<Request>()
@@ -114,7 +120,7 @@ export function Assistant({
       to,
       target,
       request: question,
-      context: contextFor(p.files, file, question, target, from),
+      context: { ...contextFor(p.files, file, question, target, from), conversation: chat.recent },
     })
     allow(false)
     reply('')
@@ -177,8 +183,7 @@ export function Assistant({
         ensure(j, signal)
         const result = parseReview(text, j.target)
         if (!result.edits.length) {
-          reply(result.note)
-          ask('')
+          chat.append({ file: j.file, request: j.request, answer: result.note })
           return
         }
         const group = { ...result, job: j }
@@ -205,13 +210,15 @@ export function Assistant({
           toggle(mode === 'Manual' ? [] : all)
           reply(protectedEdit ? 'Check numbers, math, commands or citations before applying.' : '')
         }
-        ask('')
+        chat.append({ file: j.file, request: j.request, answer: result.note })
+        chat.expand(false)
         break
       }
     })
   }
   return (
     <div className="assistant">
+      <ThreadBar chat={chat} locked={!!working || !!proposal} onSwitch={() => reply('')} />
       {note && (
         <div role="status" className="reply row">
           <div className="fill">{note}</div>
@@ -255,11 +262,16 @@ export function Assistant({
           </div>
         </div>
       )}
-      {!proposal && !working && !note && !question && (
+      {!proposal && !working && !note && !question && !chat.current.turns.length && (
         <div className="chatIntro">
           <h2>What would you like to edit?</h2>
           <p>{selection ? selection + ' characters selected' : file}</p>
-          {['Tighten the writing', 'Check LaTeX syntax', 'Review formatting'].map((label) => (
+          {[
+            'Tighten the writing',
+            'Check LaTeX syntax',
+            'Summarize this paper',
+            'Verify this equation',
+          ].map((label) => (
             <button
               key={label}
               className="outline"

@@ -1067,3 +1067,127 @@ kbd {
 .composer .modelPicker option {
   display: flex;
 }
+.threadBar {
+  gap: 3px;
+  min-height: 30px;
+  flex: none;
+  padding: 0 6px;
+  color: var(--muted);
+}
+.threadBar button,
+.threadBar select {
+  font-size: 12px;
+  color: inherit;
+  padding: 5px 7px;
+}
+.threadBar select {
+  max-width: 50%;
+  display: block;
+  text-overflow: ellipsis;
+}
+.threadBar button[aria-expanded='false'] svg {
+  rotate: 180deg;
+}
+.threadBar svg {
+  width: 15px;
+  height: 15px;
+}
+.turns {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  padding: 2px 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.turns .bubble {
+  padding: 8px 13px;
+  background: #ffffff0e;
+  border-radius: 17px 17px 4px 17px;
+  width: fit-content;
+  margin: 4px 0 16px auto;
+  max-width: 88%;
+}
+.answer {
+  color: #e1e1e0;
+  margin: 11px 0 19px;
+}
+.answer .katex-display {
+  overflow: auto;
+  padding: 6px 0;
+}
+.assistant:has(.turns) {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.editing .assistant:has(.proposal) .turns {
+  display: none;
+}
+.editing .assistant:has(.proposal) {
+  max-height: 68%;
+}
+.editing .assistant:has(.proposal) .composer {
+  display: none;
+}
+@media (min-width: 851px) {
+  .assistant:not(:has(.turns, .proposal, .reply, .threadBar button[aria-expanded])) .threadBar {
+    display: none;
+  }
+  .editing.conversation > .source,
+  .editing.conversation > .imagefile,
+  .editing.conversation > .center {
+    display: none;
+  }
+  .editing.conversation .assistant {
+    max-height: none;
+    flex: 1;
+    width: min(94%, 740px);
+    margin: 0 auto 15px;
+    border: none;
+  }
+  .editing.conversation .threadBar {
+    display: flex;
+    margin-top: 12px;
+  }
+  .editing.conversation .turns {
+    font-size: 14px;
+    flex: 1;
+  }
+  .editing.conversation .composer {
+    margin-top: auto;
+  }
+  .editing.conversation .chatIntro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    flex: 1;
+    overflow: auto;
+  }
+  .chatIntro h2 {
+    font:
+      normal 30px Georgia,
+      serif;
+    letter-spacing: -0.04em;
+  }
+  .chatIntro p {
+    margin-bottom: 16px;
+  }
+  .chatIntro button {
+    border-radius: 20px;
+  }
+}
+@media (max-width: 850px) {
+  .showSource .threadBar {
+    display: none;
+  }
+  .showChat .threadBar {
+    margin-top: 6px;
+  }
+  .showChat .turns {
+    flex: 1;
+  }
+}

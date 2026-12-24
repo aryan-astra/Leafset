@@ -1,9 +1,11 @@
+import { useThreads } from './Threads'
 import { Divider } from './Divider'
 import { PreviewArt } from './PreviewArt'
 import { Actions } from './Actions'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, lazy, Suspense } from 'react'
 import {
   PanelLeft,
+  MessageSquare,
   Undo2,
   Redo2,
   ChevronDown,
@@ -73,6 +75,7 @@ export default function Workspace({
   account: Account
 }) {
   const { p, latest, change, flush, error } = useProject(initial)
+  const chat = useThreads()
   const engine = useBuild(p, latest, change)
   const [active, setActive] = useState(p.main)
   const [tabs, openTabs] = useState([p.main])
@@ -114,6 +117,7 @@ export default function Workspace({
     }
   }, [])
   function open(file: string, line?: number) {
+    chat.expand(false)
     if (view.current)
       cache.current[active] = { line: lineAt(view.current), scroll: view.current.scrollDOM.scrollTop }
     if (isPdf(file)) {
@@ -149,6 +153,14 @@ export default function Workspace({
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (document.querySelector('dialog[open]')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        expand(false)
+        if (mobile()) switchPanel('Chat')
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(),
+        )
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault()
         build()
@@ -424,14 +436,25 @@ export default function Workspace({
             </aside>
           </>
         )}
-        <section className="editing" aria-label="Source editor">
+        <section className={'editing' + (chat.wide ? ' conversation' : '')} aria-label="Source editor">
           <div className="tabs row">
             <div className="openTabs row">
+              <div className={'tab wide' + (chat.wide ? ' selected' : '')}>
+                <button
+                  aria-pressed={chat.wide}
+                  aria-label="Toggle conversation"
+                  title="Conversation"
+                  onClick={() => chat.expand(!chat.wide)}
+                >
+                  <MessageSquare />
+                  Chat
+                </button>
+              </div>
               {tabs
                 .filter((t) => Object.hasOwn(p.files, t))
                 .map((t) => (
-                  <div key={t} className={'row tab ' + (active === t ? 'selected' : '')}>
-                    <button title={t} aria-pressed={active === t} onClick={() => open(t)}>
+                  <div key={t} className={'row tab ' + (active === t && !chat.wide ? 'selected' : '')}>
+                    <button title={t} aria-pressed={active === t && !chat.wide} onClick={() => open(t)}>
                       <FileCode />
                       <span>{t}</span>
                     </button>
@@ -506,6 +529,7 @@ export default function Workspace({
           )}
           <Assistant
             key={'chat:' + active}
+            chat={chat}
             p={p}
             current={() => latest.current}
             file={active}
