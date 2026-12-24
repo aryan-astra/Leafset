@@ -14,7 +14,7 @@ The web client can ask for a [device connection](integrations.md#connect-the-web
 
 ## Icons and link previews
 
-Run `node scripts/brand-assets.mjs` with Chrome installed to regenerate the icons and sharing images from the Leafset lettering and procedural sky. Review the results before committing. Running `node test/branding.mjs` against the local server checks the icon responses and website card size.
+Open [the icon gallery](favicons.html) locally to compare the tab icons. Run `node scripts/brand-assets.mjs --icons-only` with Chrome installed to generate the default Quill SVG, ICO and Apple touch icon. Add `--mark=Folio` to try a different design. Omitting `--icons-only` also regenerates both sharing images from the Leafset lettering and procedural sky. Running `node test/branding.mjs` against the local server checks the icon responses and website card size.
 
 - Pages publishes the [1200 × 630 website card](../public/leafset-social.jpg) with the next release. The initial HTML includes its public URL so messaging apps can read it without running JavaScript.
 - GitHub stores its own copy of the [1280 × 640 repository card](readme/github-preview.jpg). When it changes, upload it under **Settings → General → Social preview → Edit** in the repository. Verify that the public repository page points to the new image in both `og:image` and `twitter:image`.

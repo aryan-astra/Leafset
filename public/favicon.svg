@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 224">
-  <title>Leafset</title>
-  <rect x="2" y="2" width="220" height="220" rx="52" fill="#0c0d11" stroke="#353538" stroke-width="4"/>
-  <path fill="#faecd7" transform="translate(-677 -322)" d="M721 350H803C809 350 810 360 803 362C787 365 784 371 784 393V468Q784 496 790 497Q825 507 846 460C849 454 858 456 858 462V511Q858 517 852 517H722C716 517 715 507 722 505Q739 502 739 483V392Q739 366 721 362C715 361 715 350 721 350Z"/>
-  <path fill="#faecd7" d="M157 34Q160 64 187 67Q160 70 157 100Q154 70 127 67Q154 64 157 34Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Leafset</title><rect width="64" height="64" rx="15" fill="#f6e6ca"/><g fill="#141414"><path d="M10 55C20 31 37 20 47 14Q26 22 15 37Q15 10 55 8L51 23L41 28L49 27Q42 46 21 44L15 55Z"/></g></svg>

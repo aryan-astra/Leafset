@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leafset · Tab icons</title>
+    <link id="favicon" rel="icon" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #0c0c0d;
+        --fg: #f9f1e6;
+        --muted: #aaa8a5;
+        --line: #323234;
+        --plate: #161618;
+        --tab: #252628;
+        --accent: #f9c88b;
+      }
+      :root.light {
+        color-scheme: light;
+        --bg: #faf8f4;
+        --fg: #201f1e;
+        --muted: #686560;
+        --line: #dedbd6;
+        --plate: #fff;
+        --tab: #eceae7;
+        --accent: #9b5213;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1160px;
+        margin: auto;
+        padding: 36px 24px;
+      }
+      header,
+      footer,
+      .row,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      h1 {
+        font:
+          600 36px/1 Georgia,
+          serif;
+        letter-spacing: -1.8px;
+        margin: 0;
+      }
+      header {
+        padding-bottom: 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      header span {
+        font-size: 13px;
+        color: var(--muted);
+        margin-right: auto;
+      }
+      p {
+        color: var(--muted);
+        margin: 21px 0;
+      }
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        background: none;
+        border: 0;
+      }
+      a,
+      #theme {
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 40px;
+        text-decoration: none;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+        gap: 14px;
+      }
+      .option {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--plate);
+        text-align: left;
+        padding: 15px;
+        display: grid;
+        gap: 18px;
+        transition: border-color 0.18s;
+      }
+      .option:hover {
+        border-color: var(--muted);
+      }
+      .option[aria-pressed='true'] {
+        border-color: var(--accent);
+      }
+      .option[aria-pressed='true'] .name:after {
+        content: ' ✓';
+        color: var(--accent);
+      }
+      .row {
+        line-height: 1.2;
+        font-weight: 550;
+      }
+      .index {
+        color: var(--muted);
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      .sizes {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 24px;
+        min-height: 72px;
+        margin: 6px 0;
+      }
+      .sizes img:first-child {
+        width: 72px;
+      }
+      .tab {
+        background: var(--tab);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 12px;
+        padding: 8px 11px;
+      }
+      .tab span:last-child {
+        margin-left: auto;
+        font-size: 16px;
+        color: var(--muted);
+        line-height: 1;
+      }
+      footer {
+        position: sticky;
+        bottom: 0;
+        background: var(--bg);
+        padding: 18px 0;
+        border-top: 1px solid var(--line);
+        margin-top: 24px;
+      }
+      #save {
+        background: var(--fg);
+        color: var(--bg);
+        font-weight: 550;
+      }
+      @media (max-width: 600px) {
+        header span {
+          display: none;
+        }
+        main {
+          padding: 22px 14px;
+        }
+        #grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 9px;
+        }
+        .option {
+          padding: 11px;
+          gap: 13px;
+        }
+        .sizes {
+          gap: 9px;
+          min-height: 54px;
+        }
+        .sizes img:first-child {
+          width: 48px;
+        }
+        .row {
+          font-size: 12px;
+        }
+        .tab {
+          font-size: 11px;
+          padding: 8px;
+          gap: 6px;
+        }
+        .tab span:last-child {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Leafset</h1>
+        <span>Tab icons</span><button id="theme">Light background</button>
+      </header>
+      <p>Select an icon to preview it in this tab. Each design is shown at 72, 32 and 16 pixels.</p>
+      <div id="grid"></div>
+      <footer><strong id="current" aria-live="polite"></strong><a id="save">Download SVG</a></footer>
+    </main>
+    <script>
+      const night = '#141414',
+        paper = '#f6e6ca',
+        gold = '#efb36d',
+        sage = '#acc8af',
+        pink = '#eda89e'
+      const mark = (name, body, bg = night, ink = paper) => ({
+        name,
+        svg:
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Leafset</title><rect width="64" height="64" rx="15" fill="' +
+          bg +
+          '"/><g fill="' +
+          ink +
+          '">' +
+          body +
+          '</g></svg>',
+      })
+      const turn = (count, x, body) =>
+        Array.from(
+          { length: count },
+          (_, i) =>
+            '<g transform="rotate(' + (i * 360) / count + ' ' + x + ' ' + x + ')">' + body + '</g>',
+        ).join('')
+      const icons = [
+        mark(
+          'Folio',
+          '<path d="M11 17Q21 16 30 26V53Q21 43 11 44ZM34 25Q43 13 54 12V39Q42 41 34 53Z"/><path fill="' +
+            gold +
+            '" d="M16 11Q26 10 31 19L31 22Q24 15 16 14Z"/>',
+        ),
+        mark(
+          'Quill',
+          '<path d="M10 55C20 31 37 20 47 14Q26 22 15 37Q15 10 55 8L51 23L41 28L49 27Q42 46 21 44L15 55Z"/>',
+          paper,
+          night,
+        ),
+        mark(
+          'Occultation',
+          '<circle cx="32" cy="32" r="21"/><circle cx="40" cy="26" r="17" fill="' +
+            night +
+            '"/><path fill="' +
+            gold +
+            '" d="M42 7Q43 21 56 22Q43 23 42 37Q41 23 28 22Q41 21 42 7"/>',
+        ),
+        mark(
+          'Ligature',
+          '<path d="M12 12H37V16C30 16 30 18 30 23V44Q30 49 35 49C44 49 45 45 50 35H54L51 54H12V50Q18 50 18 44V22Q18 16 12 16Z"/><path d="M36 34Q34 13 53 11Q53 29 36 34" fill="' +
+            sage +
+            '"/>',
+        ),
+        mark('Aperture', turn(6, 32, '<path d="M30 6Q41 5 49 13L38 31L31 21Z"/>'), night, '#e5d8ff'),
+        mark(
+          'Proof',
+          '<path d="M13 8H38L51 21V56H13Z"/><path fill="' +
+            night +
+            '" d="M36 8L51 23H36Z"/><path d="M21 36L29 44L44 29" fill="none" stroke="' +
+            night +
+            '" stroke-width="5.5"/>',
+        ),
+        mark(
+          'Seed',
+          '<path d="M30 54Q25 34 11 24Q6 46 30 54M34 54Q28 13 55 10Q59 42 34 54"/>',
+          sage,
+          night,
+        ),
+        mark(
+          'Perihelion',
+          '<g transform="rotate(-34 32 32)"><ellipse cx="32" cy="32" rx="30" ry="10" fill="none" stroke="' +
+            paper +
+            '" stroke-width="4"/><circle cx="32" cy="32" r="16"/><path fill="' +
+            night +
+            '" d="M15 34Q32 42 49 34L49 38Q32 46 15 38Z"/></g>',
+        ),
+        mark(
+          'Margin',
+          '<path d="M11 13H50L43 21H11ZM11 28H39L32 36H11ZM11 43H29L22 51H11Z"/><path d="M32 53L53 28V53Z" fill="' +
+            gold +
+            '"/>',
+        ),
+        mark(
+          'Hanami',
+          turn(5, 32, '<path d="M32 26Q15 12 26 7L32 10L38 7Q49 12 32 26"/>') +
+            '<circle cx="32" cy="32" r="4"/>',
+          pink,
+          '#44232e',
+        ),
+        mark(
+          'Stellar type',
+          '<path d="M30 5Q33 29 57 32Q33 35 30 59Q27 35 3 32Q27 29 30 5"/><circle cx="48" cy="13" r="6"/>',
+          gold,
+          night,
+        ),
+        mark(
+          'Leaves',
+          '<path d="M8 28L31 12L56 24L32 40Z"/><path d="M8 36L13 33L32 44L51 32L56 35L32 51Z" opacity=".72"/><path d="M19 16L30 6L48 13L45 15L31 9Z" opacity=".55"/>',
+        ),
+      ]
+      const grid = document.querySelector('#grid'),
+        save = document.querySelector('#save')
+      const id = (n) => String(n + 1).padStart(2, '0')
+      function choose(n) {
+        const icon = icons[n]
+        const source = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(icon.svg)
+        document.querySelector('#current').textContent = id(n) + ' / ' + icon.name
+        document.querySelector('#favicon').href = save.href = source
+        save.download = 'leafset-' + icon.name.toLowerCase().replaceAll(' ', '-') + '.svg'
+        Array.from(grid.children).forEach((item, i) =>
+          item.setAttribute('aria-pressed', String(n === i)),
+        )
+      }
+      icons.forEach((icon, i) => {
+        const option = document.createElement('button')
+        option.className = 'option'
+        const img = (size) =>
+          '<img alt="" width="' +
+          size +
+          '" src="data:image/svg+xml;charset=utf-8,' +
+          encodeURIComponent(icon.svg) +
+          '">'
+        option.innerHTML =
+          '<span class="row"><span class="name">' +
+          icon.name +
+          '</span><span class="index">' +
+          id(i) +
+          '</span></span><span class="sizes">' +
+          img(72) +
+          img(32) +
+          img(16) +
+          '</span><span class="tab">' +
+          img(16) +
+          '<span>Leafset</span><span>×</span></span>'
+        option.onclick = () => choose(i)
+        grid.appendChild(option)
+      })
+      const theme = document.querySelector('#theme')
+      theme.onclick = () => {
+        theme.textContent = document.documentElement.classList.toggle('light')
+          ? 'Dark background'
+          : 'Light background'
+      }
+      choose(1)
+    </script>
+  </body>
+</html>
