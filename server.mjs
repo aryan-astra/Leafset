@@ -1,3 +1,4 @@
+import { brandFiles } from './scripts/brand-files.mjs'
 import { repositoryStats } from './scripts/repository.mjs'
 import { agent, mcp } from './scripts/agent.mjs'
 import { workspaceInstructions } from './scripts/workspace.mjs'
@@ -21,6 +22,8 @@ const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
+  '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.css': 'text/css',
   '.wasm': 'application/wasm',
@@ -259,6 +262,7 @@ export const server = createServer(async (req, res) => {
     res.setHeader('Set-Cookie', 'leafset=' + session + '; HttpOnly; SameSite=Strict; Path=/')
     file = 'dist/index.html'
   } else if (/^\/assets\/[\w.-]+$/.test(url)) file = 'dist' + url
+  else if (brandFiles.includes(url.slice(1))) file = 'dist' + url
   else if (/^\/core\/busytex\/[\w.-]+$/.test(url)) {
     file = 'public' + url
     res.setHeader('Cache-Control', 'private, max-age=86400')

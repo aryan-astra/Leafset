@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { brandFiles } from './scripts/brand-files.mjs'
 import { slug, repositoryStats } from './scripts/repository.mjs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -6,6 +8,15 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_LEAFSET_REPOSITORY': JSON.stringify('https://github.com/' + slug) },
   plugins: [
     react(),
+    {
+      name: 'leafset-brand',
+      generateBundle() {
+        for (const fileName of brandFiles) {
+          const source = readFileSync(new URL('./public/' + fileName, import.meta.url))
+          this.emitFile({ type: 'asset', fileName, source })
+        }
+      },
+    },
     {
       name: 'leafset-stars',
       configureServer(server) {

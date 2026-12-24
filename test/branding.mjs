@@ -43,7 +43,26 @@ try {
       .locator('.claudeSymbol')
       .evaluate((el) => getComputedStyle(el).maskImage.includes('svg')),
   )
-  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'), 'data:,')
+  for (const [rel, path, type] of [
+    ['icon', '/favicon.ico', 'image/x-icon'],
+    ['icon', '/favicon.svg', 'image/svg+xml'],
+    ['apple-touch-icon', '/apple-touch-icon.png', 'image/png'],
+  ]) {
+    assert.equal(await page.locator(`link[rel="${rel}"][href="${path}"]`).count(), 1)
+    const icon = await page.request.get(host + path)
+    assert.ok(icon.ok())
+    assert.equal(icon.headers()['content-type'], type)
+  }
+  const preview = await page.locator('meta[property="og:image"]').getAttribute('content')
+  assert.equal(preview, 'https://leafset.pages.dev/leafset-social.jpg')
+  assert.equal(await page.locator('meta[name="twitter:image"]').getAttribute('content'), preview)
+  const dimensions = await page.evaluate(async (path) => {
+    const image = new Image()
+    image.src = path
+    await image.decode()
+    return [image.naturalWidth, image.naturalHeight]
+  }, new URL(preview).pathname)
+  assert.deepEqual(dimensions, [1200, 630])
   assert.equal(await mark.locator('img').count(), 0)
   await setTime(609)
   assert.equal(await pen.last().evaluate((el) => getComputedStyle(el).opacity), '0')
