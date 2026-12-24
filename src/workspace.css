@@ -1191,3 +1191,25 @@ kbd {
     flex: 1;
   }
 }
+.cm-content .replaced {
+  background: #6c373c99;
+  color: #ffb7b7;
+  text-decoration: line-through;
+}
+.cm-content .replacement {
+  background: #204f3999;
+  color: #bcf3cb;
+  white-space: pre-wrap;
+  text-decoration: none;
+}
+.reviewHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.reviewHead button {
+  padding: 4px 6px;
+}

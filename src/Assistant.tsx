@@ -1,3 +1,4 @@
+import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { useState, useRef, useEffect } from 'react'
@@ -64,6 +65,18 @@ export function Assistant({
   const abort = useRef<AbortController | null>(null)
   const cache = useRef<{ text: string; out: Output } | null>(null)
   const prompt = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (!proposal || !view.current) return
+    const editor = view.current
+    present(
+      editor,
+      proposal.job,
+      proposal.edits.filter((_, i) => checked.includes(i)),
+    )
+    return () => {
+      if (editor.dom.isConnected) present(editor, proposal.job, [])
+    }
+  }, [proposal, checked, view])
   function clear() {
     review(undefined)
     preview(undefined)
@@ -230,10 +243,27 @@ export function Assistant({
       {proposal && (
         <div className="proposal">
           <b>{proposal.note}</b>
+          <div className="reviewHead">
+            <span>
+              {checked.length} of {proposal.edits.length} selected
+            </span>
+            {proposal.edits.length > 1 && (
+              <button
+                disabled={!!working}
+                onClick={() => {
+                  toggle(checked.length === proposal.edits.length ? [] : proposal.edits.map((_, i) => i))
+                  preview(undefined)
+                }}
+              >
+                {checked.length === proposal.edits.length ? 'Clear all' : 'Select all'}
+              </button>
+            )}
+          </div>
           {proposal.edits.map((e, i) => (
             <label className="diff" key={i}>
               <input
                 type="checkbox"
+                disabled={!!working}
                 checked={checked.includes(i)}
                 onChange={() => {
                   toggle(checked.includes(i) ? checked.filter((v) => i !== v) : [...checked, i])

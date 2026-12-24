@@ -1,3 +1,4 @@
+import { suggestions } from './inline'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -111,6 +112,7 @@ export function Source(props: Props) {
       doc: props.text,
       extensions: [
         basicSetup,
+        suggestions,
         EditorView.lineWrapping,
         StreamLanguage.define(stex),
         theme,
