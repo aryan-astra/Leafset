@@ -203,10 +203,10 @@ function App() {
         <Modal title={dialog} close={() => show('')}>
           {dialog === 'Privacy' && (
             <p>
-              Projects and their history stay in this browser. Clearing site data can erase them. Save a
-              ZIP regularly. The compiler runs on this device. ChatGPT receives only the material you
-              approve for an AI request. Your connection is protected by your Windows account. Leafset
-              has no analytics or cloud project storage.
+              This browser stores your projects. Export a ZIP before clearing site data. Compilation
+              stays on this device. ChatGPT receives only the request you approve. Searching a catalog
+              sends your query to that service. Pairing shares one file and its comments with connected
+              editors. Leafset has no analytics or cloud storage.
             </p>
           )}
           {dialog === 'Terms' && (
