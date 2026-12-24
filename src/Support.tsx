@@ -8,6 +8,7 @@ import './support.css'
 const repo = import.meta.env.VITE_LEAFSET_REPOSITORY
 function Repository() {
   const [stars, setStars] = useState<number>()
+  const [asOf, setAsOf] = useState('')
   useEffect(() => {
     const controller = new AbortController()
     async function refresh() {
@@ -20,8 +21,10 @@ function Repository() {
           repo === 'https://github.com/' + data.slug &&
           Number.isSafeInteger(data.stars) &&
           data.stars >= 0
-        )
+        ) {
           setStars(data.stars)
+          setAsOf(data.asOf ? new Date(data.asOf).toLocaleDateString() : '')
+        }
       } catch {
         // The repository link stays usable if the public count is unavailable.
       }
@@ -44,7 +47,7 @@ function Repository() {
       href={repo}
       target="_blank"
       rel="noreferrer"
-      title="Star Leafset on GitHub"
+      title={asOf ? 'GitHub stars as of ' + asOf : 'Star Leafset on GitHub'}
       aria-label={
         count === undefined
           ? 'Leafset on GitHub'

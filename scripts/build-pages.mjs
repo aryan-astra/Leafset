@@ -1,3 +1,4 @@
+import { readStars } from '../functions/api/repository.js'
 import { copyFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'vite'
@@ -22,4 +23,12 @@ await writeFile(
   JSON.stringify({ version: 1, include: ['/api/insights', '/api/repository'], exclude: [] }),
 )
 await copyFile('scripts/pages-headers.txt', join(outDir, '_headers'))
+const stars = await readStars()
+if (stars !== null) {
+  await writeFile(
+    join(outDir, 'repository.json'),
+    JSON.stringify({ stars, asOf: new Date().toISOString() }),
+  )
+  console.log('Saved public GitHub star snapshot for offline API fallback')
+}
 await prepareCore(outDir)
