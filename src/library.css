@@ -441,7 +441,6 @@ dialog .specimen {
   padding: 8px 76px 8px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
-  border-radius: 7px;
   position: sticky;
   top: 0;
   z-index: 1;

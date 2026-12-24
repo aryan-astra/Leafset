@@ -48,7 +48,6 @@ import {
   Copy,
   Pencil,
   Download,
-  ArrowRight,
 } from 'lucide-react'
 import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
@@ -806,8 +805,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                     ? 'Create project'
                     : dialog === 'Rename project'
                       ? 'Save'
-                      : 'Open project'}{' '}
-                  <ArrowRight />
+                      : 'Open project'}
                 </button>
               </div>
             </form>
