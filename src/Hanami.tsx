@@ -1,5 +1,5 @@
 import { memo, useId, type CSSProperties } from 'react'
-import { useTheme } from './ThemePicker'
+import { useTheme } from './theme'
 import { generator } from './galaxy'
 import './hanami.css'
 
@@ -8,110 +8,38 @@ const styles = (delay: number) => ({ '--open': delay + 'ms' }) as CSSProperties
 
 // Each branch shares its petal artwork. The flowers unfold separately around their own stems.
 function Artwork({ id }: { id: string }) {
-  const paint = (name: string) => 'url(#' + id + name + ')'
-  const random = generator(32564)
   return (
     <defs>
-      <linearGradient id={id + 'edge'} x1="0" y1="0" x2="0.92" y2="0.2">
-        <stop stopColor="#ffeaf1" />
-        <stop offset=".28" stopColor="#ffb6c9" />
-        <stop offset=".84" stopColor="#af285b" />
-        <stop offset="1" stopColor="#6d173d" />
-      </linearGradient>
-      <radialGradient id={id + 'blade'} cx=".43" cy=".38" r=".68">
-        <stop stopColor="#fff9f7" />
-        <stop offset=".5" stopColor="#ffdbe4" />
-        <stop offset=".77" stopColor="#ffa5bc" />
-        <stop offset="1" stopColor="#dc6689" />
-      </radialGradient>
-      <linearGradient id={id + 'base'} x1="0" y1="0" x2=".12" y2="1">
-        <stop stopColor="#ffb6cb" stopOpacity=".05" />
-        <stop offset=".56" stopColor="#ffcadb" stopOpacity="0" />
-        <stop offset=".85" stopColor="#d94777" stopOpacity=".76" />
-        <stop offset="1" stopColor="#940b44" />
-      </linearGradient>
-      <radialGradient id={id + 'pollen'} cx=".35" cy=".28">
-        <stop stopColor="#fffee3" />
-        <stop offset=".53" stopColor="#ffe7ab" />
-        <stop offset="1" stopColor="#f4b766" />
-      </radialGradient>
-      <linearGradient id={id + 'bark'} x1="0" y1="1" x2=".8" y2=".1">
-        <stop stopColor="#472436" />
-        <stop offset=".52" stopColor="#915463" />
-        <stop offset="1" stopColor="#d68891" />
-      </linearGradient>
       <g id={id + 'leaf'}>
-        <path fill="#8d6572" d="M0 0Q-14 -18 4 -47Q22 -14 0 0" />
-        <path fill="#634755" d="M0 0Q7 -27 4 -47Q22 -14 0 0" />
-        <path
-          d="M0 0L4 -40M2 -14L-4 -26M2 -25L9 -32"
-          fill="none"
-          stroke="#e5989b"
-          strokeWidth=".7"
-          opacity=".65"
-        />
+        <path fill="#818b76" d="M0 0L-8 -12L-7 -28L4 -46L11 -29L9 -14Z" />
+        <path fill="#526052" d="M0 0L4 -46L11 -29L9 -14Z" />
       </g>
       <g id={id + 'bud'}>
-        <path d="M0 0C-7 -3 -11 -16 -2 -22C7 -29 16 -8 0 0" fill={paint('edge')} />
-        <path d="M-5 -8Q-5 -25 3 -21Q-3 -19 -5 -8" fill="#fff0e6" />
-        <path d="M0 2Q-6 -2 -7 -10L0 -4L6 -11Q6 -2 0 2" fill="#804050" />
+        <path fill="#f2cfcb" d="M0 0L-7 -10L-5 -18L1 -23L8 -15L7 -7Z" />
+        <path fill="#ce848d" d="M0 0L1 -23L8 -15L7 -7Z" />
+        <path fill="#88846b" d="M0 2L-7 -9L0 -5L7 -10Z" />
       </g>
-      <path
-        id={id + 'silhouette'}
-        d="M0 2C-14 -6 -33 -12 -33 -31C-33 -44 -21 -54 -10 -55Q-4 -56 0 -50C4 -56 13 -57 21 -52C31 -44 35 -32 29 -21Q24 -10 0 2Z"
-      />
       <g id={id + 'petal'}>
-        <use href={'#' + id + 'silhouette'} fill={paint('blade')} />
-        <use href={'#' + id + 'silhouette'} fill={paint('base')} />
+        {/* Two paper faces share a fold from the tip notch to the stem. */}
         <path
-          d="M-31 -23Q-38 -44 -15 -54Q-27 -49 -27 -35Q-30 -24 -18 -12Q-28 -17 -31 -23"
-          fill="#fff"
-          opacity=".41"
+          fill="currentColor"
+          d="M0 2L-20 -14Q-32 -25 -28 -38L-23 -48Q-18 -55 -7 -55L0 -47L6 -55Q19 -54 25 -43L29 -33Q28 -20 18 -13Z"
         />
-        <path d="M6 -4Q28 -26 21 -52Q39 -33 26 -17Q23 -14 6 -4" fill="#cc4d7a" opacity=".19" />
-        <path d="M-14 -53C-1 -46 -11 -22 -2 -8Q-7 -18 -5 -44Q-5 -55 -14 -53" fill="#fff" opacity=".52" />
-        {Array.from({ length: 17 }, (_, i) => {
-          const u = (i - 8) / 8,
-            x = u * 29,
-            y = -48 + 28 * u * u + random() * 6
-          return (
-            <path
-              key={i}
-              d={`M${u * 2} -2 Q${u * 19 + random() * 6 - 3} -14 ${x} ${y} Q${u * 17} -14 0 -1`}
-              fill={i % 3 ? '#b91c54' : '#fff'}
-              opacity={0.06 + random() * 0.12}
-            />
-          )
-        })}
-        <path d="M0 1L-13 -11L-7 -9L-9 -18L-2 -9L0 -14L4 -6L11 -12L6 -4Z" fill="#b42158" opacity=".48" />
-        <path
-          d="M-32 -27C-37 -41 -15 -65 0 -50Q10 -61 23 -50"
-          stroke="#fff1ee"
-          strokeWidth=".85"
-          opacity=".84"
-          fill="none"
-        />
+        <path fill="#ad4256" opacity=".21" d="M0 2V-47L6 -55Q19 -54 25 -43L29 -33Q28 -20 18 -13Z" />
+        <path fill="#fff7ec" opacity=".44" d="M0 2L-20 -14Q-32 -25 -28 -38L-22 -27Z" />
+        <path fill="#b36369" opacity=".21" d="M0 2L25 -43L29 -33Q28 -20 18 -13Z" />
+        <path fill="#ce7a82" d="M0 2L-13 -16L-4 -10L0 -27L3 -11L13 -16Z" />
+        <path fill="#994454" d="M0 2V-19L4 -9L9 -11Z" />
       </g>
       <g id={id + 'heart'}>
-        <circle r="9" fill="#a51850" />
-        {Array.from({ length: 24 }, (_, i) => {
-          const a = i * 2.39996,
-            r = 5 + random() * 12,
-            x = Math.cos(a) * r,
-            y = Math.sin(a) * r
-          return (
-            <g key={i}>
-              <path
-                d={`M0 0 Q${x * 0.7 + 1.4} ${y * 0.6} ${x} ${y}`}
-                fill="none"
-                stroke="#ffd1ad"
-                strokeWidth=".53"
-              />
-              <circle cx={x} cy={y} r={0.85 + random() * 0.88} fill={paint('pollen')} />
-            </g>
-          )
-        })}
-        <circle r="3.7" fill={paint('pollen')} />
+        <circle r="8.4" fill="#883948" />
+        {Array.from({ length: 10 }, (_, i) => (
+          <g key={i} transform={`rotate(${i * 36 + 9})`}>
+            <path stroke="#ecc580" strokeWidth="1.3" d="M0 -4V-13" />
+            <circle cy={i % 2 ? -13 : -15} r="2" fill="#ffedbf" />
+          </g>
+        ))}
+        <path fill="#f5c572" d="M0 -5L5 -2L3 4H-3L-5 -2Z" />
       </g>
     </defs>
   )
@@ -137,10 +65,15 @@ function Flower({
   const random = generator(Math.floor(x * 731 + y))
   return (
     <g
+      style={{ '--cycle': 2400 + ((x * 73 + y * 11 + tilt * 83) % 12900) + 'ms' } as CSSProperties}
       transform={`translate(${x} ${y}) rotate(${tilt}) scale(${scale} ${scale * (0.77 + random() * 0.25)})`}
     >
       {Array.from({ length: double ? 2 : 1 }, (_, n) => (
-        <g key={n} transform={n ? 'rotate(36) scale(.72)' : 'scale(1)'}>
+        <g
+          key={n}
+          color={n ? '#ffede1' : ['#f6d6ce', '#f6e1d9', '#eeb8bf'][Math.floor(x + y) % 3]}
+          transform={n ? 'rotate(36) scale(.66)' : 'scale(1)'}
+        >
           {ring.map((i) => (
             <g
               key={i}
@@ -203,7 +136,7 @@ const leaves = [
   [156, 251, 104],
 ]
 
-const Spray = memo(function Spray({
+export const Spray = memo(function Spray({
   variant,
 }: {
   variant: 'left' | 'right' | 'library' | 'rail' | 'policy' | 'dialog' | 'mark'
@@ -223,7 +156,7 @@ const Spray = memo(function Spray({
         <Flower id={id} x={62} y={62} scale={1.04} tilt={-12} delay={42} />
       ) : (
         <>
-          <g className="bough" stroke={`url(#${id}bark)`} strokeLinecap="round">
+          <g className="bough" stroke="#906761" strokeLinecap="round">
             <path
               d="M-14 320 Q32 263 82 242 Q139 217 154 189 T244 140 Q284 119 322 120 T391 52"
               strokeWidth="5"

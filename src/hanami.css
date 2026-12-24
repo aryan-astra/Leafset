@@ -37,8 +37,8 @@ svg.spray {
   position: absolute;
   width: clamp(5px, 0.58vw, 10px);
   aspect-ratio: 0.68;
-  background: linear-gradient(120deg, #fff1ed, #fa96b5 70%, #dc5588);
-  border-radius: 65% 35% 67% 25%;
+  background: linear-gradient(90deg, #f8e0d7 50%, #c78791 50%);
+  clip-path: polygon(0 30%, 25% 0, 50% 13%, 75% 0, 100% 30%, 85% 68%, 50% 100%, 15% 68%);
   transform: rotate(45deg);
 }
 .shelf:has(.spray-library) {
@@ -56,7 +56,7 @@ svg.spray {
   opacity: 0.84;
   z-index: -1;
 }
-.shelf:has(.project:nth-child(n + 7), .templateGrid, .empty) .spray-library {
+.shelf:has(.project:nth-child(n + 7), .templateGrid) .spray-library {
   opacity: 0.2;
 }
 .policy .spray-policy {
@@ -74,7 +74,14 @@ svg.spray {
   margin-left: -9px;
   overflow: hidden;
 }
-.dialogBody .spray-dialog {
+.themeSample svg.spray {
+  position: absolute;
+  width: min(39px, 45%);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.dialogBody > .row:first-child svg.spray-dialog {
   width: 28px;
   height: 28px;
   transform: rotate(-12deg);
@@ -114,6 +121,15 @@ svg.spray {
     width: 62vw;
   }
 }
+@media (max-width: 360px), (max-height: 700px) and (max-width: 520px) {
+  .blossomSky .spray-right {
+    top: 11%;
+    width: min(41vw, 22vh);
+  }
+  .blossomSky .spray-left {
+    width: min(48vw, 26vh);
+  }
+}
 @media (max-height: 610px) {
   .blossomSky .spray-left {
     width: min(30vw, 38vh);
@@ -130,17 +146,51 @@ svg.spray {
   .openingPetal,
   .openingHeart {
     transform-origin: 0 0;
-    animation: unfurl 1.05s cubic-bezier(0.19, 0.7, 0.24, 1) var(--open) both;
+    animation:
+      unfurl 1.35s cubic-bezier(0.19, 0.7, 0.24, 1) var(--open) both,
+      paperFold 16s ease-in-out calc(var(--cycle) + var(--open)) infinite;
   }
   .openingHeart {
-    animation-name: openHeart;
-    animation-duration: 0.6s;
+    animation-name: openHeart, paperFold;
+    animation-duration: 0.75s, 16s;
+  }
+  :root:has(dialog[aria-label='Settings'][open])
+    :is(.spray-library, .spray-rail, .studio header .spray-mark)
+    :is(.openingPetal, .openingHeart) {
+    animation: none;
+  }
+  .blossomSky .spray {
+    animation: swayBranch 9s ease-in-out infinite alternate;
+  }
+  .blossomSky .spray-right {
+    animation-delay: -6s;
   }
   .bough {
     animation: inkBranch 0.68s ease both;
   }
   .blossomSky i {
     animation: driftingPetal linear infinite;
+  }
+}
+@keyframes paperFold {
+  0%,
+  16%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+  5% {
+    transform: rotate(-12deg) scale(0.23, 0.35);
+  }
+  12% {
+    transform: rotate(2deg) scale(1.03);
+  }
+}
+@keyframes swayBranch {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 3px -7px;
   }
 }
 @keyframes unfurl {
