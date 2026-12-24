@@ -1,3 +1,4 @@
+import { hosted } from './hosted'
 import { Hanami } from './Hanami'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ArrowLeft, Star } from 'lucide-react'
@@ -124,23 +125,75 @@ export function Policies({ privacy }: { privacy: boolean }) {
       </nav>
       <article>
         <h1>{title}</h1>
+        <small>Updated 24 December 2026</small>
         {privacy ? (
           <>
             <p>
               Leafset saves projects and preferences in this browser. It compiles your documents on this
               device. Clearing browser data can erase your work. Keep an independent backup.
             </p>
+            <h2>Hosting and optional diagnostics</h2>
+            <p>
+              Cloudflare serves the web edition and processes network requests, including your IP
+              address, to deliver and protect the site. The desktop server runs locally. Each edition has
+              separate browser storage.
+            </p>
+            <p>
+              On leafset.pages.dev, you can allow optional diagnostics. Declining leaves the editor fully
+              available. The local edition sends no usage reports. With permission, Cloudflare Web
+              Analytics measures visits and performance. Its beacon can receive the page address,
+              referrer and browser, region and timing information. See{' '}
+              <a
+                href="https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/"
+                rel="noreferrer"
+                target="_blank"
+              >
+                Cloudflare’s data collection guide
+              </a>{' '}
+              and{' '}
+              <a
+                href="https://developers.cloudflare.com/web-analytics/faq/"
+                rel="noreferrer"
+                target="_blank"
+              >
+                retention details
+              </a>
+              .
+            </p>
+            <p>
+              Leafset also saves a random identifier in this browser and stores a digest in a private
+              Cloudflare D1 database. It counts active browsers and helps the maintainer investigate
+              problems. An open, visible tab checks in every two minutes. Reports can include the time,
+              release, activity, browser family and major version, operating system, approximate
+              viewport, available processor and memory estimates, connectivity, compiler, build time,
+              file count, total and largest file sizes, error category and application line and column.
+            </p>
+            <p>
+              Automatic reports exclude filenames, paths, document contents, chats, keys, raw logs and
+              error messages. In Settings → Diagnostics, a separate report can include up to 24 filenames
+              and sizes. Review the list and confirm before sending. Names may identify you or a research
+              project.
+            </p>
+            <p>
+              Activity and error records expire after 30 days. Inactive identifiers expire after 30 days
+              without contact. Old records are removed in batches as data arrives. Counts without
+              identifiers can remain. Turn off Diagnostics in Settings to request removal of this
+              browser’s D1 reports and identifier. Do this before clearing site data. If offline, Leafset
+              retries when you reconnect or revisit. Reload open tabs to stop an already loaded
+              Cloudflare beacon. Deleting reports does not erase Cloudflare’s aggregate statistics.
+            </p>
             <h2>Model providers and agents</h2>
             <p>
               Review each request before sending it to a model. The selected service receives the
-              displayed text and instructions. Check your provider’s retention and usage policies.
-              Literature searches send the query to the selected catalog.
+              displayed text and instructions. Check your provider’s retention and usage policies. In the
+              web edition, copying a prompt lets you choose where to share it. Literature links open
+              external catalogs. The desktop server can submit search queries to the selected catalog.
             </p>
             <p>
-              API keys stay in local server memory. This tab remembers temporary connection handles.
-              Windows protects saved ChatGPT credentials. A local agent you authorize can access the
-              shared project while the connection is enabled. Its own settings determine where it
-              processes your data.
+              In the local edition, API keys stay in local server memory and go to the provider you
+              choose. This tab remembers temporary connection handles. Windows protects saved ChatGPT
+              credentials. A local agent you authorize can access the shared project while the connection
+              is enabled. Its own settings determine where it processes your data.
             </p>
             <h2>Sharing with other people</h2>
             <p>
@@ -160,16 +213,17 @@ export function Policies({ privacy }: { privacy: boolean }) {
             </p>
             <h2>External links</h2>
             <p>
-              The local server checks GitHub for Leafset’s public star count without sending your project
-              or your credentials. Donation and repository links open third-party websites. Their own
+              The server checks GitHub for Leafset’s public star count without sending your project or
+              your credentials. Donation and repository links open third-party websites. Their own
               privacy terms apply.
             </p>
           </>
         ) : (
           <>
             <p>
-              Leafset is a local pilot for writing, reviewing and compiling documents. Keep backup copies
-              and check your final output.
+              Leafset is a browser workspace for writing, reviewing and compiling documents. The web
+              edition runs on Cloudflare. The local edition adds integrations that depend on a desktop
+              server. Keep backup copies and check your final output.
             </p>
             <h2>Your work</h2>
             <p>
@@ -189,6 +243,12 @@ export function Policies({ privacy }: { privacy: boolean }) {
               interruptions, browser shutdowns or expired credentials can delay updates. Check sync
               status before leaving and reconnect to exchange offline edits.
             </p>
+            <h2>Responsible use</h2>
+            <p>
+              Only share material you are authorized to disclose, including filenames in an optional
+              report. Respect collaborators’ privacy. Do not abuse the service, send fabricated reports
+              or interfere with other users. You retain your rights to your documents.
+            </p>
             <h2>Availability</h2>
             <p>
               The pilot may change. Verify backups regularly, and export important work before clearing
@@ -196,6 +256,31 @@ export function Policies({ privacy }: { privacy: boolean }) {
             </p>
           </>
         )}
+        <h2>Source and contact</h2>
+        <p>
+          Leafset is maintained by{' '}
+          <a href="https://github.com/aryan-astra" target="_blank" rel="noreferrer">
+            Aryan Shukla
+          </a>
+          . Use the contact details on the maintainer’s profile for privacy questions. Keep private
+          documents, credentials and diagnostics out of public issues.
+        </p>
+        <p>
+          <a
+            href={repo + '/tree/' + (import.meta.env.VITE_LEAFSET_REVISION || 'main')}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Leafset source
+          </a>
+          {hosted && (
+            <>
+              {' '}
+              · <a href="/core/busytex/SOURCES.txt">Compiler sources and notices</a> ·{' '}
+              <a href="/core/busytex/LICENSE-AGPL.txt">GNU AGPL</a>
+            </>
+          )}
+        </p>
         <a href={privacy ? '/terms' : '/privacy'}>
           {privacy ? 'Terms' : 'Privacy'}
           <ArrowUpRight />
