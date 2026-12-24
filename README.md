@@ -1,6 +1,6 @@
 # Leafset
 
-A local browser workspace for LaTeX papers and engineering resumes. The pilot runs on one Windows computer. It has no cloud project sync, hosting, telemetry or paid API fallback.
+A local browser workspace for LaTeX papers and engineering resumes. Each editor runs Leafset locally. You can invite trusted collaborators and schedule backups to personal storage. Leafset has no hosted project server, telemetry or automatic paid fallback.
 
 ## Run the prepared copy
 
@@ -19,19 +19,19 @@ Rebuild after editing the frontend. Restart the process for changes to `server.m
 
 ## Developer preview
 
-Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/developer.mjs`, `node test/batch.mjs`, `node test/keys.mjs`, `node test/storage.mjs`, `node test/transfer.mjs`, `node test/portraits.mjs`, `node test/collaboration.mjs`, `node test/inputs.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
+Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/developer.mjs`, `node test/batch.mjs`, `node test/keys.mjs`, `node test/storage.mjs`, `node test/background-backup.mjs`, `node test/sky.mjs`, `node test/transfer.mjs`, `node test/portraits.mjs`, `node test/collaboration.mjs`, `node test/inputs.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
 
 ## Navigate the workspace
 
 Pick a template directly from the empty project library or use **Import**. Once you have projects, use the list or gallery controls beside search. The three-dot menu beside a file or project accepts arrow keys, Enter and Escape.
 
-Use the checkbox before **Name** to select all visible projects. The actions appear beside the heading. Choose **Select projects** beside search or hold Ctrl or Command as you click a project. Shift-click extends a range. With selection active, Ctrl+A or Command+A selects all visible projects and Escape exits. Star, unstar, duplicate, export or delete the selection. For multiple exports, unzip the outer archive first, then import each project ZIP separately. A duplicate starts with the source files and compiler setting. Its history starts empty.
+Hover a project and check its box, use its three-dot menu and choose **Select**, or hold Ctrl or Command as you click. The first selection reveals the checkbox before **Name** and the actions beside the heading. Clearing the selection hides both. Shift-click extends a range. With selection active, Ctrl+A or Command+A selects all visible projects and Escape exits. Star, unstar, duplicate, export or delete the selection. For multiple exports, unzip the outer archive first, then import each project ZIP separately. A duplicate starts with the source files and compiler setting. Its history starts empty.
 
-Open **Settings → Profile picture** to choose a mathematical avatar. **Shuffle** draws six new options locally from fresh random seeds. Select one to save it in this browser. **Restore original** returns to your initial design.
+Open **Settings → Profile picture** to choose a mathematical avatar. **Shuffle** draws six new options locally, excluding the six pattern families you just saw. Select one to save it in this browser. **Restore original** returns to your initial design.
 
 On wider screens drag the divider between the editor and PDF, or focus it and use the left and right arrow keys. Double-click it or press Enter to restore the initial split. The browser remembers your split. On phones use Source, PDF and Chat above the document. The file drawer is beside the back arrow.
 
-The welcome page draws an upward-drifting galaxy with occasional stellar bursts. The pointer gently shifts nearby stars. The system reduced-motion preference freezes the scene and disables animated lettering. See the [interface notes](docs/interface.md).
+The welcome page draws an upward-drifting galaxy with occasional stellar bursts. Stars and dust part around the pointer and settle behind it. Click or tap to start a small burst at that point. The system reduced-motion preference freezes the scene and disables animated lettering. See the [interface notes](docs/interface.md).
 
 ## Write and compile
 
@@ -47,21 +47,30 @@ The welcome page draws an upward-drifting galaxy with occasional stellar bursts.
 
 Use **Find literature** to look up a title or author on Crossref or arXiv. Only a submitted search query goes to the catalog. Review the metadata and BibTeX before saving. Then insert the citation from **References**. Catalog availability and rate limits vary.
 
-**Comments** associates a message with the selected passage and line at creation. To share the active text file and its comments, choose **Collaborate** and invite a trusted peer. Exchange codes privately. The recipient pastes the invitation in their own project and returns the reply code. The host must approve it. A guest receives a separate text file and can edit it. Codes contain network details. Allow only trusted participants because they can change the entire shared file, including TeX commands. Everyone keeps a local copy. Sharing stops on exit. Reconcile disconnected edits manually before pairing again. This pilot uses direct WebRTC and Yjs with no relay. Test on the same computer in separate browser profiles. Project archives exclude discussion history.
+**Comments** attaches a message to the selected passage and line. A live session shares the project name, all source and supporting files, comments, main file and compiler. Every participant can change or remove files and keeps a local copy. History, chat, model connections and credentials stay private. Share only with trusted editors.
 
-To send an independent project, choose **Collaborate → Send project copy → Create invitation**. The recipient chooses **Import → Receive project** and sends back a reply code. Verify who sent the reply before selecting **Approve and send**. Keep both dialogs open. The recipient chooses **Save as new project**. This transfers a compressed snapshot over a direct same-network connection. Future edits stay separate.
+1. Open **Collaborate**. For different networks, both participants should set **Network options** before exchanging codes. Try STUN for address discovery. If direct connections fail, supply your own TURN relay. Leafset provides neither a rendezvous service nor a relay.
+2. Choose **Invite to project** and send the code privately. The other editor chooses **Import → Join live project**, pastes the invitation and selects **Create reply**. Codes contain network information.
+3. Verify the sender, paste the reply and choose **Approve sharing**. Keep both windows open until **Synced** appears. Repeat for each editor.
+4. Use **End session** or **Back to projects** for a final save and a check for pending deliveries. If disconnected, keep editing locally. To merge later, ask an editor to open the same project and send a fresh invitation. In your existing project, choose **Collaborate → Reconnect** and exchange codes again. The last known editor is a hint. Offline edits on another device remain invisible until you reconnect.
 
 ## Back up or restore a project
 
-Open **Settings → Storage**, also available through **Import → Drive or backup folder**. The browser stays the working copy. Choose a folder, including one synced by your own cloud client, or authorize Google Drive using the [connection instructions](docs/integrations.md). Select the project and **Save a copy**. Each backup creates a new ZIP. **Restore as new project** preserves the original and gives the copy a fresh project ID.
+Open **Settings → Storage** or **Import → Drive or backup folder**. Choose a folder, Google Drive, Dropbox or OneDrive. See the [connection instructions](docs/integrations.md). **Save a copy** backs up one project. **Restore as new project** leaves the original intact and gives the restored project a fresh ID.
 
-A backup or transfer includes the project name, source and supporting files, root file and compiler. Check the files before sharing. History, comments, compiled preview cache, account data and chat stay local. The ZIP is unencrypted. The backup manifest uses one of the 500 allowed entries. Keep the full archive and its expanded contents below 48 MiB.
+Enable **Automatic backups** to save changed projects from this browser, including shared projects, to one destination at a chosen interval. Each editor opts in separately. Keep Leafset open. The app also tries to save when you switch away or leave a project. Closing a tab abruptly can interrupt the last save. Check the profile status and reconnect expired accounts in Storage. The browser remains the working copy. A backup cannot merge other editors’ changes.
+
+ZIPs contain the project name, source and supporting files, root file and compiler. They omit comments, collaboration state, history, previews, account data and chat. ZIPs are unencrypted. The backup manifest uses one of the 500 allowed entries. Keep the full archive and its expanded contents below 48 MiB.
 
 ## AI routing
 
-Connect your own provider under **Settings → AI connections**. Choose a model and assign it to questions, source edits or both. The local server keeps API keys in memory for up to one hour. Provider fees may apply. Leafset supplies no key or credit balance. The preview uses synthetic replies.
+Connect your own provider under **Settings → AI connections**. Choose a model and assign it to questions, source edits or both. The local server keeps API keys in memory and expires them after an hour of inactivity. Use **Check connection and refresh models** to verify access. You can also connect Ollama or LM Studio on this computer. Provider fees may apply. Leafset supplies no key or credit balance. The preview uses synthetic replies.
 
 Open **Settings → AI routing** to choose where questions, edits and image prompts go. See [provider checks and limits](docs/integrations.md) for the distinction between plan sign-in, built-in browser models and manual handoffs. Type “Humanize this passage” with a passage selected to request a natural-language revision.
+
+## Local agent access
+
+Choose **Continue locally** and open a project. In **Project settings → Local agent · MCP**, choose **Enable for this project**. Give your trusted Streamable HTTP client the displayed loopback address and the temporary bearer token. The client can list files, read text and propose a replacement for review. Keep the project open. Review and approve edits in Leafset. Disconnect to revoke access.
 
 ## Optional ChatGPT edits
 
@@ -77,7 +86,7 @@ Changes must match unique passages. Leafset checks for newly missing or duplicat
 
 The model list comes from the connected account. The usage link opens ChatGPT because the integration supplies no exact plan balance. **Chat** is read-only. Choose the preview PDF, source or a general question. PDF mode extracts selectable text locally from up to 32 pages or 48,000 characters, whichever comes first. Long questions about a document use up to 12,000 characters of primary excerpts. Review the text and recent conversation before sending. General questions can include recent conversation. Start a new thread to clear that context. Conversations live until you leave the workspace. Dictation and image transcription require local browser support and installed models. Drawing traces work without an AI model.
 
-Automatic cloud sync, project-wide AI writes and job matching are deferred. Use the custom Leafset text alone, with a write-on entrance on the welcome screen and a still version in the workspace. Keep the interface free of a separate emblem or mascot. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
+Two-way storage sync, project-wide AI writes and job matching are deferred. Use the custom Leafset text alone, with a write-on entrance on the welcome screen and a still version in the workspace. Keep the interface free of a separate emblem or mascot. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
 
 ## Check a build
 
@@ -88,6 +97,7 @@ npm test
 node server.mjs --check-store
 node test/branding.mjs
 node test/localAccounts.mjs
+node test/agent.mjs
 node test/interface.mjs
 node test/browser.mjs
 ```
