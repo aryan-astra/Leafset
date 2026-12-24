@@ -38,14 +38,16 @@
   vertical-align: -0.1em;
 }
 button.setting {
+  padding: 0;
+  min-height: 36px;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
   font-weight: inherit;
 }
 button.setting svg:last-child {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--muted);
 }
 .connectStack .row {
@@ -79,4 +81,40 @@ button.setting svg:last-child {
 }
 .connectStack > details[open] > summary {
   margin-bottom: 8px;
+}
+.preferences .setting,
+.preferences .ruleSet summary {
+  gap: 10px;
+  font-weight: 500;
+}
+.preferences .ruleSet summary::after {
+  margin-right: 1px;
+}
+@media (max-width: 420px) {
+  .preferences .ruleSet label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+.connectStack button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dialogBody .connectStack :is(input, select) {
+  font-size: 13px;
+  line-height: 1.4;
+}
+@media (pointer: coarse) {
+  .dialogBody .connectStack input {
+    font-size: 16px;
+  }
+}
+.connectStack :is(textarea, input) {
+  max-width: 100%;
+}
+.connectStack .row > button {
+  flex-shrink: 0;
+}
+.connectStack progress {
+  accent-color: var(--accent);
 }

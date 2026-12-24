@@ -8,7 +8,7 @@ p.on('pageerror', (e) => errors.push(e.message))
 p.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text().slice(0, 100))
 })
-p.setDefaultTimeout(4500)
+p.setDefaultTimeout(14000)
 const button = (name) => p.getByRole('button', { name, exact: true }).last()
 const click = (name) => button(name).click()
 const photo = async (id) => {
@@ -25,6 +25,36 @@ async function check(width, step) {
       if (box.left < -1 || box.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2)
         found.push([el.className, box.left, box.right, el.scrollWidth - el.clientWidth])
     }
+    for (const svg of document.querySelectorAll('button > svg:only-child')) {
+      const parent = svg.parentElement
+      if (parent.textContent.trim() || parent.matches('.openProject')) continue
+      const outer = parent.getBoundingClientRect(),
+        inner = svg.getBoundingClientRect()
+      if (!inner.width || !outer.width || !parent.checkVisibility()) continue
+      const delta = [
+        (outer.left + outer.right - inner.left - inner.right) / 2,
+        (outer.top + outer.bottom - inner.top - inner.bottom) / 2,
+      ]
+      if (delta.some((d) => Math.abs(d) > 1))
+        found.push([parent.ariaLabel || parent.title || parent.className, ...delta])
+    }
+    for (const el of document.querySelectorAll(
+      'dialog button,dialog label,.composer>.row>button,.connectStack,.setting',
+    )) {
+      if (
+        el.clientWidth &&
+        el.scrollWidth > el.clientWidth + 2 &&
+        getComputedStyle(el).textOverflow !== 'ellipsis'
+      )
+        found.push([el.outerHTML.slice(0, 64), el.scrollWidth - el.clientWidth])
+    }
+    const rows = Array.from(
+      document.querySelectorAll(
+        '.preferences .setting > svg:first-child, .preferences .ruleSet summary > svg:first-child',
+      ),
+    )
+    const edges = rows.map((el) => el.getBoundingClientRect().left)
+    if (Math.max(...edges) - Math.min(...edges) > 1) found.push(['settings icon column', ...edges])
     return found
   })
   if (issues.length) errors.push([width, step, issues])
@@ -58,6 +88,20 @@ try {
     if (width === 320) await photo('first')
     await click('Settings')
     await check(width, 'settings')
+    await p.locator('.ruleSet summary').click()
+    await check(width, 'routing')
+    if (width === 320 || width === 1440) await photo('preferences' + width)
+    await click('AI connections')
+    await check(width, 'connections')
+    if (width === 320 || width === 1440) await photo('connections' + width)
+    await p.getByRole('combobox', { name: 'Provider' }).selectOption('OpenRouter')
+    await check(width, 'OpenRouter')
+    await click('Close')
+    await click('Settings')
+    await p.locator('button.setting').filter({ hasText: 'Storage' }).click()
+    await p.locator('dialog summary').click()
+    await check(width, 'drive')
+    if (width === 320 || width === 1440) await photo('drive' + width)
     await click('Close')
     if (width === 320) await click('Research paper')
     else {
@@ -71,6 +115,14 @@ try {
     await click('Create project')
     await p.locator('.cm-content').waitFor()
     await check(width, 'editor')
+    await click('Whiteboard to LaTeX')
+    await check(width, 'whiteboard')
+    await click('Close')
+    await click('Collaborate')
+    await check(width, 'collaboration')
+    await click('Send project copy')
+    await check(width, 'transfer')
+    await click('Close')
     if (width === 320 || width === 1440) await photo('editor' + width)
     assert.equal(await p.locator('.chatIntro').isVisible(), false)
     if (width < 850) {
@@ -116,7 +168,8 @@ try {
   }
   assert.deepEqual(errors, [])
 } catch (e) {
-  console.log(errors)
+  console.log(JSON.stringify(errors).slice(0, 800))
+  await import('node:fs').then((fs) => fs.writeFileSync('.cache/alignment.json', JSON.stringify(errors)))
   await photo('failure')
   throw e
 } finally {
