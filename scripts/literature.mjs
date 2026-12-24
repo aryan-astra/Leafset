@@ -39,7 +39,8 @@ export async function literature({ query, provider }, signal) {
   try {
     const timeout = AbortSignal.timeout(15000)
     const response = await fetch(url, {
-      redirect: 'error',
+      // Workers supports manual redirects. Reject 3xx below without forwarding the query.
+      redirect: 'manual',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: { 'User-Agent': 'Leafset/0.1 (bibliography search)' },
     })

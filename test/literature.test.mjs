@@ -56,6 +56,7 @@ test('Pages searches fixed catalogs, throttles bursts, limits responses and omit
     new Response(xml),
     new Response('x'.repeat(1500001)),
     new Response('private diagnostics', { status: 503 }),
+    Response.redirect('https://example.com/other', 302),
   ]
   const outbound = t.mock.method(globalThis, 'fetch', async () => responses.shift())
   const first = await send(terms, { cookie: 'synthetic=example' })
@@ -69,7 +70,7 @@ test('Pages searches fixed catalogs, throttles bursts, limits responses and omit
   assert.equal(url.origin + url.pathname, 'https://api.crossref.org/works')
   assert.equal(url.searchParams.get('query.bibliographic'), terms.query)
   assert.equal(url.searchParams.get('rows'), '6')
-  assert.equal(options.redirect, 'error')
+  assert.equal(options.redirect, 'manual')
   assert.deepEqual(Object.keys(options.headers), ['User-Agent'])
   const arxiv = { ...terms, provider: 'arXiv' }
   assert.equal((await send(arxiv)).status, 429)
@@ -79,7 +80,7 @@ test('Pages searches fixed catalogs, throttles bursts, limits responses and omit
   assert.equal(query.origin + query.pathname, 'https://export.arxiv.org/api/query')
   assert.equal(query.searchParams.get('search_query'), 'all:' + terms.query)
   assert.equal(query.searchParams.get('max_results'), '6')
-  for (const data of [terms, arxiv]) {
+  for (const data of [terms, arxiv, terms]) {
     now += 3200
     const failure = await send(data)
     assert.equal(failure.status, 502)
