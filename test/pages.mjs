@@ -42,6 +42,15 @@ try {
   await page.getByRole('button', { name: 'Allow diagnostics' }).waitFor()
   await page.setViewportSize({ width: 320, height: 720 })
   assert.ok(await page.locator('.metricNotice').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  assert.ok(
+    await page
+      .locator('.dropzone')
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().bottom <=
+          document.querySelector('.metricNotice').getBoundingClientRect().top,
+      ),
+  )
   await click('No thanks')
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).waitFor()

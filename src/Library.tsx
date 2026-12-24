@@ -1,3 +1,4 @@
+import { DiagnosticsNotice } from './DiagnosticsSettings'
 import { hosted } from './hosted'
 import { record } from './diagnostics'
 import { Hanami } from './Hanami'
@@ -638,6 +639,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             </div>
           </>
         )}
+        {hosted && <DiagnosticsNotice />}
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>

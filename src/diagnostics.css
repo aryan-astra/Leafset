@@ -1,13 +1,15 @@
 .metricNotice {
-  position: fixed;
-  z-index: 8;
-  right: 20px;
-  bottom: 20px;
-  max-width: min(358px, calc(100vw - 32px));
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 20px;
+  align-items: center;
+  margin: 16px 0 max(12px, env(safe-area-inset-bottom));
+  max-width: 960px;
   color: var(--text, #f5f4ef);
   background: color-mix(in srgb, var(--panel, #151515) 96%, transparent);
   border: 1px solid #ffffff20;
-  box-shadow: 0 8px 40px #0007;
+
   border-radius: 18px;
   padding: 16px 18px;
   font-size: 13px;
@@ -19,7 +21,7 @@
   font-weight: 550;
 }
 .metricNotice p {
-  margin: 4px 0 10px;
+  margin: 4px 0 0;
   color: #c0bfc3;
   font-size: 12px;
 }
@@ -36,7 +38,9 @@
   gap: 8px;
 }
 .metricNotice > div {
+  grid-area: 1/2/3/3;
   justify-content: flex-end;
+  flex-wrap: wrap;
 }
 .metricNotice > div button {
   border: 1px solid #ffffff24;
@@ -77,10 +81,16 @@
 .metricPanel > section button {
   justify-self: start;
 }
-@media (max-width: 520px) {
+dialog .metricPanel label {
+  flex-direction: row;
+  align-items: center;
+}
+@container (max-width: 630px) {
   .metricNotice {
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    right: 16px;
+    display: block;
     padding: 14px;
+  }
+  .metricNotice > div {
+    margin-top: 10px;
   }
 }

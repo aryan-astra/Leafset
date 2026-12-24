@@ -1,4 +1,4 @@
-import { DiagnosticsNotice, DiagnosticsSettings, DiagnosticsLink } from './DiagnosticsSettings'
+import { DiagnosticsSettings, DiagnosticsLink } from './DiagnosticsSettings'
 import { record } from './diagnostics'
 import { Hanami } from './Hanami'
 import { savedBackupFolder } from './backgroundBackup'
@@ -278,7 +278,6 @@ function App() {
           </footer>
         </main>
       )}
-      {hosted && !active && !dialog && screen === 'library' && <DiagnosticsNotice />}
       {!hosted && waiting && (
         <Modal title="Connecting to ChatGPT" close={() => void api('cancel')}>
           <p className="row">
