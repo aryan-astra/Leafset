@@ -1,5 +1,5 @@
 .studio {
-  background: #141516;
+  background: var(--bg);
   position: relative;
 }
 .studio header {
@@ -179,12 +179,13 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: #0c0d0f;
+  background: var(--bg);
   border-radius: 9px;
   overflow: hidden;
 }
 .editing {
   flex: var(--portion) 1 0;
+  box-shadow: inset 0 0 0 1px #ffffff12;
 }
 .preview {
   flex: calc(100 - var(--portion)) 1 0;
@@ -818,6 +819,18 @@ kbd {
 @media (min-width: 1051px) {
   .studio.side {
     --rail: var(--nav-width, 200px);
+    isolation: isolate;
+  }
+  .studio.side:not(.full)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    background: var(--rail-bg);
+    border-radius: 0 18px 18px 0;
+    box-shadow: inset -1px 0 #ffffff0e;
+    pointer-events: none;
   }
   .studio.side header > button:first-child {
     width: calc(var(--rail) - 58px);
@@ -828,7 +841,7 @@ kbd {
     font-size: 33px;
   }
   .panes aside {
-    padding: 3px 9px 4px;
+    padding: 3px 10px 6px;
     width: auto;
   }
   .fileSections > .row:first-child {
@@ -869,7 +882,7 @@ kbd {
     inset: 0 auto 0 0;
     z-index: 12;
     width: var(--drawer-width);
-    background: #171719;
+    background: var(--rail-bg);
     padding: 8px 10px 16px;
     border-radius: 0 12px 12px 0;
     border: 1px solid var(--line);
@@ -1307,13 +1320,7 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 .fileSections > .row:first-child button {
   padding-inline: 6px;
 }
-.panes aside .accountButton {
-  background: #ffffff05;
-  border: 1px solid #ffffff09;
-}
-.panes aside .accountButton:hover {
-  background: #ffffff0d;
-}
+
 .composer .row select {
   min-width: 0;
   max-width: 34%;

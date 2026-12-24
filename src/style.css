@@ -5,14 +5,15 @@
 @import './workspace.css';
 :root {
   color-scheme: dark;
-  --bg: #111112;
-  --panel: #19191b;
-  --line: #303033;
-  --soft: #232326;
+  --bg: #000;
+  --rail-bg: #080808;
+  --panel: #131313;
+  --line: #272727;
+  --soft: #1b1b1b;
   --text: #f1f0ed;
   --muted: #a7a6aa;
   --dim: #929298;
-  --edge: #3a3a3e;
+  --edge: #343434;
   --accent: #efdbc0;
   --focus: #b6c9df;
   --sans: 'Inter Variable', system-ui, sans-serif;
@@ -99,7 +100,7 @@ input:not([type='checkbox'], [type='range']),
 textarea {
   border: 1px solid var(--edge);
   border-radius: 8px;
-  background: #121214;
+  background: #0c0c0c;
   padding: 9px 11px;
   width: 100%;
   transition:
@@ -397,11 +398,24 @@ footer {
   align-items: center;
   text-align: left;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 10px;
   padding: 7px;
+  position: relative;
   border-radius: 10px;
   flex: none;
   min-width: 0;
+}
+.panes .accountButton,
+.library header .accountButton {
+  margin-top: 8px;
+}
+.panes .accountButton::before,
+.library header .accountButton::before {
+  content: '';
+  position: absolute;
+  inset: -8px 6px auto;
+  height: 1px;
+  background: linear-gradient(90deg, #fff1, #ffffff22, #fff1);
 }
 .accountButton .avatar {
   display: grid;
@@ -436,7 +450,11 @@ footer {
   .library .accountButton > svg {
     display: none;
   }
+  .library header .accountButton::before {
+    display: none;
+  }
   .library header .accountButton {
+    margin-top: 0;
     padding: 3px;
   }
 }
