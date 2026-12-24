@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useState, useRef, useEffect } from 'react'
 import { Mic, ScanText, Square } from 'lucide-react'
 import { Modal } from './Library'
@@ -207,86 +208,88 @@ export function InputTools({
       >
         {listening ? <Square /> : <Mic />}
       </button>
-      {open && (
-        <Modal title="Whiteboard to LaTeX" close={close}>
-          <p>Choose a photo of a formula or drawing. Processing stays on this device.</p>
-          <input
-            aria-label="Whiteboard photo"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              setImage(undefined)
-              write('')
-              fail('')
-              if (f && (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 12 * 1024 * 1024)) {
-                fail('Choose a PNG, JPEG or WebP under 12 MB.')
-                return
-              }
-              setImage(f)
-            }}
-          />
-          {url && (
-            <>
-              <img
-                ref={picture}
-                className="whiteboard"
-                src={url}
-                alt="Whiteboard preview"
-                onError={() => fail('Unable to read the selected image.')}
-              />
-              <div className="row">
-                <button className="outline" disabled={busy} onClick={convert}>
-                  {busy ? 'Reading…' : 'Transcribe locally'}
-                </button>
+      {open &&
+        createPortal(
+          <Modal title="Whiteboard to LaTeX" close={close}>
+            <p>Choose a photo of a formula or drawing. Processing stays on this device.</p>
+            <input
+              aria-label="Whiteboard photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                setImage(undefined)
+                write('')
+                fail('')
+                if (f && (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 12 * 1024 * 1024)) {
+                  fail('Choose a PNG, JPEG or WebP under 12 MB.')
+                  return
+                }
+                setImage(f)
+              }}
+            />
+            {url && (
+              <>
+                <img
+                  ref={picture}
+                  className="whiteboard"
+                  src={url}
+                  alt="Whiteboard preview"
+                  onError={() => fail('Unable to read the selected image.')}
+                />
+                <div className="row">
+                  <button className="outline" disabled={busy} onClick={convert}>
+                    {busy ? 'Reading…' : 'Transcribe locally'}
+                  </button>
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      try {
+                        write(trace(picture.current!))
+                        fail('')
+                      } catch (e) {
+                        fail((e as Error).message)
+                      }
+                    }}
+                  >
+                    Trace drawing
+                  </button>
+                </div>
+                <small>
+                  Transcription needs an installed browser vision model. Tracing converts dark ink to
+                  LaTeX shapes.
+                </small>
+              </>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {url && (
+              <>
+                <label>
+                  Review LaTeX
+                  <textarea
+                    placeholder="Transcribe, trace or enter LaTeX…"
+                    rows={text ? 7 : 3}
+                    value={text}
+                    onChange={(e) => write(e.target.value)}
+                  />
+                </label>
                 <button
-                  className="outline"
-                  disabled={busy}
+                  className="primary"
+                  disabled={busy || !text.trim()}
                   onClick={() => {
-                    try {
-                      write(trace(picture.current!))
-                      fail('')
-                    } catch (e) {
-                      fail((e as Error).message)
-                    }
+                    insert(text)
+                    close()
                   }}
                 >
-                  Trace drawing
+                  Insert at cursor
                 </button>
-              </div>
-              <small>
-                Transcription needs an installed browser vision model. Tracing converts dark ink to LaTeX
-                shapes.
-              </small>
-            </>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {url && (
-            <>
-              <label>
-                Review LaTeX
-                <textarea
-                  placeholder="Transcribe, trace or enter LaTeX…"
-                  rows={text ? 7 : 3}
-                  value={text}
-                  onChange={(e) => write(e.target.value)}
-                />
-              </label>
-              <button
-                className="primary"
-                disabled={busy || !text.trim()}
-                onClick={() => {
-                  insert(text)
-                  close()
-                }}
-              >
-                Insert at cursor
-              </button>
-            </>
-          )}
-        </Modal>
-      )}
+              </>
+            )}
+          </Modal>,
+          document.body,
+        )}
     </>
   )
 }
