@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Insights · Leafset</title>
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url(/inter.woff2);
+      font-weight: 100 900;
+    }
+    @font-face {
+      font-family: Mono;
+      src: url(/mono.woff2);
+      font-weight: 100 900;
+    }
+    :root {
+      color-scheme: dark;
+      --line: #2c2c30;
+      --muted: #aaa9b1;
+      --cream: #faecd7;
+      --warn: #ffaaa0;
+      --good: #8adbc0;
+      background: #09090a;
+      color: #f1f0ed;
+      font:
+        14px/1.55 Inter,
+        system-ui,
+        sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      max-width: 1240px;
+      margin: auto;
+      padding: 32px clamp(16px, 4vw, 50px) 52px;
+    }
+    header,
+    .row,
+    .stats,
+    .filters,
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+    }
+    header strong {
+      font:
+        bold 32px Georgia,
+        serif;
+      letter-spacing: -1px;
+      color: var(--cream);
+    }
+    small,
+    #status,
+    footer,
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    button,
+    select {
+      background: #19191c;
+      border: 1px solid #38383d;
+      color: inherit;
+      padding: 8px 12px;
+      border-radius: 7px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover,
+    summary:hover {
+      background: #222226;
+    }
+    :focus-visible {
+      outline: 2px solid #bdd9fb;
+      outline-offset: 3px;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: -1px;
+      font-weight: 600;
+      margin: 24px 0 0;
+    }
+    h2 {
+      font-size: 17px;
+      letter-spacing: -0.35px;
+      margin: 0;
+      font-weight: 600;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .stat,
+    .scroll,
+    details {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #121214;
+    }
+    .stat {
+      padding: 16px;
+      min-width: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .stat b {
+      display: block;
+      font:
+        500 clamp(21px, 2vw, 28px) Mono,
+        monospace;
+      color: var(--cream);
+      overflow-wrap: anywhere;
+    }
+    section {
+      margin-top: 30px;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 396px;
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    td,
+    th {
+      text-align: right;
+      padding: 10px 15px;
+    }
+    td {
+      font:
+        12px/1.65 Mono,
+        monospace;
+      border-top: 1px solid #252529;
+    }
+    th {
+      background: #19191c;
+      position: sticky;
+      top: 0;
+      font-weight: 500;
+      color: #cccbd1;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    tbody tr:hover {
+      background: #19191c;
+    }
+    .good {
+      color: var(--good);
+    }
+    .warn,
+    #status.warn {
+      color: var(--warn);
+    }
+    .empty {
+      color: var(--muted);
+      padding: 20px;
+      font-size: 13px;
+      text-align: center;
+    }
+    .filters {
+      margin: 14px 0;
+      gap: 8px;
+    }
+    label {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    select {
+      max-width: 170px;
+      color: #f1f0ed;
+    }
+    details {
+      margin-bottom: 7px;
+    }
+    summary {
+      padding: 13px 16px;
+      cursor: pointer;
+      font-size: 13px;
+      gap: 9px;
+    }
+    summary:before {
+      content: '›';
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1;
+    }
+    details[open] > summary:before {
+      transform: rotate(90deg);
+    }
+    time,
+    .release {
+      font:
+        12px Mono,
+        monospace;
+      color: var(--muted);
+    }
+    .meta {
+      margin-left: auto;
+    }
+    .facts {
+      display: flex;
+      gap: 9px 22px;
+      flex-wrap: wrap;
+      margin: 0 16px 14px;
+      color: #cbcbd0;
+      font-size: 13px;
+    }
+    .names {
+      margin: 10px 16px 16px;
+      background: #0b0b0d;
+    }
+    .names li {
+      font:
+        12px/1.9 Mono,
+        monospace;
+      overflow-wrap: anywhere;
+    }
+    footer {
+      margin-top: 26px;
+      border-top: 1px solid var(--line);
+      padding-top: 18px;
+    }
+    @media (max-width: 650px) {
+      .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .meta {
+        margin-left: 0;
+        width: 100%;
+      }
+      .stat {
+        padding: 11px;
+      }
+      .row,
+      .filters {
+        gap: 8px;
+      }
+      header {
+        gap: 6px;
+      }
+      .filters label {
+        flex: 1;
+        justify-content: space-between;
+      }
+      summary {
+        padding: 12px;
+      }
+      select {
+        max-width: 145px;
+      }
+    }
+  </style>
+  <header>
+    <div class="filters"><strong>Leafset</strong><small>Private diagnostics</small></div>
+    <div class="filters">
+      <span id="status" role="status">Connecting…</span><button id="refresh">Refresh</button>
+    </div>
+  </header>
+  <main>
+    <h1>Usage and reliability</h1>
+    <small>Opted-in browsers · Last 30 days · UTC · Updates every minute while visible</small>
+    <div id="metrics" class="stats"></div>
+    <section>
+      <div class="row">
+        <h2>Daily activity</h2>
+        <small>Errors include build failures and follow-up reports.</small>
+      </div>
+      <div id="daily" class="scroll"></div>
+    </section>
+    <section>
+      <div class="row">
+        <h2>Builds and project size</h2>
+        <label
+          >Group by
+          <select id="group">
+            <option value="release">Release</option>
+            <option value="browser">Browser</option>
+            <option value="os">Operating system</option>
+            <option value="screen">Screen</option>
+            <option value="engine">TeX engine</option>
+          </select></label
+        >
+      </div>
+      <div id="usage" class="scroll"></div>
+      <small>File averages cover project events with files. Follow-up reports are excluded.</small>
+    </section>
+    <section>
+      <h2>Error categories</h2>
+      <div id="errors" class="scroll"></div>
+    </section>
+    <section>
+      <div class="row">
+        <h2>Recent diagnostics</h2>
+        <small id="count"></small>
+      </div>
+      <div class="filters">
+        <label
+          >Type
+          <select id="kind">
+            <option value="">All</option>
+            <option value="reports">Reports with filenames</option>
+            <option value="recent">Automatic errors</option>
+          </select></label
+        >
+        <label
+          >Release
+          <select id="version"></select
+        ></label>
+        <label
+          >Reason
+          <select id="reason"></select
+        ></label>
+        <label
+          >Browser
+          <select id="browser"></select
+        ></label>
+      </div>
+      <div id="issues"></div>
+    </section>
+  </main>
+  <footer>
+    Keep this dashboard private. Reports may include filenames. Avoid sharing screenshots or the browser
+    launch link. Stop the local server with Ctrl+C.
+  </footer>
+  <script>
+    const key = location.hash.slice(1)
+    history.replaceState(null, '', '/')
+    const byId = (id) => document.getElementById(id)
+    const number = (n) => (n == null ? '—' : n.toLocaleString('en-US'))
+    function size(bytes) {
+      if (bytes == null) return '—'
+      if (bytes < 1024) return number(bytes) + ' B'
+      const unit = bytes >= 1048576 ? 2 : 1
+      return (bytes / 1024 ** unit).toFixed(1) + (unit === 2 ? ' MiB' : ' KiB')
+    }
+    function node(tag, text, name) {
+      const el = document.createElement(tag)
+      if (text != null) el.textContent = text
+      if (name) el.className = name
+      return el
+    }
+    function table(id, headers, rows) {
+      const area = byId(id)
+      if (!rows.length)
+        return area.replaceChildren(node('div', 'No observations in this period.', 'empty'))
+      const table = node('table')
+      const head = table.createTHead().insertRow()
+      headers.forEach((label) => head.append(node('th', label)))
+      const body = table.createTBody()
+      for (const values of rows) {
+        const row = body.insertRow()
+        for (const value of values) row.append(node('td', number(value)))
+      }
+      area.replaceChildren(table)
+    }
+    let data,
+      reports = []
+    function groupUsage() {
+      const group = byId('group')
+      const groups = new Map()
+      for (const row of data.usage) {
+        const key = row[group.value]
+        if (!groups.has(key))
+          groups.set(key, {
+            key,
+            events: 0,
+            builds: 0,
+            failures: 0,
+            downloads: 0,
+            errors: 0,
+            file_events: 0,
+            files: 0,
+            bytes: 0,
+            largest: 0,
+          })
+        const item = groups.get(key)
+        for (const field of ['events', 'builds', 'failures', 'downloads', 'errors', 'file_events'])
+          item[field] += row[field]
+        item.files += row.files
+        item.bytes += row.bytes
+        item.largest = Math.max(item.largest, row.largest)
+      }
+      const average = (n, count) => (count ? Math.round(n / count) : null)
+      table(
+        'usage',
+        [
+          group.selectedOptions[0].textContent,
+          'Events',
+          'Built',
+          'Failed',
+          'Downloads',
+          'Errors',
+          'Avg files',
+          'Avg size',
+          'Largest file',
+        ],
+        [...groups.values()]
+          .sort((a, b) => b.events - a.events)
+          .map((r) => [
+            r.key,
+            r.events,
+            r.builds,
+            r.failures,
+            r.downloads,
+            r.errors,
+            average(r.files, r.file_events),
+            size(average(r.bytes, r.file_events)),
+            size(r.largest),
+          ]),
+      )
+    }
+    function choices(id, values) {
+      const select = byId(id)
+      const old = select.value
+      select.replaceChildren(new Option('All', ''))
+      for (const value of [...new Set(values)].sort()) select.add(new Option(value, value))
+      select.value = values.includes(old) ? old : ''
+    }
+    function showReports() {
+      const matches = reports.filter(
+        (r) =>
+          (!byId('kind').value || r.kind === byId('kind').value) &&
+          (!byId('reason').value || r.reason === byId('reason').value) &&
+          (!byId('version').value || r.release === byId('version').value) &&
+          (!byId('browser').value || r.detail.browser === byId('browser').value),
+      )
+      const open = new Set(
+        [...document.querySelectorAll('#issues details[open]')].map((el) => el.dataset.id),
+      )
+      const list = byId('issues')
+      list.replaceChildren()
+      byId('count').textContent = matches.length + ' of ' + reports.length + ' recent entries'
+      if (!matches.length) list.append(node('div', 'No matching diagnostics.', 'empty'))
+      for (const { id, time, event, reason, release, detail: d } of matches) {
+        const row = node('details')
+        row.dataset.id = id
+        row.open = open.has(String(id))
+        const summary = node('summary')
+        summary.append(
+          node('time', time),
+          node('strong', event + ' / ' + reason, 'warn'),
+          node('span', release, 'release'),
+          node('span', [d.browser, d.major || '', d.os, d.engine].join(' '), 'meta'),
+        )
+        const facts = node('div', null, 'facts')
+        const info = [
+          d.screen + ' · ' + d.width + ' × ' + d.height,
+          d.online ? 'Online' : 'Offline',
+          (d.cores || 'Unknown') + ' cores',
+          d.memory ? d.memory + ' GB memory' : 'Memory unknown',
+          d.count + ' files · ' + size(d.bytes),
+          'Largest ' + size(d.largest),
+          number(d.ms) + ' ms',
+        ]
+        if (d.line) info.push('Line ' + d.line + (d.column ? ', column ' + d.column : ''))
+        info.forEach((value) => facts.append(node('span', value)))
+        row.append(summary, facts)
+        if (d.files?.length) {
+          const names = node('details', null, 'names')
+          const files = node('ul')
+          for (const file of d.files) files.append(node('li', file.name + ' · ' + size(file.bytes)))
+          names.append(node('summary', 'Reveal ' + d.files.length + ' shared filenames'), files)
+          row.append(names)
+        }
+        list.append(row)
+      }
+    }
+    function show(snapshot) {
+      data = snapshot
+      const o = data.overview[0]
+      const total = (field) => data.daily.reduce((sum, day) => sum + day[field], 0)
+      const metrics = [
+        ['Active · 5 min', o.active_5m],
+        ['Browsers · 24h', o.browsers_24h],
+        ['New · 24h', o.new_24h],
+        ['Browsers · 30d', o.browsers_30d],
+        ['Opt-ins · lifetime', o.enrollments],
+        ['Successful builds', total('builds')],
+        ['Failed builds', total('failures')],
+        ['Errors', data.errors.reduce((sum, item) => sum + item.total, 0)],
+      ]
+      byId('metrics').replaceChildren(
+        ...metrics.map(([title, value]) => {
+          const el = node('div', title, 'stat')
+          el.append(node('b', number(value)))
+          return el
+        }),
+      )
+      table(
+        'daily',
+        ['Day', 'Browsers', 'Opens', 'Projects', 'Built', 'Failed', 'Avg build', 'Errors'],
+        data.daily.map((d) => [
+          d.day,
+          d.browsers,
+          d.opens,
+          d.projects,
+          d.builds,
+          d.failures,
+          d.avg_build_ms == null ? '—' : number(d.avg_build_ms) + ' ms',
+          d.errors,
+        ]),
+      )
+      groupUsage()
+      table(
+        'errors',
+        ['Area', 'Reason', 'Errors', 'Last seen (UTC)'],
+        data.errors.map((r) => [r.event, r.reason, r.total, r.latest]),
+      )
+      reports = ['reports', 'recent']
+        .flatMap((kind) => data[kind].map((r) => ({ ...r, kind, detail: JSON.parse(r.detail) })))
+        .sort((a, b) => b.time.localeCompare(a.time))
+      choices(
+        'reason',
+        reports.map((r) => r.reason),
+      )
+      choices(
+        'version',
+        reports.map((r) => r.release),
+      )
+      choices(
+        'browser',
+        reports.map((r) => r.detail.browser),
+      )
+      showReports()
+    }
+    const statusLine = byId('status')
+    const button = byId('refresh')
+    let updated = 0
+    async function refresh() {
+      if (document.hidden || button.disabled) return
+      button.disabled = true
+      statusLine.textContent = 'Reading D1…'
+      try {
+        const response = await fetch('/snapshot', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key },
+          cache: 'no-store',
+          redirect: 'error',
+        })
+        if (!response.ok) throw Error()
+        const snapshot = await response.json()
+        if (document.hidden) return
+        show(snapshot)
+        updated = Date.now()
+        statusLine.textContent = 'Updated ' + new Date(updated).toISOString().slice(11, 19) + ' UTC'
+        statusLine.className = 'good'
+      } catch {
+        statusLine.textContent = 'Refresh failed. Check Wrangler access and retry.'
+        statusLine.className = 'warn'
+      } finally {
+        button.disabled = false
+      }
+    }
+    button.onclick = refresh
+    byId('group').onchange = () => {
+      if (data) groupUsage()
+    }
+    document.querySelectorAll('.filters select').forEach((el) => (el.onchange = showReports))
+    if (/^[a-f0-9]{64}$/.test(key)) {
+      refresh()
+      setInterval(refresh, 60000)
+      document.addEventListener('visibilitychange', () => {
+        if (Date.now() - updated >= 60000) refresh()
+      })
+    } else {
+      statusLine.textContent = 'Restart the local command to open a private session.'
+      button.disabled = true
+    }
+  </script>
+</html>
