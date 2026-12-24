@@ -874,3 +874,167 @@ dialog .specimen {
     background: transparent;
   }
 }
+.shelfTools .selectProjects {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.selectProjects svg {
+  width: 18px;
+  height: 18px;
+}
+.selectProjects[aria-pressed='true'] {
+  color: white;
+  background: #ffffff16;
+}
+.pickProject {
+  position: absolute;
+  left: 6px;
+  width: 33px;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.pickProject svg {
+  width: 19px;
+  height: 19px;
+}
+.gallery .pickProject {
+  left: 6px;
+  top: 6px;
+  background: #090909bf;
+  color: white;
+}
+.scroll:not(.selecting) .pickProject:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .scroll:not(.selecting) .project:hover .pickProject {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .list .project:hover .cover {
+    opacity: 0;
+  }
+}
+.list .project:has(.pickProject:focus-visible) .cover,
+.selecting .list .cover {
+  opacity: 0;
+}
+.selecting :is(.star, .more) {
+  visibility: hidden;
+}
+.list .project[data-picked='true'] {
+  border-radius: 10px;
+  background: #ffffff10;
+}
+.gallery .project[data-picked='true'] .cover {
+  outline: 1.5px solid #eae9e5;
+  outline-offset: -2px;
+}
+.project[data-picked='true'] .pickProject {
+  color: white;
+}
+.batchBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  align-self: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 6px;
+  margin: 10px 0 max(8px, env(safe-area-inset-bottom));
+  border: 1px solid #ffffff20;
+  background: linear-gradient(#212121ed, #171717f2);
+  box-shadow:
+    0 10px 38px #000a,
+    inset 0 1px #ffffff07;
+  border-radius: 22px;
+  animation: slideContent 0.19s var(--ease);
+}
+.batchBar i {
+  height: 16px;
+  width: 1px;
+  background: #ffffff1f;
+  margin: 0 4px;
+}
+.batchBar button {
+  padding: 9px 12px;
+  font-size: 12.5px;
+  border-radius: 16px;
+}
+.batchBar button:first-child {
+  font-variant-numeric: tabular-nums;
+}
+.batchBar button:last-child {
+  padding: 9px;
+}
+.deleteList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  max-height: 28dvh;
+}
+.deleteList li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+}
+.deleteList li svg {
+  color: var(--muted);
+}
+.dialogBody .confirmDelete {
+  background: #b83231;
+  color: white;
+}
+.dialogBody .confirmDelete:hover:not(:disabled) {
+  background: #d2403e;
+}
+@media (max-width: 760px) {
+  .list .pickProject {
+    left: 0;
+  }
+}
+@container (max-width:640px) {
+  .batchBar {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+    padding: 4px;
+  }
+  .batchBar button,
+  .batchBar button:last-child {
+    font-size: 12px;
+    padding: 11px 8px;
+  }
+  .batchBar button:not(:first-child) span {
+    display: none;
+  }
+  .batchBar i {
+    display: none;
+  }
+}
+@container (max-width:325px) {
+  .batchBar button,
+  .batchBar button:last-child {
+    padding-inline: 6px;
+  }
+  .shelfTools select {
+    flex: none;
+  }
+  @supports (appearance: base-select) {
+    .shelfTools select[aria-label='Sort projects'] {
+      font-size: 0;
+      gap: 3px;
+      width: 39px;
+    }
+  }
+}

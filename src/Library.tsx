@@ -1,3 +1,4 @@
+import { useProjectSelection } from './useProjectSelection'
 import { AccountButton, RailHandle } from './Navigation'
 import type { Account } from './main'
 import { Paper } from './Paper'
@@ -5,6 +6,10 @@ import { Actions } from './Actions'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   X,
+  ListChecks,
+  SquareCheck,
+  Square,
+  StarOff,
   Settings2,
   History,
   BookOpen,
@@ -37,7 +42,7 @@ import {
 import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
 import { pack, readImport, flattenRoot } from './archive'
-import { download, persist } from './storage'
+import { download, persist, persistMany } from './storage'
 import { Brand } from './brand/Brand'
 
 const symbols: Record<string, LucideIcon> = {
@@ -53,6 +58,7 @@ const symbols: Record<string, LucideIcon> = {
   'Rename file': Pencil,
   'Rename project': Pencil,
   'Delete project': Trash2,
+  'Delete projects': Trash2,
   'Remove file': Trash2,
   Privacy: ShieldCheck,
   Terms: ScrollText,
@@ -101,6 +107,20 @@ export function Modal({
 export function zipProject(p: Project) {
   download(p.name + '.zip', pack(p.files), 'application/zip')
 }
+async function exportSelection(items: Project[]) {
+  if (items.length === 1) return zipProject(items[0])
+  const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' })
+  try {
+    const bytes = await new Promise<Uint8Array>((resolve, reject) => {
+      worker.onmessage = ({ data }) => (data.error ? reject(Error(data.error)) : resolve(data.bytes))
+      worker.onerror = () => reject(Error('Could not export these projects. Try a smaller selection.'))
+      worker.postMessage(items.map(({ name, files }) => ({ name, files })))
+    })
+    download('Leafset projects.zip', bytes, 'application/zip')
+  } finally {
+    worker.terminate()
+  }
+}
 type LibraryProps = {
   projects: Project[]
   open: (p: Project) => void
@@ -128,14 +148,16 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     () => mark(new Set(projects.filter((p) => localStorage.getItem('star:' + p.id)).map((p) => p.id))),
     [projects],
   )
-  function star(id: string) {
+  function star(ids: string[], add: boolean) {
     const next = new Set(stars)
-    if (next.has(id)) {
-      localStorage.removeItem('star:' + id)
-      next.delete(id)
-    } else {
-      localStorage.setItem('star:' + id, '1')
-      next.add(id)
+    for (const id of ids) {
+      if (add) {
+        localStorage.setItem('star:' + id, '1')
+        next.add(id)
+      } else {
+        localStorage.removeItem('star:' + id)
+        next.delete(id)
+      }
     }
     mark(next)
   }
@@ -155,6 +177,9 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           ? b.created - a.created
           : b.updated - a.updated,
     )
+  const selection = useProjectSelection(shown, busy)
+  const count = selection.items.length
+  const unstar = !!count && selection.items.every((p) => stars.has(p.id))
   function start(d: string) {
     show(d)
     fail('')
@@ -203,17 +228,36 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       open(p)
     })
   }
-  function update(action: 'delete' | 'duplicate' | 'rename', p = selected!) {
+  function batch(action: 'delete' | 'duplicate' | 'export' | 'star', items = selection.items) {
+    if (!items.length) return
     void run(async () => {
-      if (action === 'duplicate')
-        await persist({ ...project(p.name + ' copy', p.files, p.main), engine: p.engine })
-      if (action === 'delete') {
-        await persist(p, true)
-        localStorage.removeItem('cover:' + p.id)
-        localStorage.removeItem('star:' + p.id)
+      if (action === 'export') await exportSelection(items)
+      if (action === 'star')
+        star(
+          items.map((p) => p.id),
+          !unstar,
+        )
+      if (action === 'duplicate') {
+        await persistMany(
+          items.map((p) => ({ ...project(p.name + ' copy', p.files, p.main), engine: p.engine })),
+        )
+        await reload()
       }
-      if (action === 'rename')
-        await persist({ ...p, name: name.trim(), updated: Date.now(), revision: p.revision + 1 })
+      if (action === 'delete') {
+        await persistMany(items, true)
+        for (const p of items) {
+          localStorage.removeItem('cover:' + p.id)
+          localStorage.removeItem('star:' + p.id)
+        }
+        await reload()
+      }
+      selection.reset()
+      start('')
+    })
+  }
+  function renameProject(p: Project) {
+    void run(async () => {
+      await persist({ ...p, name: name.trim(), updated: Date.now(), revision: p.revision + 1 })
       await reload()
       start('')
     })
@@ -278,6 +322,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                   aria-pressed={section === label}
                   title={label}
                   onClick={() => {
+                    selection.reset()
                     navigate(label)
                     filter('')
                   }}
@@ -348,10 +393,23 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                     title="Find a project or file"
                     type="search"
                     value={query}
-                    onChange={(e) => filter(e.target.value)}
+                    onChange={(e) => {
+                      selection.reset()
+                      filter(e.target.value)
+                    }}
                   />
                 </label>
                 <span className="fill" />
+                <button
+                  className="selectProjects"
+                  aria-label="Select projects"
+                  aria-pressed={selection.active}
+                  title="Select projects"
+                  disabled={!shown.length || busy}
+                  onClick={() => (selection.active ? selection.reset() : selection.selectAll(true))}
+                >
+                  <ListChecks />
+                </button>
                 <select value={sort} onChange={(e) => order(e.target.value)} aria-label="Sort projects">
                   {['Last edited', 'Created', 'Name'].map((s) => (
                     <option key={s}>{s}</option>
@@ -374,7 +432,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 </div>
               </div>
             </div>
-            <div className="scroll">
+            <div className={selection.active ? 'scroll selecting' : 'scroll'}>
               {!grid && shown.length > 0 && (
                 <div className="columnHead">
                   <span>Name</span>
@@ -393,8 +451,17 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                       year: 'numeric',
                     })
                   return (
-                    <div key={p.id} className="project">
-                      <button className="openProject" title={p.name} onClick={() => open(p)}>
+                    <div key={p.id} className="project" data-picked={selection.has(p.id)}>
+                      <button
+                        className="openProject"
+                        title={p.name}
+                        aria-pressed={selection.active ? selection.has(p.id) : undefined}
+                        onClick={(e) =>
+                          selection.active || e.ctrlKey || e.metaKey || e.shiftKey
+                            ? selection.toggle(p.id, e.shiftKey)
+                            : open(p)
+                        }
+                      >
                         <div className="cover">
                           {cover ? <img alt="" src={cover} /> : <Paper name="project" title={p.name} />}
                         </div>
@@ -414,11 +481,20 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                         )}
                       </button>
                       <button
+                        className="pickProject"
+                        role="checkbox"
+                        aria-label={'Select ' + p.name}
+                        aria-checked={selection.has(p.id)}
+                        onClick={(e) => selection.toggle(p.id, e.shiftKey)}
+                      >
+                        {selection.has(p.id) ? <SquareCheck /> : <Square />}
+                      </button>
+                      <button
                         className="star"
                         aria-pressed={stars.has(p.id)}
                         title={stars.has(p.id) ? 'Unstar project' : 'Star project'}
                         aria-label={'Star ' + p.name}
-                        onClick={() => star(p.id)}
+                        onClick={() => star([p.id], !stars.has(p.id))}
                       >
                         <Star />
                       </button>
@@ -434,7 +510,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                               rename(p.name)
                             },
                           },
-                          { name: 'Duplicate', icon: <Copy />, run: () => update('duplicate', p) },
+                          { name: 'Duplicate', icon: <Copy />, run: () => batch('duplicate', [p]) },
                           { name: 'Export source ZIP', icon: <Download />, run: () => zipProject(p) },
                           {
                             name: 'Delete',
@@ -466,6 +542,68 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 )}
               </div>
             </div>
+            {selection.active && (
+              <div role="group" className="batchBar" aria-label="Selected projects" aria-busy={busy}>
+                <button
+                  disabled={busy}
+                  onClick={() => selection.selectAll(selection.all)}
+                  aria-label={selection.all ? 'Deselect all' : 'Select all'}
+                  title={selection.all ? 'Deselect all' : 'Select all'}
+                >
+                  {selection.all ? <SquareCheck /> : <Square />}
+                  <span aria-live="polite">
+                    {busy ? 'Working…' : count ? count + ' selected' : 'Select all'}
+                  </span>
+                </button>
+                <i />
+                <button
+                  disabled={busy || !count}
+                  aria-label={unstar ? 'Unstar selected' : 'Star selected'}
+                  title={unstar ? 'Unstar' : 'Star'}
+                  onClick={() => batch('star')}
+                >
+                  {unstar ? <StarOff /> : <Star />}
+                  <span>{unstar ? 'Unstar' : 'Star'}</span>
+                </button>
+                <button
+                  disabled={busy || !count}
+                  aria-label="Duplicate selected"
+                  title="Duplicate"
+                  onClick={() => batch('duplicate')}
+                >
+                  <Copy />
+                  <span>Duplicate</span>
+                </button>
+                <button
+                  disabled={busy || !count}
+                  aria-label="Export selected"
+                  title="Export source ZIPs"
+                  onClick={() => batch('export')}
+                >
+                  <Download />
+                  <span>Export</span>
+                </button>
+                <button
+                  disabled={busy || !count}
+                  aria-label="Delete selected"
+                  title="Delete"
+                  className="danger"
+                  onClick={() => start('Delete projects')}
+                >
+                  <Trash2 />
+                  <span>Delete</span>
+                </button>
+                <i />
+                <button
+                  disabled={busy}
+                  aria-label="Close selection"
+                  title="Close selection"
+                  onClick={selection.reset}
+                >
+                  <X />
+                </button>
+              </div>
+            )}
           </>
         )}
       </main>
@@ -532,19 +670,46 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               <small>Up to 500 files · 48 MB after extraction</small>
             </div>
           )}
-          {dialog === 'Delete project' && (
-            <>
-              <p>Remove {selected?.name} and its local history from this browser?</p>
-              <button className="danger" onClick={() => update('delete')}>
-                Delete permanently
-              </button>
-            </>
-          )}
+          {(dialog === 'Delete projects' || dialog === 'Delete project') &&
+            (() => {
+              const targets = dialog === 'Delete project' ? [selected!] : selection.items
+              return (
+                <>
+                  <p>
+                    Delete{' '}
+                    {targets.length === 1
+                      ? 'this project and its history'
+                      : 'these ' + targets.length + ' projects and their histories'}{' '}
+                    from this browser? This cannot be undone.
+                  </p>
+                  <ul className="deleteList">
+                    {targets.map((p) => (
+                      <li key={p.id}>
+                        <FileText />
+                        {p.name}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="formActions">
+                    <button disabled={busy} onClick={() => start('')}>
+                      Cancel
+                    </button>
+                    <button
+                      disabled={busy}
+                      className="danger confirmDelete"
+                      onClick={() => batch('delete', targets)}
+                    >
+                      Delete permanently
+                    </button>
+                  </div>
+                </>
+              )
+            })()}
           {['New project', 'Rename project', 'Import project'].includes(dialog) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                if (dialog === 'Rename project') update('rename')
+                if (dialog === 'Rename project') renameProject(selected!)
                 else create()
               }}
             >
@@ -593,7 +758,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               </div>
             </form>
           )}
-          {busy && <p>Reading project…</p>}
+          {busy && dialog.startsWith('Import') && <p>Reading project…</p>}
           {error && (
             <p className="danger" role="alert">
               {error}
