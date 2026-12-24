@@ -19,7 +19,7 @@ Rebuild after editing the frontend. Restart the process for changes to `server.m
 
 ## Developer preview
 
-Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/themes.mjs`, `node test/developer.mjs`, `node test/batch.mjs`, `node test/keys.mjs`, `node test/storage.mjs`, `node test/background-backup.mjs`, `node test/sky.mjs`, `node test/transfer.mjs`, `node test/portraits.mjs`, `node test/collaboration.mjs`, `node test/inputs.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
+Run `npm run dev -- --port 5187 --strictPort` and open [Welcome](http://127.0.0.1:5187/?demo=welcome), [Projects](http://127.0.0.1:5187/?demo=projects) or [Editor](http://127.0.0.1:5187/?demo=editor). The preview uses a separate local library, example projects, simulated models and a sample literature result. Imports, exports and compilation are real. Test with `node test/themes.mjs`, `node test/developer.mjs`, `node test/batch.mjs`, `node test/keys.mjs`, `node test/models.mjs`, `node test/storage.mjs`, `node test/background-backup.mjs`, `node test/sky.mjs`, `node test/transfer.mjs`, `node test/portraits.mjs`, `node test/collaboration.mjs`, `node test/inputs.mjs`, `node test/routing.mjs` and `node test/rebuild.mjs`. The preview is available only through Vite development mode.
 
 ## Navigate the workspace
 
@@ -70,9 +70,21 @@ Connect your own provider under **Settings → AI connections**. Choose a model 
 
 Open **Settings → AI routing** to choose where questions, edits and image prompts go. See [provider checks and limits](docs/integrations.md) for the distinction between plan sign-in, built-in browser models and manual handoffs. Type “Humanize this passage” with a passage selected to request a natural-language revision.
 
+## Control your project in Chat
+
+Open **Chat → Workspace actions** or type `/help` in the composer. Direct commands work without a model connection. Try `Zoom in`, `Go to page 2`, `Open main.tex at line 5`, `Show comments`, `Save a checkpoint` or `Create 10 PDFs`. Put file paths with spaces in double quotes.
+
+Choose **Project** in Chat for changes across files. Name the files when possible. Leafset includes the main source or selected passages, relevant excerpts, citations and a compact project summary. Inspect the exact request before sending it. A model can propose one action at a time. Review it in Leafset before it runs, even in Autopilot. Direct navigation runs immediately. Changes to the source are checked with a separate build and can be undone in History. A change by another editor can invalidate a pending proposal.
+
+- **Navigation** includes preview zoom, page jumps, files, panels and project settings.
+- **Editing** includes multi-file replacements, creating, renaming and removing files, changing the main file or compiler, renaming the project and adding comments.
+- **Output** includes builds, auto-build, PDF and source exports, and batches of up to 25 PDFs totaling up to 96 MiB. A numbered batch reuses one build. For different versions, ask for named variants and specify each main file or the passage to replace. Each variant supports one exact replacement. The ZIP is built from temporary copies and leaves the project intact.
+
+Use the model button next to Send to choose a connected provider, model and any available reasoning level for the current task. Leafset shows the model selected for this request. A provider may limit a model after listing it.
+
 ## Local agent access
 
-Choose **Continue locally** and open a project. In **Project settings → Local agent · MCP**, choose **Enable for this project**. Give your trusted Streamable HTTP client the displayed loopback address and the temporary bearer token. The client can list files, read text and propose a replacement for review. Keep the project open. Review and approve edits in Leafset. Disconnect to revoke access.
+Choose **Continue locally** and open a project. In **Project settings → Local agent · MCP**, choose **Enable for this project**. Give your trusted Streamable HTTP client the displayed loopback address and the temporary bearer token. The client can inspect the project, navigate, and propose changes or exports. Choose the model in your MCP client. See [tools and permissions](docs/integrations.md#local-models-and-agents). Keep the project open. Review and approve edits in Leafset. Disconnect to revoke access.
 
 ## Optional ChatGPT edits
 
@@ -84,11 +96,11 @@ Select a passage and click **Edit selection**, or ask for a change to the active
 - **Assisted** starts with a proposed batch you can adjust or reject.
 - **Autopilot** can accept compiled changes within the chosen text. It pauses for review on detected sensitive edits.
 
-Changes must match unique passages. Leafset checks for newly missing or duplicate citation keys, validates the proposed source with a separate build and rejects stale proposals. Restoring the previous checkpoint reverses an applied edit. The checks cannot verify the truth of a claim, catch every LaTeX issue or guarantee layout quality. The model has no tools for browsing, code execution or editing other files. Live account authorization and model output require an eligible account and separate user testing.
+Changes must match unique passages. Leafset checks for newly missing or duplicate citation keys, validates the proposed source with a separate build and rejects stale proposals. Restoring the previous checkpoint reverses an applied edit. The checks cannot verify the truth of a claim, catch every LaTeX issue or guarantee layout quality. Source edits stay within the active file or selection. Chat actions are limited to the open project and cannot run arbitrary code or access credentials. Live account authorization and model output require an eligible account and separate user testing.
 
-The model list comes from the connected account. The usage link opens ChatGPT because the integration supplies no exact plan balance. **Chat** is read-only. Choose the preview PDF, source or a general question. PDF mode extracts selectable text locally from up to 32 pages or 48,000 characters, whichever comes first. Long questions about a document use up to 12,000 characters of primary excerpts. Review the text and recent conversation before sending. General questions can include recent conversation. Start a new thread to clear that context. Conversations live until you leave the workspace. Dictation and image transcription require local browser support and installed models. Drawing traces work without an AI model.
+The model list comes from the connected account. The usage link opens ChatGPT because the integration supplies no exact plan balance. In **Chat**, choose the preview PDF, source, project or a general question. General mode gives the model conversation history only and disables model actions. PDF mode extracts selectable text locally from up to 32 pages or 48,000 characters, whichever comes first. Long questions about a document use up to 12,000 characters of primary excerpts. Review the text and recent conversation before sending. General questions can include recent conversation. Start a new thread to clear that context. Conversations live until you leave the workspace. Dictation and image transcription require local browser support and installed models. Drawing traces work without an AI model.
 
-Two-way storage sync, project-wide AI writes and job matching are deferred. Use the custom Leafset text alone, with a write-on entrance on the welcome screen and a still version in the workspace. Keep the interface free of a separate emblem or mascot. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
+Two-way storage sync and job matching are deferred. Use the custom Leafset text alone, with a write-on entrance on the welcome screen and a still version in the workspace. Keep the interface free of a separate emblem or mascot. This is a private local pilot. Review the DevKit noncommercial license, the TeXlyre BusyTeX AGPL license and bundled assets before considering distribution.
 
 ## Check a build
 
@@ -100,6 +112,7 @@ node server.mjs --check-store
 node test/branding.mjs
 node test/localAccounts.mjs
 node test/agent.mjs
+node test/actions.mjs
 node test/interface.mjs
 node test/browser.mjs
 ```
