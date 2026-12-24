@@ -86,13 +86,23 @@ try {
   assert.match(await text.innerText(), /afternoon peak/)
   await page.locator('.diff input').last().uncheck()
   await rendered('Untitled document')
+  await page.setViewportSize({ width: 320, height: 700 })
+  assert.ok(await page.locator('.proposal > .row').evaluate((row) => row.scrollWidth <= row.clientWidth))
   await click('Preview selected')
+  await click('PDF')
   await rendered('Sampling at Noon')
+  assert.ok(
+    await label.evaluate(
+      (el) => el.getBoundingClientRect().height < 32 && el.scrollWidth <= el.clientWidth,
+    ),
+  )
   assert.match(await text.innerText(), /Start writing here/)
   const preview = await download('Export PDF')
   assert.match(preview.name, / - preview\.pdf$/)
   assert.notDeepEqual(preview.bytes, originalPdf.bytes)
   assert.equal(await label.innerText(), 'Preview of edit')
+  await click('Source')
+  await page.setViewportSize({ width: 1440, height: 900 })
   assert.equal(await source(), original)
   await click('Apply 1')
   await page.locator('.proposal').waitFor({ state: 'hidden' })

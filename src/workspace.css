@@ -497,10 +497,7 @@
     gap: 3px;
   }
   .tools .result {
-    max-width: 66px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
+    white-space: nowrap;
   }
   .tools:has(select) .result {
     order: 3;
