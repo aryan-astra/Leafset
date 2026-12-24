@@ -1,7 +1,20 @@
+import { localCommand } from './commands'
+import type { ProjectActions } from './ProjectActions'
+import {
+  Command,
+  ZoomIn,
+  FolderOpen,
+  Files,
+  Layers,
+  Link2,
+  HardDriveDownload,
+  MessageSquare,
+} from 'lucide-react'
 import { AlignLeft, Radical, Feather, ArrowUpRight, MessagesSquare } from 'lucide-react'
 import {
   classify,
   connectionLabel,
+  linkModelName,
   isLocalProvider,
   writingRequest,
   onDevice,
@@ -10,6 +23,7 @@ import {
   type App,
 } from './routing'
 import { refreshConnectionStatus } from './Connections'
+import { ModelPicker } from './ModelPicker'
 import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
 import { present } from './inline'
@@ -36,6 +50,8 @@ import { diagnostic, type Output } from './compile'
 
 type Request = {
   credential?: string
+  effort?: string
+  workspace?: boolean
   route: Route
   image?: boolean
   proseOnly?: boolean
@@ -49,11 +65,15 @@ type Request = {
   file: string
   request: string
   target: string
-  context: Partial<ReturnType<typeof contextFor>> & { conversation: Threads['recent'] }
+  context: Partial<ReturnType<typeof contextFor>> & {
+    workspace?: Record<string, unknown>
+    conversation: Threads['recent']
+  }
   base: Project
 }
 type Proposal = Review & { job: Request }
 type Props = {
+  controls: ProjectActions
   editSource: () => void
   pdf?: Uint8Array
   pdfName: string
@@ -73,6 +93,7 @@ type Props = {
   busy: boolean
 }
 export function Assistant({
+  controls,
   editSource,
   pdf,
   pdfName,
@@ -91,11 +112,13 @@ export function Assistant({
   current,
   busy,
 }: Props) {
+  const [guide, showGuide] = useState(false)
   const [scope, setScope] = useState('Document')
   const [reading, preparing] = useState(false)
   const pending = chat.current.pending
   const pdfMode = chatting && !!pdf && scope === 'Document'
-  const sourceMode = !chatting || scope === 'Source' || (scope === 'Document' && !pdf)
+  const sourceMode =
+    !chatting || scope === 'Project' || scope === 'Source' || (scope === 'Document' && !pdf)
   const [mode, choose] = useState('Assisted')
   const {
     ask,
@@ -105,6 +128,9 @@ export function Assistant({
     route = account.rules[task]
   const link = account.links.find((l) => route === 'Key:' + l.provider)
   const keyed = route.startsWith('Key:')
+  const command = localCommand(question)
+  const workspace = chatting && scope !== 'General'
+  const effort = link?.effort ?? (route === 'Connected' ? account.effort : undefined)
   const [note, reply] = useState('')
   const [proposal, review] = useState<Proposal>()
   const [job, confirm] = useState<Request>()
@@ -145,6 +171,18 @@ export function Assistant({
   }, [p.files])
   async function start() {
     if (reading || pending || !question.trim()) return
+    if (command) {
+      reply('')
+      chat.askQuestion('Workspace', question, async (signal) =>
+        controls.request(command, 'local', current(), signal),
+      )
+      return
+    }
+    if (/^\/(?:help|commands)?$/i.test(question.trim())) {
+      ask('')
+      showGuide(true)
+      return
+    }
     if (task === 'Illustration') {
       confirm({
         image: true,
@@ -186,9 +224,11 @@ export function Assistant({
         confirm({
           route,
           credential: link?.credential,
+          effort,
+          workspace,
           model: link?.model ?? account.model?.slug ?? '',
           display: link
-            ? link.provider + ' · ' + link.model
+            ? link.provider + ' · ' + linkModelName(link)
             : route === 'Connected'
               ? account.model!.displayName
               : route === 'Browser'
@@ -203,7 +243,7 @@ export function Assistant({
           to: 0,
           target: passages(result.text, question),
           request: chatting ? question : writingRequest(question),
-          context: { conversation: chat.recent },
+          context: { conversation: chat.recent, workspace: workspace ? controls.state() : undefined },
         })
       } catch (e) {
         reply((e as Error).message)
@@ -212,8 +252,9 @@ export function Assistant({
       }
       return
     }
-    const src = textOf(p.files, file)
-    const selection = view.current?.state.selection.main
+    const targetFile = chatting && scope === 'Project' ? p.main : file
+    const src = textOf(p.files, targetFile)
+    const selection = chatting && scope === 'Project' ? undefined : view.current?.state.selection.main
     // CodeMirror counts one character per line break, even in Windows source files.
     const offset = (position: number) => {
       if (!src.includes('\r\n')) return position
@@ -239,9 +280,11 @@ export function Assistant({
       partial: target !== original,
       route,
       credential: link?.credential,
+      effort,
+      workspace,
       model: link?.model ?? account.model?.slug ?? '',
       display: link
-        ? link.provider + ' · ' + link.model
+        ? link.provider + ' · ' + linkModelName(link)
         : route === 'Connected'
           ? account.model!.displayName
           : route === 'Browser'
@@ -249,12 +292,16 @@ export function Assistant({
             : route,
       base: p,
       source: src,
-      file,
+      file: targetFile,
       from,
       to,
       target,
       request: chatting ? question : writingRequest(question),
-      context: { ...contextFor(p.files, file, question, original, from), conversation: chat.recent },
+      context: {
+        ...contextFor(p.files, targetFile, question, target, from),
+        conversation: chat.recent,
+        workspace: workspace ? controls.state() : undefined,
+      },
     })
     allow(false)
     reply('')
@@ -310,6 +357,8 @@ export function Assistant({
         {
           model: j.model,
           credential: j.credential,
+          effort: j.effort,
+          workspace: j.workspace,
           file: j.file,
           request,
           target: j.target,
@@ -327,11 +376,22 @@ export function Assistant({
     if (j.readOnly) {
       chat.askQuestion(j.file, j.request, async (signal) => {
         const { text } = manual
-          ? { text: JSON.stringify({ note: manual, edits: [] }) }
+          ? {
+              text:
+                j.workspace && /^(?:\x60\x60\x60(?:json)?\s*)?\{/.test(manual)
+                  ? manual
+                  : JSON.stringify({ note: manual, edits: [] }),
+            }
           : j.route === 'Browser'
             ? await onDevice(j, signal)
             : await sendRequest('ask', j, j.request, signal)
+        signal.throwIfAborted()
         const result = parseReview(text, j.target)
+        if (j.workspace && result.action !== undefined) {
+          if (result.edits.length) throw Error('Request one workspace action at a time.')
+          ensure(j, signal)
+          return controls.request(result.action, 'model', j.base, signal)
+        }
         if (result.edits.length)
           throw Error('This response suggested edits. Open the source tab to request changes.')
         return result.note
@@ -496,9 +556,51 @@ export function Assistant({
                   <ArrowUpRight />
                 </button>
               ))}
+              <button onClick={() => showGuide(true)}>
+                <Command />
+                <span>Workspace actions</span>
+                <ArrowUpRight />
+              </button>
             </div>
           </div>
         )}
+      {guide && (
+        <Modal title="Workspace actions" close={() => showGuide(false)}>
+          <p>
+            Try a command in Chat or the source editor. These examples run locally, even without a model.
+          </p>
+          <div className="choices">
+            {(
+              [
+                [ZoomIn, 'Zoom to 150%'],
+                [Files, 'Create 10 PDFs'],
+                [Layers, 'Build PDF'],
+                [FolderOpen, 'Open ' + p.main],
+                [HardDriveDownload, 'Export source ZIP'],
+                [MessageSquare, 'Show comments'],
+                [Link2, 'Open MCP'],
+              ] as const
+            ).map(([Icon, text]) => (
+              <button
+                key={text}
+                onClick={() => {
+                  showGuide(false)
+                  ask(text)
+                  requestAnimationFrame(() => prompt.current?.focus())
+                }}
+              >
+                <Icon />
+                {text}
+                <ArrowUpRight />
+              </button>
+            ))}
+          </div>
+          <small>
+            For custom requests, select Project in Chat. A connected model can propose edits across files
+            or named PDF versions. Review each action before it runs.
+          </small>
+        </Modal>
+      )}
       <div className="composer">
         {sourceMode && selection > 0 && <small>{selection} characters selected</small>}
         <textarea
@@ -559,6 +661,7 @@ export function Assistant({
             >
               <option value="Document">{pdf ? 'PDF' : 'Document'}</option>
               {pdf && <option value="Source">Source</option>}
+              <option value="Project">Project</option>
               <option value="General">General</option>
             </select>
           ) : (
@@ -605,46 +708,10 @@ export function Assistant({
             </>
           ) : (
             <>
-              {route !== 'Connected' ? (
-                <button
-                  className="provider"
-                  title={
-                    link ? [connectionLabel(link), link.model].filter(Boolean).join(' · ') : 'AI routing'
-                  }
-                  onClick={keyed ? () => account.connections(route.slice(4), p) : account.settings}
-                >
-                  {keyed
-                    ? (link && connectionLabel(link) === 'Connected' ? '' : 'Connect ') + route.slice(4)
-                    : route === 'Browser'
-                      ? 'On device'
-                      : route}
-                </button>
-              ) : account.session.sharing && account.model ? (
-                <select
-                  className="modelPicker"
-                  aria-label="ChatGPT model"
-                  value={account.model.slug}
-                  disabled={!!working}
-                  onChange={(e) => account.select(e.target.value)}
-                >
-                  {account.models.map((m) => (
-                    <option key={m.slug} value={m.slug}>
-                      {m.displayName}
-                    </option>
-                  ))}
-                </select>
+              {command ? (
+                <small className="localCommand">Local</small>
               ) : (
-                <button
-                  className="provider"
-                  disabled={account.loading}
-                  onClick={account.session.sharing ? account.settings : account.connect}
-                >
-                  {account.loading
-                    ? 'Loading…'
-                    : account.session.sharing
-                      ? 'Choose model'
-                      : 'Connect ChatGPT'}
-                </button>
+                <ModelPicker account={account} task={task} project={p} />
               )}
               <button
                 className="send primary"
@@ -658,7 +725,8 @@ export function Assistant({
           )}
         </div>
       </div>
-      {route === 'Connected' &&
+      {!command &&
+        route === 'Connected' &&
         account.session.sharing &&
         (demo ? (
           <div className="usage">Developer preview · Simulated AI</div>
@@ -691,7 +759,9 @@ export function Assistant({
         job && (
           <Modal title="Review what you share" close={() => confirm(undefined)}>
             <p>
-              {job.display} · {job.readOnly ? 'Read only' : mode} · {job.file} ·{' '}
+              {job.display}
+              {job.effort ? ' · ' + job.effort : ''} ·{' '}
+              {job.workspace ? 'Chat' : job.readOnly ? 'Read only' : mode} · {job.file} ·{' '}
               {job.target.length.toLocaleString()} characters
             </p>
             {job.readOnly ? (
@@ -699,7 +769,9 @@ export function Assistant({
                 {job.partial
                   ? 'The request includes selected excerpts. For PDFs, Leafset searches the first 32 pages or 48,000 characters. '
                   : ''}
-                Chat can answer questions. Open a source tab to make changes.
+                {job.workspace
+                  ? 'Includes the project outline, file names and workspace state. Review proposed actions before they run.'
+                  : 'General chat includes conversation history only.'}
               </p>
             ) : (
               <p>
