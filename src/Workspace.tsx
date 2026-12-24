@@ -158,6 +158,7 @@ export default function Workspace({
         switchPanel('PDF')
         expand(v === 'expand' && !mobile())
       } else if (v === 'files' || v === 'hide files') toggle(v === 'files')
+      else if (v === 'ai connections') account.connections(undefined, latest.current)
       else if (v === 'comments' || v === 'collaborate')
         showCollaboration(v === 'comments' ? 'Comments' : 'Collaborate')
       else

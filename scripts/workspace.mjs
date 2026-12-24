@@ -4,7 +4,7 @@ const operations = {
   page: 'value positive PDF page number',
   open_file: 'file, optional line',
   panel:
-    'value "source", "pdf", "chat", "files", "hide files", "expand", "split", "references", "history", "comments", "collaborate", "settings", "build log" or "agent"',
+    'value "source", "pdf", "chat", "files", "hide files", "expand", "split", "references", "history", "comments", "collaborate", "settings", "build log", "ai connections" or "agent"',
   build: 'compile the current project',
   auto_build: 'value true or false',
   checkpoint: 'save local history',

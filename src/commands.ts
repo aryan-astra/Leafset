@@ -17,6 +17,7 @@ export const panels = [
   'settings',
   'build log',
   'agent',
+  'ai connections',
 ] as const
 type Panel = (typeof panels)[number]
 export type ViewAction =
@@ -254,6 +255,7 @@ export function actionLabel(a: Action) {
     case 'open_file':
       return 'Open ' + a.file + (a.line ? ' at line ' + a.line : '')
     case 'panel':
+      if (a.value === 'ai connections') return 'Open AI connections'
       return a.value === 'hide files' ? 'Hide files' : 'Show ' + a.value
     case 'build':
       return 'Build PDF'

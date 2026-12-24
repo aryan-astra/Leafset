@@ -19,6 +19,7 @@ test('Whole commands stay local, while questions and quoted commands stay questi
       'Rename notes.tex to "Draft notes.tex"',
       { type: 'rename_file', file: 'notes.tex', name: 'Draft notes.tex' },
     ],
+    ['Open "notes.tex" at line 1', { type: 'open_file', file: 'notes.tex', line: 1 }],
     ['Open notes.tex at line 1', { type: 'open_file', file: 'notes.tex', line: 1 }],
     ['show files', { type: 'panel', value: 'files' }],
     ['Go to page 2', { type: 'page', value: 2 }],
@@ -38,6 +39,11 @@ test('Whole commands stay local, while questions and quoted commands stay questi
     'How can I create 2 PDFs?',
   ])
     assert.equal(localCommand(q), undefined)
+})
+test('Open a main file with spaces using the command guide syntax', () => {
+  const main = 'Research Draft.tex'
+  const doc = project('Demo', { [main]: 'First line' }, main)
+  assert.equal(parseAction(doc, localCommand('Open "' + main + '"')).file, main)
 })
 test('Reject unexpected fields, invalid scope and ambiguous operations', () => {
   for (const value of [

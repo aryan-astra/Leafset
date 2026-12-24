@@ -7,6 +7,7 @@ import {
   Files,
   Layers,
   Link2,
+  Plug,
   HardDriveDownload,
   MessageSquare,
 } from 'lucide-react'
@@ -587,10 +588,11 @@ export function Assistant({
                 [ZoomIn, 'Zoom to 150%'],
                 [Files, 'Create 10 PDFs'],
                 [Layers, 'Build PDF'],
-                [FolderOpen, 'Open ' + p.main],
+                [FolderOpen, 'Open ' + (/\s/.test(p.main) ? '"' + p.main + '"' : p.main)],
                 [HardDriveDownload, 'Export source ZIP'],
                 [MessageSquare, 'Show comments'],
                 [Link2, 'Open MCP'],
+                [Plug, 'Open AI connections'],
               ] as const
             ).map(([Icon, text]) => (
               <button
