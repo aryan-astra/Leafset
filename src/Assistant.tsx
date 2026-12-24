@@ -842,17 +842,23 @@ export function Assistant({
               </pre>
             </details>
             <p>
-              {job.route === 'Browser'
-                ? 'Runs locally with your installed browser model.'
-                : demo
-                  ? 'This preview uses a sample response. No sign-in required.'
-                  : isLocalProvider(job.route.slice(4))
-                    ? 'One request goes to ' + job.route.slice(4) + ' on this computer.'
-                    : job.credential
-                      ? 'One request goes to ' +
-                        job.route.slice(4) +
-                        '. Your provider may charge for usage.'
-                      : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
+              {job.route === 'Browser' ? (
+                'Runs locally with your installed browser model.'
+              ) : demo ? (
+                'This preview uses a sample response. No sign-in required.'
+              ) : isLocalProvider(job.route.slice(4)) ? (
+                'One request goes to ' + job.route.slice(4) + ' on this computer.'
+              ) : job.credential ? (
+                'One request goes to ' + job.route.slice(4) + '. Your provider may charge for usage.'
+              ) : (
+                <>
+                  Only the reviewed text goes to ChatGPT. In{' '}
+                  <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                    Connected App Limits
+                  </a>
+                  , enable Leafset and save. Choose 100% for full plan access or set a lower cap.
+                </>
+              )}
             </p>
             <label className="row">
               <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
