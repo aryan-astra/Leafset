@@ -18,17 +18,53 @@ try {
   const click = (name) => p.getByRole('button', { name, exact: true }).last().click()
   await p.goto(host + '/?demo=welcome')
   await p.getByText('Open developer preview').waitFor()
-  const ink = () =>
+  await p.waitForFunction(() => document.querySelector('.sky canvas:last-child')?.width >= innerWidth)
+  const sky = p.locator('.sky canvas').last()
+  const layout = async () =>
     p.evaluate(() => {
-      const c = document.querySelector('canvas')
-      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean)
+      const el = document.querySelector('.sky canvas'),
+        c = el.getContext('2d')
+      const pixels = c.getImageData(0, 0, el.width, el.height).data
+      let start = 0,
+        neutral = 0,
+        cool = 0,
+        far = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        const x = ((i / 4) % el.width) / el.width,
+          y = i / pixels.length
+        if (x < 0.3 && y < 0.4 && pixels[i + 2] > 24) start++
+        if (x > 0.62 && y > 0.6 && pixels[i] > 14) neutral++
+        if (x > 0.64 && pixels[i + 2] > pixels[i] + 5) cool++
+        if (x > 0.9 && pixels[i + 2] > 5) far++
+      }
+      return { start, neutral, cool, far }
     })
-  assert.equal(await ink(), false)
-  await p.mouse.move(1300, 300)
-  await p.waitForTimeout(220)
-  assert.equal(await ink(), true)
-  await p.waitForTimeout(1600)
-  assert.equal(await ink(), false)
+  const sample = await layout()
+  assert(sample.start > 100 && sample.neutral > 100)
+  assert.equal(sample.far + sample.cool, 0)
+  const sampleStars = () =>
+    sky.evaluate((c) =>
+      Array.from(c.getContext('2d').getImageData(205, 191, 24, 24).data).reduce((a, b) => a + b, 0),
+    )
+  const before = await sampleStars()
+  await p.mouse.move(217, 203)
+  await p.waitForFunction(
+    (initial) => {
+      const c = document.querySelector('.sky canvas:last-child')
+      const pixels = c.getContext('2d').getImageData(205, 191, 24, 24).data
+      return pixels.reduce((a, b) => a + b, 0) > initial + 4000
+    },
+    before,
+    { timeout: 4500 },
+  )
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.waitForTimeout(450)
+  const frozen = await sampleStars()
+  await p.mouse.move(208, 189)
+  await p.waitForTimeout(300)
+  assert.equal(await sampleStars(), frozen)
+  assert.deepEqual(await layout(), sample)
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
   await click('Open developer preview')
   await p.locator('.list .project').first().waitFor()
   const offsets = await p.evaluate(() =>

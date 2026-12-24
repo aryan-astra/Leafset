@@ -48,7 +48,7 @@ try {
       ),
       false,
     )
-    await p.waitForFunction(() => document.querySelector('.sky canvas')?.width >= innerWidth)
+    await p.waitForFunction(() => document.querySelector('.sky canvas:last-child')?.width >= innerWidth)
     const frame = await art.boundingBox()
     assert.ok(frame.width >= width && frame.height >= p.viewportSize().height)
     await p.mouse.move(width - 2, 4)
