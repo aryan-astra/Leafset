@@ -28,38 +28,43 @@ try {
   await p.bringToFront()
   await click('Settings')
   await change()
-  assert.deepEqual(await choices.evaluateAll((buttons) => buttons.map((button) => button.title)), [
-    'Orbits',
-    'Phyllotaxis',
-    'Lissajous',
-    'Harmonics',
-    'Contours',
-    'Spirals',
-  ])
+  const names = () => choices.evaluateAll((buttons) => buttons.map((button) => button.title))
+  assert.equal(new Set(await names()).size, 6)
   assert.equal(await p.locator('.portraitGrid button[aria-pressed=true]').count(), 1)
-  const grid = () => choices.evaluateAll((buttons) => buttons.map((b) => b.innerHTML))
-  const first = await grid()
-  await click('Shuffle')
-  const next = await grid()
-  assert.notDeepEqual(first, next)
+  const outlines = () =>
+    choices.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const geometry = button.querySelector('.avatar svg > g').cloneNode(true)
+        for (const node of [geometry, ...geometry.querySelectorAll('*')]) {
+          for (const attr of ['fill', 'stroke', 'transform']) node.removeAttribute(attr)
+        }
+        return geometry.outerHTML
+      }),
+    )
   const colors = async () =>
     choices.evaluateAll((buttons) => buttons.map((b) => b.querySelector('circle').getAttribute('fill')))
-  let recent = await colors()
-  for (let i = 0; i < 4; i++) {
+  let recent = await names()
+  let palette = await colors()
+  const allNames = new Set(recent)
+  const art = new Set(await outlines())
+  for (let i = 0; i < 12; i++) {
     await click('Shuffle')
+    const families = await names()
     const ink = await colors()
-    assert.ok(ink.every((value, j) => value !== recent[j]))
-    recent = ink
+    assert.equal(new Set(families).size, 6)
+    assert.equal(new Set(ink).size, 6)
+    assert.ok(families.every((family) => !recent.includes(family)))
+    assert.ok(ink.every((value, j) => value !== palette[j]))
+    for (const family of families) allNames.add(family)
+    for (const outline of await outlines()) {
+      assert.ok(!art.has(outline), 'Previously seen geometry, excluding rotation and color')
+      art.add(outline)
+    }
+    recent = families
+    palette = ink
   }
+  assert.ok(allNames.size >= 15)
   assert.equal(await portrait(p), original)
-  assert.equal(
-    new Set(
-      await choices.evaluateAll((buttons) =>
-        buttons.map((b) => b.querySelector('circle').getAttribute('fill')),
-      ),
-    ).size,
-    6,
-  )
   for (const width of [1280, 390, 320]) {
     await p.setViewportSize({ width, height: width === 320 ? 620 : 780 })
     await p.waitForTimeout(300)
@@ -79,7 +84,7 @@ try {
       await p.locator('dialog').screenshot({ path: '.cache/avatar-' + width + '.png' })
     assert.equal(issues, false, String(width))
   }
-  await click('Contours')
+  await choices.first().click()
   const saved = await portrait(p)
   assert.equal(saved, await p.locator('.portraitToggle .avatar').innerHTML())
   assert.notEqual(saved, original)
@@ -101,13 +106,13 @@ try {
   await p.locator('.cm-content').waitFor()
   await click('Settings')
   await change()
-  await click('Spirals')
+  await p.locator('.portraitGrid button[aria-pressed=false]').first().click()
   await click('Close')
   assert.equal(await p.locator('.cm-content').count(), 1)
-  assert.equal((await p.locator('.accountButton .avatar path').count()) >= 3, true)
+  assert.notEqual(await portrait(p), original)
   assert.deepEqual(errors, [])
   console.log(
-    'Six portrait families, unique inks, Shuffle, sidebar sync, reload, restore, narrow layout and editor identity passed',
+    'Varied portrait geometry, Shuffle, sidebar sync, reload, restore, narrow layout and editor identity passed',
   )
 } finally {
   await b.close()

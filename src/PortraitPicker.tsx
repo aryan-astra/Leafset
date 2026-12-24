@@ -1,13 +1,19 @@
 import { useRef, useState } from 'react'
 import { ChevronDown, Shuffle } from 'lucide-react'
-import { Portrait, portraitName, portraitOptions } from './Portrait'
+import { Portrait } from './Portrait'
+import { portraitName, portraitOptions } from './portraitSeeds'
 import { usePortrait } from './usePortrait'
 import type { Session } from './main'
 
 export function PortraitPicker({ session }: { session: Session }) {
   const { seed, original, choose } = usePortrait(session)
   const [options, show] = useState<number[]>()
+  const recent = useRef<number[]>([])
   const trigger = useRef<HTMLButtonElement>(null)
+  function refresh(current?: number) {
+    recent.current = portraitOptions(current, recent.current)
+    show(recent.current)
+  }
   function apply(next: number) {
     choose(next)
     show(undefined)
@@ -21,7 +27,7 @@ export function PortraitPicker({ session }: { session: Session }) {
         className="portraitToggle"
         aria-label="Change profile picture"
         aria-expanded={!!options}
-        onClick={() => show(options ? undefined : portraitOptions(seed))}
+        onClick={() => (options ? show(undefined) : refresh(seed))}
       >
         <Portrait seed={seed} />
         <span className="fill">
@@ -53,7 +59,7 @@ export function PortraitPicker({ session }: { session: Session }) {
               </button>
             )}
             <span className="fill" />
-            <button type="button" onClick={() => show(portraitOptions(undefined, options))}>
+            <button type="button" onClick={() => refresh()}>
               <Shuffle />
               Shuffle
             </button>

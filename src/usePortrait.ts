@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { Session } from './main'
 import { demo } from './mode'
+import { storedPortrait } from './portraitSeeds'
 
 const scope = demo ? 'leafset.demoPortrait' : 'leafset.portrait'
 function localSeed() {
@@ -25,7 +26,9 @@ export function usePortrait(session: Session) {
   const profile = session.status === 'connected' ? session.avatarSeed : undefined
   const original = (salt ^ (profile ?? 0)) >>> 0
   const key = scope + '.' + (profile === undefined ? 'local' : original.toString(36))
-  const seed = useSyncExternalStore(subscribe, () => Number(localStorage.getItem(key) ?? original) >>> 0)
+  const seed = useSyncExternalStore(subscribe, () =>
+    storedPortrait(Number(localStorage.getItem(key) ?? original)),
+  )
   function choose(next: number) {
     if (next === original) localStorage.removeItem(key)
     else localStorage.setItem(key, String(next))
