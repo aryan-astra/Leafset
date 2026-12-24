@@ -168,8 +168,6 @@ Synthetic workspace
     .selectOption('Browser')
   await page.keyboard.press('Escape')
   await send('What is a table?')
-  await dialog.getByRole('checkbox').check()
-  await click('Run locally')
   await page.getByText('Synthetic local answer', { exact: true }).waitFor()
   await click('Settings')
   await openStorage()

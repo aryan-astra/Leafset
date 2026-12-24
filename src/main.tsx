@@ -472,8 +472,9 @@ function App() {
                 Connecting opens OpenAI’s sign-in page. No API key is required.
               </p>
               <p>
-                Windows protects the saved connection on this computer. Disconnect in Settings. You can
-                review what each edit sends before sharing it.
+                Windows protects the saved connection on this computer. Send shares your message and
+                relevant document context. Use Preview request to inspect it first. Disconnect in
+                Settings.
               </p>
               <p>
                 After connecting, open{' '}

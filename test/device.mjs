@@ -93,8 +93,7 @@ const approve = async (buttonName, accept = 'Allow connection') => {
 async function send(name, model) {
   await page.getByLabel('Message Leafset').fill('Explain this paper')
   await click('Send message')
-  await page.locator('dialog input[type=checkbox]').check()
-  await click('Send to ' + name)
+  assert.equal(await page.locator('dialog[open]').count(), 0)
   await page.getByText('Answer from ' + model, { exact: true }).waitFor()
 }
 try {

@@ -369,7 +369,7 @@ export function Connections({
       <p>
         {demo
           ? 'Preview connections use sample replies. Keys stay disabled here.'
-          : 'Connect your API account or a local model server. Keys stay in local server memory and expire after an hour of inactivity.'}
+          : 'Send shares your prompt and relevant context with the selected provider. Its usage rates apply. Keys stay in local server memory and expire after an hour of inactivity.'}
       </p>
       <label>
         Provider

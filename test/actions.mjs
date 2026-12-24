@@ -21,8 +21,7 @@ let proposal
 async function request(q, action) {
   proposal = action
   await send(q)
-  await page.locator('dialog input[type=checkbox]').check()
-  await click('Send to ChatGPT')
+  assert.equal(await page.getByRole('dialog', { name: 'Review what you share' }).count(), 0)
 }
 const zip = async () => {
   const result = page.waitForEvent('download', { timeout: 100000 })
@@ -96,8 +95,7 @@ try {
   assert.ok(copies.every((pdf) => Buffer.compare(pdf, copies[0]) === 0))
   assert.equal(sent.length, 0)
   await send('Rewrite the opening sentence.')
-  await page.locator('dialog input[type=checkbox]').check()
-  await click('Send to ChatGPT')
+  assert.equal(await page.getByRole('dialog', { name: 'Review what you share' }).count(), 0)
   await page.locator('.proposal ins', { hasText: 'A revised introduction.' }).waitFor({ timeout: 85000 })
   const edit = sent.pop()
   assert.equal(edit.file, 'main.tex')

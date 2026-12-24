@@ -17,7 +17,6 @@ import {
   requestsEdit,
   connectionLabel,
   linkModelName,
-  isLocalProvider,
   writingRequest,
   onDevice,
   packagePrompt,
@@ -145,7 +144,6 @@ export function Assistant({
   const [proposal, review] = useState<Proposal>()
   const [job, confirm] = useState<Request>()
   const [working, status] = useState('')
-  const [allowed, allow] = useState(false)
   const [checked, toggle] = useState<number[]>([])
   const abort = useRef<AbortController | null>(null)
   const cache = useRef<{ text: string; out: Output } | null>(null)
@@ -179,8 +177,15 @@ export function Assistant({
       reply('The source changed. Ask again using the current version.')
     }
   }, [p.files])
-  async function start() {
-    if (reading || pending || !question.trim()) return
+  const direct = route === 'Connected' || route === 'Browser' || keyed
+  const canPreview = direct && !command && task !== 'Illustration' && !question.trim().startsWith('/')
+  async function start(previewOnly = false) {
+    if (reading || pending || working || proposal || !question.trim()) return
+    if (previewOnly && !canPreview) return
+    const dispatch = (request: Request) => {
+      if (previewOnly || !direct) confirm(request)
+      else send(request)
+    }
     if (command) {
       reply('')
       chat.askQuestion('Workspace', question, async (signal) =>
@@ -224,14 +229,16 @@ export function Assistant({
       return
     }
     if (chatting && !sourceMode) {
-      allow(false)
       reply('')
       preparing(true)
+      const controller = new AbortController()
+      abort.current = controller
       try {
         const result = pdfMode
           ? await (await import('./Pdf')).readPdf(pdf!)
           : { text: '', partial: false }
-        confirm({
+        if (controller.signal.aborted) return
+        dispatch({
           route,
           credential: link?.credential,
           effort,
@@ -258,6 +265,7 @@ export function Assistant({
       } catch (e) {
         reply((e as Error).message)
       } finally {
+        if (abort.current === controller) abort.current = null
         preparing(false)
       }
       return
@@ -292,7 +300,7 @@ export function Assistant({
       context.workspace = controls.state()
       delete context.outline
     }
-    confirm({
+    dispatch({
       readOnly: !editing,
       proseOnly: editing && writingRequest(question) !== question,
       partial: target !== original,
@@ -317,7 +325,6 @@ export function Assistant({
       request: editing ? writingRequest(question) : question,
       context,
     })
-    allow(false)
     reply('')
   }
   function ensure(j: Request, signal: AbortSignal) {
@@ -759,7 +766,7 @@ export function Assistant({
               <button
                 className="send primary"
                 aria-label="Send message"
-                onClick={start}
+                onClick={() => void start()}
                 disabled={reading || (editing && busy) || !!proposal || !question.trim()}
               >
                 <ArrowUp />
@@ -768,20 +775,46 @@ export function Assistant({
           )}
         </div>
       </div>
-      {route === 'Connected' &&
-        account.session.sharing &&
-        (command ? (
-          <div className="usage">Runs on this device</div>
-        ) : demo ? (
-          <div className="usage">Developer preview · Simulated AI</div>
-        ) : (
-          <div className="usage">
-            Using ChatGPT plan{' '}
-            <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-              Manage usage ↗
-            </a>
-          </div>
-        ))}
+      {direct && (
+        <div className="usage">
+          {command ? (
+            'Runs on this device'
+          ) : (
+            <>
+              {canPreview && (
+                <button
+                  type="button"
+                  className="previewRequest"
+                  disabled={
+                    !question.trim() ||
+                    !!pending ||
+                    !!working ||
+                    reading ||
+                    !!proposal ||
+                    (editing && busy)
+                  }
+                  onClick={() => void start(true)}
+                  title="Preview the message and document context before sending"
+                >
+                  Preview request
+                </button>
+              )}
+              {demo ? (
+                <span>Simulated AI</span>
+              ) : route === 'Connected' && account.session.sharing ? (
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href="https://chatgpt.com/settings/usage"
+                  title="Using ChatGPT plan · Manage usage"
+                >
+                  Manage usage ↗
+                </a>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
       {job && !job.credential && job.route !== 'Browser' && job.route !== 'Connected' ? (
         <Modal title={'Use ' + job.route} close={() => confirm(undefined)}>
           <Handoff
@@ -841,38 +874,7 @@ export function Assistant({
                 {job.request + '\n\n' + job.target + '\n\n' + JSON.stringify(job.context, null, 2)}
               </pre>
             </details>
-            <p>
-              {job.route === 'Browser' ? (
-                'Runs locally with your installed browser model.'
-              ) : demo ? (
-                'This preview uses a sample response. No sign-in required.'
-              ) : isLocalProvider(job.route.slice(4)) ? (
-                'One request goes to ' + job.route.slice(4) + ' on this computer.'
-              ) : job.credential ? (
-                'One request goes to ' + job.route.slice(4) + '. Your provider may charge for usage.'
-              ) : (
-                <>
-                  Only the reviewed text goes to ChatGPT. In{' '}
-                  <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
-                    Connected App Limits
-                  </a>
-                  , enable Leafset and save. Choose 100% for full plan access or set a lower cap.
-                </>
-              )}
-            </p>
-            <label className="row">
-              <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
-              {job.route === 'Browser'
-                ? 'Use the local model for this request.'
-                : demo
-                  ? 'Preview this request locally. No content will be sent.'
-                  : isLocalProvider(job.route.slice(4))
-                    ? 'Use my local model server for this request.'
-                    : job.credential
-                      ? 'Use my API account for this request.'
-                      : 'I checked my plan allowance and disabled extra credit use.'}
-            </label>
-            <button className="primary submit" disabled={!allowed} onClick={() => send(job)}>
+            <button className="primary submit" onClick={() => send(job)}>
               {job.route === 'Browser'
                 ? 'Run locally'
                 : demo

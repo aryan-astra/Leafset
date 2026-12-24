@@ -33,7 +33,7 @@ try {
   for (const name of ['Gemini', 'Claude']) {
     if (name === 'Claude') await click('Toggle conversation')
     await p.getByLabel('Message Leafset').fill('Explain the example')
-    await click('Send message')
+    await click('Preview request')
     await p
       .getByText(name + ' · preview-text', { exact: false })
       .first()
@@ -149,10 +149,7 @@ try {
   await press('Toggle conversation')
   await local.getByLabel('Message Leafset').fill('Explain this example')
   await press('Send message')
-  await local.getByText('Use my local model server for this request.').waitFor()
-  assert.equal(asks, 0)
-  await local.locator('dialog input[type=checkbox]').check()
-  await press('Send to Ollama')
+  assert.equal(await local.locator('dialog[open]').count(), 0)
   await local.getByText('Local smoke-test answer.', { exact: true }).waitFor()
   assert.equal(asks, 1)
   await press('Settings')

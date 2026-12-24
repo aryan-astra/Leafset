@@ -205,9 +205,10 @@ export function Policies({ privacy }: { privacy: boolean }) {
             </p>
             <h2>Model providers and agents</h2>
             <p>
-              Review each request before sending it to a model. The selected service receives the
-              displayed text and instructions. Check your provider’s retention and usage policies. In the
-              web edition, you can also copy the prompt and share it yourself.
+              Send or Enter shares your message and relevant document excerpts, filenames and recent
+              conversation with the selected provider. Use Preview request to inspect the context first.
+              Check your provider’s retention and usage policies. In the web edition, you can also copy
+              the prompt and share it yourself.
             </p>
             <p>
               You can pair a web tab with Leafset on this computer. Approve each type of access in the
