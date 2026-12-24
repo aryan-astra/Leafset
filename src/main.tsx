@@ -1,5 +1,5 @@
 import { StoragePanel, type Destination } from './StoragePanel'
-import { Connections } from './Connections'
+import { Connections, useConnections, LinkStatus } from './Connections'
 import { KeyRound, ChevronRight } from 'lucide-react'
 import { savedRules, type Rules, type Link } from './routing'
 import { RouteSettings } from './RouteSettings'
@@ -164,7 +164,7 @@ function App() {
     show('Storage')
   }
   const [rules, assign] = useState(savedRules)
-  const [links, update] = useState<Link[]>([])
+  const [links, update] = useConnections()
   const [preferred, prefer] = useState('')
   const connections = (provider = '', current?: Project) => {
     if (current) capture(current)
@@ -345,6 +345,7 @@ function App() {
               <button className="setting" onClick={() => connections()}>
                 <KeyRound />
                 <span className="fill">AI connections</span>
+                <LinkStatus links={links} />
                 <ChevronRight />
               </button>
               <RouteSettings rules={rules} save={save} links={links} />

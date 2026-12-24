@@ -80,6 +80,8 @@ async function api(route, data, signal) {
   if (
     [
       'add-key',
+      'check-key',
+      'restore-links',
       'start-auth',
       'stop-auth',
       'auth-result',
