@@ -16,6 +16,7 @@ function render(
   stars: HTMLCanvasElement,
   orbit: Orbit,
   texture: ReturnType<typeof rasterize>,
+  clicks: Nova[],
 ) {
   const { width, height, density, cx, cy, rx, ry, end } = orbit
   const lane = distance(orbit),
@@ -31,11 +32,14 @@ function render(
   stars.height = Math.round(height * scale)
   const dust = stars.getContext('2d')!
   dust.scale(scale, scale)
-  // Bake the fine-grained dust once, then advect two overlapping exposures
-  // along the same ellipse. Reset each exposure only at zero opacity.
+  // Keep a fog-only plate for the area where the cursor displaces the particulate dust.
   const plate = document.createElement('canvas')
+  const fog = document.createElement('canvas')
   plate.width = cols
   plate.height = rows
+  fog.width = cols
+  fog.height = rows
+  fog.getContext('2d')!.putImageData(image, 0, 0)
   const gas = plate.getContext('2d')!
   gas.putImageData(image, 0, 0)
   gas.fillStyle = '#fbf3e6'
@@ -43,18 +47,80 @@ function render(
     gas.globalAlpha = star.light
     gas.fillRect(star.x * density, star.y * density, star.size * density, star.size * density)
   }
+  const focus = Math.min(119, width * 0.22)
+  const cell = 96
+  const dustGrid = new Map<number, Map<number, Star[]>>()
+  for (const point of points) {
+    const i = Math.floor(point.x / cell),
+      j = Math.floor(point.y / cell)
+    let column = dustGrid.get(i)
+    if (!column) dustGrid.set(i, (column = new Map()))
+    let bucket = column.get(j)
+    if (!bucket) column.set(j, (bucket = []))
+    bucket.push(point)
+  }
   const mask = context.createLinearGradient((end - width * 0.155) * density, 0, end * density, 0)
   mask.addColorStop(0, '#000')
   mask.addColorStop(1, 'transparent')
-  function exposure(progress: number, alpha: number) {
+  function exposure(progress: number, alpha: number, pointer: Pointer) {
     if (alpha <= 0) return
+    const angle = progress * 0.196
+    function drawPlate(source: HTMLCanvasElement) {
+      context.save()
+      context.globalAlpha = alpha
+      context.translate(cx * density, cy * density)
+      context.scale(rx, ry)
+      context.rotate(angle)
+      context.scale(1 / rx, 1 / ry)
+      context.drawImage(source, -cx * density, -cy * density)
+      context.restore()
+    }
+    if (pointer.weight < 0.004) {
+      drawPlate(plate)
+      return
+    }
+    const area = new Path2D()
+    area.arc(pointer.x * density, pointer.y * density, focus * density, 0, Math.PI * 2)
+    const outside = new Path2D(area)
+    outside.rect(0, 0, canvas.width, canvas.height)
     context.save()
-    context.globalAlpha = alpha
-    context.translate(cx * density, cy * density)
-    context.scale(rx, ry)
-    context.rotate(progress * 0.196)
-    context.scale(1 / rx, 1 / ry)
-    context.drawImage(plate, -cx * density, -cy * density)
+    context.clip(outside, 'evenodd')
+    drawPlate(plate)
+    context.restore()
+    context.save()
+    context.clip(area)
+    drawPlate(fog)
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle)
+    const dx = pointer.x - cx,
+      dy = pointer.y - cy
+    const h = rx / ry,
+      v = ry / rx
+    const fromX = cx + dx * cos + dy * h * sin
+    const fromY = cy - dx * v * sin + dy * cos
+    const reach = (focus + 2) * Math.max(h, v)
+    context.fillStyle = '#fbf3e6'
+    for (let i = Math.floor((fromX - reach) / cell); i <= Math.floor((fromX + reach) / cell); i++) {
+      for (let j = Math.floor((fromY - reach) / cell); j <= Math.floor((fromY + reach) / cell); j++) {
+        for (const star of dustGrid.get(i)?.get(j) ?? []) {
+          const sx = star.x - cx,
+            sy = star.y - cy
+          const x = cx + sx * cos - sy * h * sin
+          const y = cy + sx * v * sin + sy * cos
+          const dx = x - pointer.x,
+            dy = y - pointer.y
+          if (dx * dx + dy * dy > (focus + 2) ** 2) continue
+          const offset = push(dx, dy, focus, pointer.weight)
+          context.globalAlpha = alpha * star.light
+          context.fillRect(
+            (x + dx * offset) * density,
+            (y + dy * offset) * density,
+            star.size * density,
+            star.size * density,
+          )
+        }
+      }
+    }
     context.restore()
   }
   const sky: Star[] = []
@@ -80,8 +146,8 @@ function render(
     const weight = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase)
     context.clearRect(0, 0, canvas.width, canvas.height)
     context.globalCompositeOperation = 'lighter'
-    exposure(phase, weight)
-    exposure((phase + 0.5) % 1, 1 - weight)
+    exposure(phase, weight, pointer)
+    exposure((phase + 0.5) % 1, 1 - weight, pointer)
     context.globalCompositeOperation = 'destination-in'
     context.fillStyle = mask
     context.fillRect(0, 0, canvas.width, canvas.height)
@@ -93,11 +159,9 @@ function render(
       const y = (star.y - ((seconds * (1.5 + size * 2.7)) % height) + height) % height
       const dx = x - pointer.x,
         dy = y - pointer.y
-      const depth = pointer.weight * Math.max(0, 1 - (dx * dx + dy * dy) / 28000) ** 2
       const twinkle = 0.86 + 0.14 * Math.sin(seconds * (0.4 + size * 0.3) + phase)
-      dust.globalAlpha = light * twinkle * Math.min(1, Math.min(y, height - y) / 20) * (1 + 0.18 * depth)
-      // Less than three pixels of displacement, even for the nearest stars.
-      const offset = 0.022 * depth * size
+      dust.globalAlpha = light * twinkle * Math.min(1, Math.min(y, height - y) / 20)
+      const offset = push(dx, dy, focus, pointer.weight)
       const left = x + dx * offset,
         top = y + dy * offset
       if (size < 1.25) dust.fillRect(left, top, size, size)
@@ -119,45 +183,68 @@ function render(
       const x = cx - rx * Math.cos(angle),
         y = cy + ry * Math.sin(angle)
       const radius = Math.min(width * 0.11, height * 0.09) * (big ? 0.92 : 0.28 + embers() * 0.28)
-      bursts.push(new Nova(x, y, seconds, radius, big, embers))
+      bursts.push(new Nova(x, y, seconds, radius, big ? 'major' : 'minor', embers))
       index++
       next = seconds + 3.9 + embers() * 2.1
     }
     for (let i = bursts.length - 1; i >= 0; i--) {
       if (!bursts[i].paint(dust, seconds)) bursts.splice(i, 1)
     }
+    if (seconds) {
+      const now = performance.now() / 1000
+      for (let i = clicks.length - 1; i >= 0; i--) {
+        if (!clicks[i].paint(dust, now)) clicks.splice(i, 1)
+      }
+    }
   }
 }
 type Pointer = { x: number; y: number; weight: number }
+
+function push(x: number, y: number, radius: number, weight: number) {
+  const distanceSquared = x * x + y * y
+  if (!weight || distanceSquared >= radius * radius) return 0
+  const distance = Math.sqrt(distanceSquared)
+  return (weight * radius * 0.27 * fade(1 - distance / radius)) / Math.max(1, distance)
+}
 
 // A short blue-white peak and a much slower, asymmetric envelope of cooling dust.
 // The plume is synthesized once per event. Its fragments expand and fade together.
 class Nova {
   plume = document.createElement('canvas')
+  private lifetime: number
+  private tilt: number
+  private asymmetry: number
   constructor(
     private x: number,
     private y: number,
     private born: number,
     private radius: number,
-    private big: boolean,
+    private kind: 'major' | 'minor' | 'click',
     rng: () => number,
   ) {
-    const side = 144
+    const click = kind === 'click'
+    this.lifetime = click ? 1.75 + 0.55 * rng() : kind === 'major' ? 5.3 : 3.5
+    this.tilt = click ? rng() * Math.PI * 2 : 0
+    this.asymmetry = click ? rng() * 0.25 : 0
+    const side = click ? 86 : 144
+    const half = side / 2
     this.plume.width = this.plume.height = side
     const ctx = this.plume.getContext('2d')!
     const pixels = ctx.createImageData(side, side)
     const offset = rng() * 183
+    const shell = click ? 0.44 + 0.17 * rng() : 0.58
+    const heat = click ? 0.78 + 0.44 * rng() : 1
     for (let i = 0; i < side * side; i++) {
-      const u = ((i % side) - 72) / 72,
-        v = (Math.floor(i / side) - 72) / 72
+      const u = ((i % side) - half) / half,
+        v = (Math.floor(i / side) - half) / half
       const r = Math.hypot(u, v)
       if (r > 1) continue
       const w = clouds(3 * u + offset, 3 * v)
       const d = r + w * 0.21
-      const edge = Math.exp(-Math.abs(d - 0.58) * 15)
+      const edge = Math.exp(-Math.abs(d - shell + this.asymmetry * u) * 15)
       const brightness =
         Math.max(0, 0.62 + clouds(6 * u + w, 6 * v + offset)) * (1 - fade((r - 0.66) / 0.34))
-      const warm = fade((d - 0.34) * 3)
+      const warm = fade((d - 0.34) * 3 * heat)
       pixels.data[i * 4] = 151 + warm * 104
       pixels.data[i * 4 + 1] = 195 - warm * 13
       pixels.data[i * 4 + 2] = 255 - warm * 127
@@ -167,16 +254,32 @@ class Nova {
   }
   paint(ctx: CanvasRenderingContext2D, seconds: number) {
     const age = seconds - this.born
-    const t = age / (this.big ? 5.3 : 3.5)
+    const click = this.kind === 'click'
+    const big = this.kind === 'major'
+    const t = age / this.lifetime
     if (t > 1) return false
     const x = this.x,
-      y = this.y - age * 5
-    const peak = fade(age / 0.36) * Math.exp(-Math.max(0, age - 0.36) * (this.big ? 1.28 : 2.15))
-    const width = this.radius * (0.05 + 0.95 * Math.pow(t, 0.59))
+      y = this.y - age * (click ? 1.8 : 5)
+    const ignition = click ? 0.13 : 0.36
+    const peak =
+      fade(age / ignition) * Math.exp(-Math.max(0, age - ignition) * (click ? 5.8 : big ? 1.28 : 2.15))
+    const width = this.radius * (0.05 + 0.95 * Math.pow(Math.max(0, t), 0.59))
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = fade(age / 0.58) * (1 - fade((t - 0.12) / 0.88)) * (this.big ? 0.74 : 0.5)
-    ctx.drawImage(this.plume, x - width, y - width, width * 2, width * 2)
+    ctx.globalAlpha =
+      fade(age / (click ? 0.27 : 0.58)) *
+      (1 - fade((t - 0.12) / 0.88)) *
+      (click ? 0.84 : big ? 0.74 : 0.5)
+    if (click) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(this.tilt)
+      ctx.scale(1, 1 - this.asymmetry)
+      ctx.drawImage(this.plume, -width, -width, width * 2, width * 2)
+      ctx.restore()
+    } else {
+      ctx.drawImage(this.plume, x - width, y - width, width * 2, width * 2)
+    }
     const glowSize = this.radius * (0.26 + 0.72 * peak)
     const glow = ctx.createRadialGradient(x, y, 0, x, y, glowSize)
     glow.addColorStop(0, '#fff')
@@ -199,6 +302,8 @@ export function Sky() {
       [sky, stars] = root.querySelectorAll('canvas')
     const title = root.parentElement!.querySelector('h1')!
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    const clicks: Nova[] = []
+    const impacts = generator(Math.floor(Math.random() * 2 ** 32))
     const pointer = { x: 0, y: 0, weight: 0 }
     const target = { ...pointer }
     let worker: Worker | undefined,
@@ -211,6 +316,7 @@ export function Sky() {
     function animate(now: number) {
       if (document.hidden || !draw) return
       if (reduced.matches) {
+        clicks.length = 0
         clock = 0
         draw(0, { x: 0, y: 0, weight: 0 })
         return
@@ -218,10 +324,10 @@ export function Sky() {
       const dt = now - last
       if (dt >= 1000 / 36) {
         clock += Math.min(90, dt) / 1000
-        const ease = 1 - Math.exp(-dt / 210)
-        pointer.x = mix(pointer.x, target.x, ease)
-        pointer.y = mix(pointer.y, target.y, ease)
-        pointer.weight = mix(pointer.weight, target.weight, ease)
+        const follow = 1 - Math.exp(-dt / 38)
+        pointer.x = mix(pointer.x, target.x, follow)
+        pointer.y = mix(pointer.y, target.y, follow)
+        pointer.weight = mix(pointer.weight, target.weight, 1 - Math.exp(-dt / 130))
         draw(clock, pointer)
         last = now
       }
@@ -249,7 +355,7 @@ export function Sky() {
         function ready(data: ReturnType<typeof rasterize>) {
           if (layout !== key) return
           stopWorker()
-          draw = render(sky, stars, orbit, data)
+          draw = render(sky, stars, orbit, data, clicks)
           clock = 0
           resume()
           root.classList.add('lit')
@@ -265,9 +371,10 @@ export function Sky() {
       })
     }
     function move(e: PointerEvent) {
-      if (reduced.matches) return
-      target.x = e.clientX
-      target.y = e.clientY
+      if (reduced.matches || e.pointerType === 'touch') return
+      const box = root.getBoundingClientRect()
+      target.x = e.clientX - box.left
+      target.y = e.clientY - box.top
       if (!pointer.weight) {
         pointer.x = target.x
         pointer.y = target.y
@@ -277,10 +384,27 @@ export function Sky() {
     function leave() {
       target.weight = 0
     }
+    function click(e: MouseEvent) {
+      if (reduced.matches || e.detail === 0) return
+      const box = root.getBoundingClientRect()
+      const radius = Math.min(47, box.width * 0.099) * (0.68 + 0.32 * impacts())
+      if (clicks.length === 10) clicks.shift()
+      clicks.push(
+        new Nova(
+          e.clientX - box.left,
+          e.clientY - box.top,
+          performance.now() / 1000,
+          radius,
+          'click',
+          impacts,
+        ),
+      )
+    }
     const observer = new ResizeObserver(resize)
     observer.observe(root)
     observer.observe(title)
     window.addEventListener('pointermove', move, { passive: true })
+    document.addEventListener('click', click, { capture: true, passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
     window.addEventListener('blur', leave)
     document.addEventListener('visibilitychange', resume)
@@ -292,6 +416,7 @@ export function Sky() {
       observer.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
+      document.removeEventListener('click', click, true)
       document.documentElement.removeEventListener('pointerleave', leave)
       window.removeEventListener('blur', leave)
       document.removeEventListener('visibilitychange', resume)
