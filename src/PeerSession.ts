@@ -5,6 +5,7 @@ export abstract class PeerSession {
   constructor(
     readonly hosting: boolean,
     private channel: string,
+    private iceServers: RTCIceServer[] = [],
   ) {}
   protected abstract onFailure(): void
   protected abstract attach(peer: RTCDataChannel): void
@@ -16,14 +17,24 @@ export abstract class PeerSession {
   }
   async pair(invitation?: string) {
     if (this.closed) throw Error()
-    const pc = new RTCPeerConnection({ iceServers: [] })
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers })
     this.connections.add(pc)
     this.pending = pc
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-        this.onFailure()
+    let timer: ReturnType<typeof setTimeout>
+    function failed() {
+      if (pc.connectionState !== 'closed' && pc.connectionState !== 'connected') {
         pc.close()
+        failure()
       }
+    }
+    const failure = () => {
+      if (!this.closed) this.onFailure()
+    }
+    pc.onconnectionstatechange = () => {
+      clearTimeout(timer)
+      if (pc.connectionState === 'failed') failed()
+      if (pc.connectionState === 'disconnected' || pc.connectionState === 'connecting')
+        timer = setTimeout(failed, 15000)
     }
     if (this.hosting) {
       this.attach(pc.createDataChannel(this.channel))
@@ -43,7 +54,7 @@ export abstract class PeerSession {
     }
     if (pc.iceGatheringState !== 'complete')
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 4000)
+        const timer = setTimeout(resolve, this.iceServers.length ? 10000 : 4000)
         pc.onicegatheringstatechange = () => {
           if (pc.iceGatheringState === 'complete') {
             clearTimeout(timer)
@@ -51,7 +62,9 @@ export abstract class PeerSession {
           }
         }
       })
-    return btoa(pc.localDescription!.sdp)
+    if (this.closed || !pc.localDescription?.sdp.includes('a=candidate:'))
+      throw Error('No usable network candidates. Check your network settings.')
+    return btoa(pc.localDescription.sdp)
   }
   async approve(code: string) {
     if (!this.pending || !this.hosting) throw Error()
