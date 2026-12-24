@@ -1,6 +1,6 @@
 import { savedRules, type Rules } from './routing'
 import { RouteSettings } from './RouteSettings'
-import { PageTurn } from './PreviewArt'
+import { PageOrbit } from './PreviewArt'
 import { demo } from './mode'
 import { Sky } from './Sky'
 import { useState, useEffect, lazy, Suspense } from 'react'
@@ -160,7 +160,7 @@ function App() {
         <Suspense
           fallback={
             <div className="center opening" role="status">
-              <PageTurn />
+              <PageOrbit />
               Opening project…
             </div>
           }

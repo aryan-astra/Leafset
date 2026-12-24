@@ -1,17 +1,37 @@
-export function PageTurn() {
+export function PageOrbit() {
   return (
-    <span className="pageTurn" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-    </span>
+    <svg className="pageOrbit" viewBox="0 0 120 120" aria-hidden="true">
+      {Array.from({ length: 7 }, (_, i) => (
+        <g
+          key={i}
+          transform={`rotate(${(360 * i) / 7} 60 60)`}
+          opacity={0.15 + 0.85 * ((i + 1) / 7) ** 2}
+        >
+          <rect
+            x="48"
+            y="4"
+            width="24"
+            height="31"
+            rx="2.5"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            fill="#fff"
+          />
+          <path
+            d="M53 11h9m-9 5h14m-14 4h14m-14 4h14m-14 4h8"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth="1.45"
+          />
+        </g>
+      ))}
+    </svg>
   )
 }
 // An engraved stack of pages with a family of plotted curves.
 export function PreviewArt({ busy }: { busy: boolean }) {
-  if (busy) return <PageTurn />
+  if (busy) return <PageOrbit />
   return (
     <svg className="previewArt" viewBox="0 0 200 160" fill="none" aria-hidden="true">
       <g stroke="currentColor" strokeWidth=".8">
