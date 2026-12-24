@@ -1,3 +1,4 @@
+import { Donate } from './Support'
 import { Settings } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Account } from './main'
@@ -9,16 +10,19 @@ export function AccountButton({ account }: { account: Account }) {
   const online = account.session.status === 'connected'
   const { seed } = usePortrait(account.session)
   return (
-    <button
-      className="accountButton"
-      aria-label="Settings"
-      title="Account and settings"
-      onClick={account.settings}
-    >
-      <Portrait seed={seed} />
-      <span className="identity">{demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}</span>
-      <Settings />
-    </button>
+    <div className="profileLine">
+      <button
+        className="accountButton"
+        aria-label="Settings"
+        title="Account and settings"
+        onClick={account.settings}
+      >
+        <Portrait seed={seed} />
+        <span className="identity">{demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}</span>
+        <Settings />
+      </button>
+      <Donate compact />
+    </div>
   )
 }
 const limit = (n: number) => Math.max(176, Math.min(336, Math.round(n)))

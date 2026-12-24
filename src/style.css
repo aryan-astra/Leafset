@@ -409,12 +409,12 @@ footer {
   flex: none;
   min-width: 0;
 }
-.panes .accountButton,
-.library header .accountButton {
+.panes .profileLine,
+.library header .profileLine {
   margin-top: 8px;
 }
-.panes .accountButton::before,
-.library header .accountButton::before {
+.panes .profileLine::before,
+.library header .profileLine::before {
   content: '';
   position: absolute;
   inset: -8px 6px auto;
@@ -452,7 +452,7 @@ footer {
   .library .accountButton > svg {
     display: none;
   }
-  .library header .accountButton::before {
+  .library header .profileLine::before {
     display: none;
   }
   .library header .accountButton {

@@ -1,0 +1,187 @@
+.welcomeLinks,
+.welcomeLinks nav,
+.profileLine,
+.policy nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.welcomeLinks nav {
+  gap: 22px;
+}
+.welcomeLinks nav a,
+.donate,
+.policy a,
+.welcome footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+.welcomeLinks nav a,
+.unpublished {
+  font: 500 13px var(--sans);
+}
+.unpublished {
+  color: var(--muted);
+  cursor: help;
+}
+.donate,
+.welcomeLinks nav .donate {
+  color: #ffe9d2;
+  border: 1px solid #ffd8ae38;
+  background: linear-gradient(115deg, #efa36c14, #fdedd909);
+  box-shadow: inset 0 1px #fff1;
+  min-height: 36px;
+  border-radius: 30px;
+  padding: 0 14px 0 12px;
+  gap: 8px;
+  transition:
+    background-color 0.24s,
+    border-color 0.24s,
+    transform 0.2s var(--ease);
+}
+.donate:hover,
+.welcomeLinks nav .donate:hover {
+  background-color: #f8b67718;
+  border-color: #ffd9ad78;
+}
+.donate:active {
+  transform: scale(0.95);
+}
+.donate .steamCup,
+.panes aside .donate .steamCup {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+.profileLine {
+  flex: none;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 8px;
+  position: relative;
+}
+.profileLine .donate.compact {
+  width: 33px;
+  min-height: 33px;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+}
+.profileLine .accountButton {
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+  padding-inline: 4px;
+}
+.profileLine .identity {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 850px) {
+  .library .profileLine {
+    margin: 0;
+    gap: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .welcomeLinks nav {
+    gap: 12px;
+  }
+  .welcomeLinks nav .donate {
+    padding-inline: 10px;
+    min-height: 34px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .welcomeLinks nav .unpublished {
+    font-size: 11.5px;
+  }
+  .welcomeLinks .leafset {
+    font-size: 33px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .steamCup g path {
+    animation: steam 3.4s ease-in-out infinite;
+  }
+  .steamCup g path:nth-child(2) {
+    animation-delay: -1.8s;
+  }
+  .steamCup g path:nth-child(3) {
+    animation-delay: -2.6s;
+  }
+  .donate:hover .steamCup {
+    animation: tiltCup 0.68s var(--ease);
+  }
+}
+@keyframes steam {
+  0%,
+  100% {
+    transform: translateY(1px);
+    opacity: 0.25;
+  }
+  42% {
+    opacity: 1;
+  }
+  72% {
+    transform: translateY(-1.4px);
+    opacity: 0.45;
+  }
+}
+@keyframes tiltCup {
+  40% {
+    transform: rotate(-11deg) translateY(-1px);
+  }
+  70% {
+    transform: rotate(4deg);
+  }
+}
+.welcome footer a {
+  padding: 7px 10px;
+}
+.welcome footer a:hover,
+.policy a:hover {
+  color: #fff;
+}
+.policy {
+  height: 100dvh;
+  overflow: auto;
+  font: 15px/1.75 var(--sans);
+  color: #b6b6b5;
+  background: #090909;
+  padding: 28px clamp(20px, 5vw, 74px);
+}
+.policy nav {
+  margin: auto;
+  max-width: 1150px;
+  font-size: 13px;
+}
+.policy article {
+  max-width: 650px;
+  margin: clamp(50px, 9vh, 120px) auto 80px;
+}
+.policy h1 {
+  font:
+    500 clamp(44px, 5vw, 64px)/1.2 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  color: #fff6ea;
+  margin: 0 0 26px;
+}
+.policy h2 {
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  font-size: 19px;
+  margin: 32px 0 10px;
+}
+.policy p {
+  margin: 0 0 16px;
+}
+.policy article > a {
+  color: var(--accent);
+  margin-top: 28px;
+}

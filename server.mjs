@@ -199,7 +199,7 @@ export const server = createServer(async (req, res) => {
   }
   const navigation =
     req.method === 'GET' &&
-    (url === '/' || url === '/index.html') &&
+    ['/', '/index.html', '/privacy', '/terms'].includes(url) &&
     req.headers['sec-fetch-mode'] === 'navigate' &&
     req.headers['sec-fetch-dest'] === 'document'
   if (req.headers.host !== host || (req.headers['sec-fetch-site'] === 'cross-site' && !navigation))
@@ -241,7 +241,7 @@ export const server = createServer(async (req, res) => {
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return deny()
   let file
-  if (url === '/' || url === '/index.html') {
+  if (['/', '/index.html', '/privacy', '/terms'].includes(url)) {
     res.setHeader('Set-Cookie', 'leafset=' + session + '; HttpOnly; SameSite=Strict; Path=/')
     file = 'dist/index.html'
   } else if (/^\/assets\/[\w.-]+$/.test(url)) file = 'dist' + url

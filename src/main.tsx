@@ -29,7 +29,7 @@ import { library } from './storage'
 import type { Project } from './project'
 import { Library, Modal } from './Library'
 import './style.css'
-import { Brand } from './brand/Brand'
+import { WelcomeLinks, Policies } from './Support'
 
 const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean; avatarSeed?: number }
@@ -230,7 +230,7 @@ function App() {
       ) : (
         <main className="welcome screen">
           <Sky />
-          <Brand write />
+          <WelcomeLinks />
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>
             <p>A LaTeX workspace for papers and resumes.</p>
@@ -251,9 +251,9 @@ function App() {
             </button>
           </div>
           <footer className="row">
-            <button onClick={() => show('Privacy')}>Privacy</button>
+            <a href="/privacy">Privacy</a>
             <span>·</span>
-            <button onClick={() => show('Terms')}>Terms</button>
+            <a href="/terms">Terms</a>
           </footer>
         </main>
       )}
@@ -298,22 +298,6 @@ function App() {
                 else show('Settings')
               }}
             />
-          )}
-          {dialog === 'Privacy' && (
-            <p>
-              This browser stores your projects. Export a ZIP before clearing site data. Compilation
-              stays on this device. Your chosen model provider receives only the request you approve.
-              Searching a catalog sends your query to that service. Pairing shares one file and its
-              comments with connected editors. Saving a copy shares project files with the destination
-              you choose.
-            </p>
-          )}
-          {dialog === 'Terms' && (
-            <p>
-              This is a local experimental build. Keep backup copies. Check generated content, facts,
-              citations and layout before submitting your work. Your provider’s plan limits and terms
-              apply when you use AI.
-            </p>
           )}
           {dialog === 'Settings' && (
             <div className="preferences">
@@ -466,4 +450,10 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  ['/privacy', '/terms'].includes(location.pathname) ? (
+    <Policies privacy={location.pathname === '/privacy'} />
+  ) : (
+    <App />
+  ),
+)
