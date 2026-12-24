@@ -1,9 +1,67 @@
-import { ArrowUpRight, ArrowLeft } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, ArrowLeft, Star } from 'lucide-react'
 import { Brand } from './brand/Brand'
 import './support.css'
-const url = import.meta.env.VITE_LEAFSET_REPOSITORY
-const repo =
-  typeof url === 'string' && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(url) ? url : undefined
+const repo = import.meta.env.VITE_LEAFSET_REPOSITORY
+function Repository() {
+  const [stars, setStars] = useState<number>()
+  useEffect(() => {
+    const controller = new AbortController()
+    async function refresh() {
+      if (document.hidden) return
+      try {
+        const response = await fetch('/api/repository', { signal: controller.signal })
+        if (!response.ok) return
+        const data = await response.json()
+        if (
+          repo === 'https://github.com/' + data.slug &&
+          Number.isSafeInteger(data.stars) &&
+          data.stars >= 0
+        )
+          setStars(data.stars)
+      } catch {
+        // The repository link stays usable if the public count is unavailable.
+      }
+    }
+    void refresh()
+    const timer = setInterval(refresh, 600000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      clearInterval(timer)
+      controller.abort()
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  const count = stars?.toLocaleString('en-US')
+  return (
+    <a
+      className="repository"
+      href={repo}
+      target="_blank"
+      rel="noreferrer"
+      title="Star Leafset on GitHub"
+      aria-label={
+        count === undefined
+          ? 'Leafset on GitHub'
+          : `Leafset on GitHub, ${count} ${stars === 1 ? 'star' : 'stars'}`
+      }
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+        <path
+          fillRule="evenodd"
+          d="M12 1C5.93 1 1 5.93 1 12c0 4.87 3.16 9 7.52 10.45.55.1.75-.24.75-.53v-2.05c-3.06.67-3.7-1.29-3.7-1.29-.5-1.27-1.22-1.61-1.22-1.61-1-.68.08-.67.08-.67 1.11.08 1.69 1.14 1.69 1.14.98 1.69 2.58 1.2 3.21.92.1-.71.38-1.2.7-1.47-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.4 10.4 0 0 1 5.52 0c2.1-1.43 3.02-1.13 3.02-1.13.61 1.51.23 2.63.12 2.91.7.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.01.75 2.04v3c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"
+        />
+      </svg>
+      <span className="repoName">GitHub</span>
+      <span className="repoCount">
+        <Star aria-hidden="true" fill="currentColor" />
+        {count ?? '–'}
+      </span>
+    </a>
+  )
+}
 export function Donate({ compact = false }: { compact?: boolean }) {
   return (
     <a
@@ -40,15 +98,7 @@ export function WelcomeLinks() {
     <div className="welcomeLinks">
       <Brand write />
       <nav aria-label="Support">
-        {repo ? (
-          <a href={repo} target="_blank" rel="noreferrer">
-            GitHub <ArrowUpRight />
-          </a>
-        ) : (
-          <span title="This project has no remote repository" className="unpublished">
-            GitHub · Local
-          </span>
-        )}
+        <Repository />
         <Donate />
       </nav>
     </div>
@@ -106,7 +156,9 @@ export function Policies({ privacy }: { privacy: boolean }) {
             </p>
             <h2>External links</h2>
             <p>
-              Donation and repository links open third-party websites. Their own privacy terms apply.
+              The local server checks GitHub for Leafset’s public star count without sending your project
+              or your credentials. Donation and repository links open third-party websites. Their own
+              privacy terms apply.
             </p>
           </>
         ) : (

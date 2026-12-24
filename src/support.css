@@ -7,7 +7,7 @@
   justify-content: space-between;
 }
 .welcomeLinks nav {
-  gap: 22px;
+  gap: 12px;
 }
 .welcomeLinks nav a,
 .donate,
@@ -19,13 +19,49 @@
   text-decoration: none;
   color: inherit;
 }
-.welcomeLinks nav a,
-.unpublished {
-  font: 500 13px var(--sans);
+.welcomeLinks nav a {
+  font: 530 13px/1 var(--sans);
 }
-.unpublished {
-  color: var(--muted);
-  cursor: help;
+.welcomeLinks nav .repository {
+  height: 38px;
+  padding: 0 14px;
+  gap: 8px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  border: 1px solid #ffffff24;
+  border-radius: 99px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.repository > svg {
+  width: 18px;
+  height: 18px;
+}
+.repoCount {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-left: 1px solid #fff3;
+  padding-left: 10px;
+  margin-left: 2px;
+}
+.repoCount svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.2;
+  color: var(--accent);
+  transition: transform 0.3s var(--ease);
+}
+.welcomeLinks nav .repository:is(:hover, :focus-visible) {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .repository:is(:hover, :focus-visible) .repoCount svg {
+    transform: rotate(-16deg) scale(1.16);
+  }
 }
 .donate,
 .welcomeLinks nav .donate {
@@ -96,8 +132,21 @@
     font-size: 12px;
     gap: 5px;
   }
-  .welcomeLinks nav .unpublished {
-    font-size: 11.5px;
+  .welcomeLinks nav .repository {
+    height: 34px;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .repoName {
+    display: none;
+  }
+  .repoCount {
+    padding-left: 0;
+    border: 0;
+    font-size: 11px;
+  }
+  .welcomeLinks nav {
+    gap: 7px;
   }
   .welcomeLinks .leafset {
     font-size: 33px;
