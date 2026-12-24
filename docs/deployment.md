@@ -1,0 +1,23 @@
+# Leafset on Cloudflare Pages
+
+[Open the web edition](https://leafset.pages.dev) · [Read private diagnostics](insights.md) · [Run the local edition](local-setup.md)
+
+## Release
+
+Cloudflare Pages watches `aryan-astra/Leafset` on GitHub. Pushing to `main` triggers a production build. Preview branches are disabled. Cloudflare’s Git integration performs the checkout. GitHub Actions and deployment credentials in this repository are unnecessary.
+
+Pages installs the locked npm dependencies with Node 24, runs `npm run build:cloudflare` and publishes `dist`. Local runs write to `.cache/hosted-dist` to keep the local desktop server separate. A build needs network access to the npm registry and the pinned BusyTeX release on GitHub, plus a standard tar executable. The release archive is verified against its SHA-256 digest before extraction.
+
+The hosted browser downloads TeX on its first build. The WebAssembly and TeX package data are served in parts no larger than 24 MiB. Keep [the loader and packaging script](../scripts/prepare-core.mjs) in sync with the archive. The build ships the [compiler notices and source references](busytex-source.txt). The web edition excludes the desktop server, its credential storage and its ChatGPT SDK cache.
+
+## Operations
+
+- Pages serves the static UI, local fonts, compiler, privacy page and terms page. Only `/api/repository` and `/api/insights` use Pages Functions. The first caches public GitHub metadata. The second only accepts same-origin JSON submissions, including a deletion request from the originating browser. There is no public diagnostics reader.
+- The production binding `INSIGHTS` points to the private D1 database `leafset-insights`. Initialize a new database with [scripts/insights.sql](../scripts/insights.sql) before enabling the binding. Keep preview databases separate. The schema is additive. Apply future migrations before deploying code that uses new columns.
+- The Pages build variable `VITE_LEAFSET_RUM` is Cloudflare’s public Web Analytics site identifier for the production hostname. The app loads the manual beacon only after consent on the canonical site. Leave automatic injection disabled to prevent duplicate measurement. Never put secrets in Vite variables.
+- Use **Workers & Pages → leafset → Deployments** to inspect the production commit, build log and status. To recover from a bad release, roll back to a known working Pages deployment and fix or revert the commit on GitHub. Rolling back the site does not roll back D1.
+- Use **Web Analytics → leafset.pages.dev** for page views and browser performance. Use **D1 → leafset-insights → Studio** or the [private dashboard](insights.md) for application events. In Studio, run `SELECT * FROM overview` or `SELECT * FROM issues LIMIT 20`. Keep report details private. Counts reflect participating browsers and can include repeat installations, blocked beacons and synthetic tests. They are unsuitable for billing or unique-person attribution.
+
+## Check a release
+
+Run `npm test` and `node test/hosted.mjs` with Chrome installed. Build the Pages edition and test it with a local Pages emulator bound to a test D1 database initialized with the same schema. By default `node test/pages.mjs` targets `http://127.0.0.1:8791`. It covers privacy choices, a real PDF, a synthetic exception, explicit filename review and report deletion. Only set `LEAFSET_PAGES_TEST=production` for an intentional production check. Browser reports are removed at the end of a successful test, while aggregate counters can still reflect test activity.

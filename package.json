@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "build:cloudflare": "tsc --noEmit && node scripts/build-pages.mjs",
     "start": "node server.mjs",
+    "insights": "node scripts/insights.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
