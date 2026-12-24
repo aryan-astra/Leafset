@@ -19,6 +19,16 @@ export function modelMetadata(provider, model) {
   const name = provider === 'Gemini' ? model.displayName : (model.display_name ?? model.name)
   const displayName = typeof name === 'string' ? name.trim().slice(0, 200) : ''
   const details = displayName ? { displayName } : {}
+  if (provider === 'ChatGPT' || provider === 'OpenAI') {
+    const levels = model.supported_reasoning_levels
+    const values = Array.isArray(levels)
+      ? levels.map((level) => level?.effort ?? level)
+      : model.supported_reasoning_efforts
+    return {
+      ...details,
+      ...reasoning(values, model.default_reasoning_level ?? model.default_reasoning_effort),
+    }
+  }
   if (provider === 'OpenRouter') {
     const config = model.reasoning
     const supported = config?.supported_efforts
@@ -69,6 +79,7 @@ export function modelMetadata(provider, model) {
 
 export function effortParameters(provider, effort) {
   if (effort === undefined) return {}
+  if (provider === 'OpenAI') return { reasoning: { effort } }
   if (provider === 'OpenRouter')
     return {
       reasoning: { effort, ...(effort !== 'none' && { enabled: true }) },

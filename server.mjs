@@ -2,6 +2,7 @@ import { brandFiles } from './scripts/brand-files.mjs'
 import { repositoryStats } from './scripts/repository.mjs'
 import { agent, mcp } from './scripts/agent.mjs'
 import { workspaceInstructions } from './scripts/workspace.mjs'
+import { loadChatGPT, planModels, planResponse } from './scripts/chatgpt.mjs'
 import { cloud } from './scripts/cloud.mjs'
 import { callback, connection } from './scripts/connections.mjs'
 import { literature } from './scripts/literature.mjs'
@@ -72,7 +73,7 @@ if (process.argv.includes('--check-store')) {
   process.exit(0)
 }
 const client = available
-  ? (await import('./.cache/siwc/packages/local/dist/index.js')).createChatGPT({
+  ? (await loadChatGPT()).createChatGPT({
       appName: 'Leafset',
       appId: 'leafset.local',
       redirectPort: 0,
@@ -102,7 +103,10 @@ async function api(route, data, signal) {
   )
     return connection(route, data, signal, host)
   const keyed = Object.hasOwn(data, 'credential')
-  if (!client && !keyed) return { status: 'unavailable', sharing: false }
+  if (!client && !keyed)
+    return route === 'ask' || route === 'edit'
+      ? { error: 'ChatGPT is unavailable. Run Leafset setup and reconnect in Settings.' }
+      : { status: 'unavailable', sharing: false }
   if (route === 'cancel') {
     client.cancelSignIn()
     return {}
@@ -125,12 +129,7 @@ async function api(route, data, signal) {
   if (route === 'models') {
     const state = await client.getSession()
     if (!state.sharing || state.status !== 'connected') return { models: [] }
-    return {
-      models: (await client.listModels({ signal })).map(({ slug, displayName }) => ({
-        slug,
-        displayName,
-      })),
-    }
+    return { models: await planModels(client, signal) }
   }
   const readOnly = route === 'ask'
   if ((!readOnly && (route !== 'edit' || !data?.target)) || !data?.request || data.confirm !== true)
@@ -155,21 +154,7 @@ async function api(route, data, signal) {
       }),
     }
     if (keyed) return await connection(route, data, signal, host, prompt)
-    if (data.effort !== undefined)
-      return { error: 'This ChatGPT connection uses the model’s default reasoning settings.' }
-    const models = await client.listModels({ signal })
-    if (!models.length) return { error: 'No models were offered for this ChatGPT plan.' }
-    const model = models.find((m) => m.slug === data.model)
-    if (!model)
-      return {
-        error: 'This model is no longer available. Refresh models in Settings and choose another.',
-      }
-    const response = await client.streamResponse({
-      model: model.slug,
-      signal,
-      ...prompt,
-    })
-    return { text: response.text, model: model.displayName }
+    return await planResponse(client, data, prompt, signal)
   } finally {
     if (readOnly) questions--
     else busy = false
