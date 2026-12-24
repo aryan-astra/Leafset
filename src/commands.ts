@@ -209,8 +209,8 @@ export function proposedSource(p: Project, action: Action): Project | undefined 
       for (const file of new Set(action.edits.map((e) => e.file))) {
         const source = textOf(files, file)
         const edits = action.edits.filter((e) => e.file === file)
-        parseReview(JSON.stringify({ note: '', edits }), source)
-        files[file] = apply(source, edits)
+        const review = parseReview(JSON.stringify({ note: '', edits }), source)
+        files[file] = apply(source, review.edits)
       }
       break
     case 'compiler':

@@ -3,25 +3,41 @@ import { deviceRequest } from './device.ts'
 import { hosted } from './hosted.ts'
 export type Edit = { before: string; after: string }
 export type Review = { note: string; edits: Edit[]; action?: unknown }
+// Plain prose is safe to display in a conversation, never to execute.
+export function parseAnswer(text: string, target: string): Review {
+  const reply = text?.trim()
+  if (reply && !/^(?:[{[]|```(?:json)?\s*[{[])/i.test(reply)) return { note: reply, edits: [] }
+  return parseReview(text, target)
+}
+
 export function parseReview(text: string, target: string): Review {
-  const obj = JSON.parse(
-    text
-      .trim()
-      .replace(/^```(?:json)?\s*/, '')
-      .replace(/\s*```$/, ''),
-  )
+  let obj
+  try {
+    obj = JSON.parse(
+      text
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, ''),
+    )
+  } catch {
+    throw Error('The model did not return a complete review. Your source is unchanged.')
+  }
   if (typeof obj?.note !== 'string' || !Array.isArray(obj.edits) || obj.edits.length > 80)
     throw Error('Unexpected response. No edits applied.')
   const spans: [number, number][] = []
+  const windows = target.includes('\r\n') && !/(?:^|[^\r])\n/.test(target)
+  const eol = (s: string) => (windows ? s.replace(/\r?\n/g, '\r\n') : s)
   for (const e of obj.edits) {
     if (
       !e ||
       typeof e.before !== 'string' ||
       !e.before.trim() ||
       typeof e.after !== 'string' ||
-      e.before === e.after
+      eol(e.before) === eol(e.after)
     )
       throw Error('Invalid replacement. No edits applied.')
+    e.before = eol(e.before)
+    e.after = eol(e.after)
     const start = target.indexOf(e.before),
       end = start + e.before.length
     if (

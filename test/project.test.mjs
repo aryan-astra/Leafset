@@ -5,7 +5,30 @@ import assert from 'node:assert/strict'
 import { strToU8, zipSync, unzipSync } from 'fflate'
 import { decode, pack, packProjects, unpack, flattenRoot } from '../src/archive.ts'
 import { sameSources, indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
-import { passages, parseReview, apply, caution, checkReferences, contextFor } from '../src/changes.ts'
+import {
+  passages,
+  parseReview,
+  parseAnswer,
+  apply,
+  caution,
+  checkReferences,
+  contextFor,
+} from '../src/changes.ts'
+
+test('chat displays plain text but malformed changes cannot execute', () => {
+  assert.deepEqual(parseAnswer('A short answer.', 'x'), { note: 'A short answer.', edits: [] })
+  assert.throws(() => parseReview('A short answer.', 'x'), /complete review/)
+  assert.throws(() => parseAnswer('{"note":"unfinished', 'x'), /complete review/)
+})
+test('a multiline proposal preserves Windows newlines and still requires a unique match', () => {
+  const text = 'Heading\r\nFirst\r\nSecond'
+  const response = JSON.stringify({
+    note: 'review',
+    edits: [{ before: 'First\nSecond', after: 'One\nTwo' }],
+  })
+  assert.equal(apply(text, parseReview(response, text).edits), 'Heading\r\nOne\r\nTwo')
+  assert.throws(() => parseReview(response, text + '\r\n' + text), /unique/)
+})
 
 test('portable upload preserves files, unicode and binary data', () => {
   const files = {

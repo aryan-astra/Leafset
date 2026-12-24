@@ -39,6 +39,7 @@ import {
   caution,
   checkReferences,
   checkProse,
+  parseAnswer,
   parseReview,
   contextFor,
   type Review,
@@ -391,7 +392,7 @@ export function Assistant({
             ? await onDevice(j, signal)
             : await sendRequest('ask', j, j.request, signal)
         signal.throwIfAborted()
-        const result = parseReview(text, j.target)
+        const result = parseAnswer(text, j.target)
         if (j.workspace && result.action !== undefined) {
           if (result.edits.length) throw Error('Request one workspace action at a time.')
           ensure(j, signal)
@@ -405,7 +406,7 @@ export function Assistant({
     }
     void run(async (signal) => {
       let request = j.request
-      for (let round = 0; round < 3; round++) {
+      for (let round = 0; round < 2; round++) {
         ensure(j, signal)
         status(round ? 'Repairing the proposal…' : 'Reviewing your request…')
         const { text } = manual
@@ -414,7 +415,16 @@ export function Assistant({
             ? await onDevice(j, signal)
             : await sendRequest('edit', j, request, signal)
         ensure(j, signal)
-        const result = parseReview(text, j.target)
+        let result
+        try {
+          result = parseReview(text, j.target)
+        } catch (error) {
+          if (round || j.route !== 'Connected') throw error
+          request =
+            j.request +
+            '\nReturn valid JSON only. Each before must match the original target exactly once. Include enough surrounding text to distinguish repeats. Escape LaTeX backslashes.'
+          continue
+        }
         if (!result.edits.length) {
           chat.append({ file: j.file, request: j.request, answer: result.note })
           return
@@ -433,7 +443,12 @@ export function Assistant({
           await validateSet(group, all, signal, mode === 'Autopilot' && !protectedEdit)
         } catch (error) {
           ensure(j, signal)
-          if (round === 2 || j.route !== 'Connected') throw error
+          if (
+            round ||
+            j.route !== 'Connected' ||
+            /timed out|current build|unavailable|failed to fetch|memory/i.test((error as Error).message)
+          )
+            throw error
           request =
             j.request +
             '\nYour previous proposal failed local validation. Check LaTeX and use only existing citation keys. Return edits against the original.'
@@ -619,7 +634,7 @@ export function Assistant({
         {sourceMode && !projectMode && selection > 0 && <small>{selection} characters selected</small>}
         <textarea
           ref={prompt}
-          disabled={!!pending || reading}
+          disabled={!!pending || reading || !!working}
           rows={1}
           maxLength={15000}
           aria-label="Message Leafset"
@@ -641,7 +656,7 @@ export function Assistant({
                             ? 'Ask about this document…'
                             : 'Describe an edit or ask a question…')
           }
-          value={question}
+          value={working ? '' : question}
           onChange={(e) => ask(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -804,7 +819,7 @@ export function Assistant({
                         ? 'Approve each edit individually.'
                         : 'Review a batch and choose which edits to apply.'}{' '}
                 {job.route === 'Connected'
-                  ? 'Leafset validates in a separate build and can make up to two repair requests.'
+                  ? 'Leafset checks the proposed LaTeX and may request one correction.'
                   : ''}
               </p>
             )}
