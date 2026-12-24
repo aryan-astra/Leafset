@@ -3,6 +3,7 @@ export type Files = Record<string, Contents>
 export type Engine = 'pdfLaTeX' | 'XeLaTeX' | 'LuaLaTeX'
 export type Snapshot = { files: Files; main: string; engine: Engine }
 export type Project = Snapshot & {
+  comments?: Record<string, import('./WritingRoom').Note[]>
   id: string
   name: string
   created: number

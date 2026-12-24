@@ -1256,3 +1256,28 @@ dialog[aria-label='Whiteboard to LaTeX'] .row {
 dialog[aria-label='Whiteboard to LaTeX'] textarea {
   font: 12px/1.6 var(--mono);
 }
+.talk {
+  position: relative;
+}
+.talk.linked {
+  color: #9edad1;
+  background: #9edad112;
+}
+.talk small {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, small, strong) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 375px) {
+  .studio header button {
+    padding-inline: 6px;
+  }
+  .talk small {
+    position: absolute;
+    right: 0;
+    top: -1px;
+  }
+}

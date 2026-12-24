@@ -1,3 +1,4 @@
+import { Collaboration } from './Collaboration'
 import { Literature } from './Literature'
 import { useThreads } from './Threads'
 import { Divider } from './Divider'
@@ -209,12 +210,15 @@ export default function Workspace({
         throw Error('Use .tex, .bib, .sty, .cls, .bst, .csv, .md or .txt.')
       if (selected === p.main && !isTex(path)) throw Error('The main document needs a .tex extension.')
       const files = { ...p.files, [path]: selected ? p.files[selected] : '' }
+      const comments = { ...p.comments }
       if (selected) {
+        if (comments[selected]) comments[path] = comments[selected]
+        delete comments[selected]
         delete files[selected]
         openTabs((prev) => prev.filter((f) => f !== selected))
       }
       change(
-        { files, main: selected === p.main ? path : p.main },
+        { files, comments, main: selected === p.main ? path : p.main },
         selected ? 'Before renaming' : 'Before adding file',
       )
       show('')
@@ -226,7 +230,9 @@ export default function Workspace({
   function remove() {
     const files = { ...p.files }
     delete files[selected]
-    change({ files }, 'Before removal')
+    const comments = { ...p.comments }
+    delete comments[selected]
+    change({ files, comments }, 'Before removal')
     openTabs((t) => t.filter((f) => f !== selected))
     if (ref === selected) reference('')
     if (active === selected) open(p.main)
@@ -295,6 +301,14 @@ export default function Workspace({
         </button>
         <span className="fill" />
 
+        <Collaboration
+          project={p}
+          latest={latest}
+          active={active}
+          view={view}
+          open={open}
+          change={change}
+        />
         <button aria-label="History" title="History" onClick={() => show('History')}>
           <History />
         </button>
