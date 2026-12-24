@@ -8,6 +8,7 @@ import {
   X,
   ListChecks,
   SquareCheck,
+  SquareMinus,
   Square,
   StarOff,
   Settings2,
@@ -375,8 +376,67 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           <>
             <div className="libraryTools">
               <div className="row shelfTitle">
-                <h1>{section}</h1>
-                <span className="tally">{shown.length}</span>
+                <div className="projectHeading">
+                  <h1>{section}</h1>
+                  {!selection.active && <span className="tally">{shown.length}</span>}
+                  {selection.active && (
+                    <div
+                      role="group"
+                      className="batchBar"
+                      aria-label="Selected projects"
+                      aria-busy={busy}
+                    >
+                      <strong aria-live="polite">{busy ? 'Working…' : count + ' selected'}</strong>
+                      <i />
+                      <button
+                        disabled={busy || !count}
+                        aria-label={unstar ? 'Unstar selected' : 'Star selected'}
+                        title={unstar ? 'Unstar' : 'Star'}
+                        onClick={() => batch('star')}
+                      >
+                        {unstar ? <StarOff /> : <Star />}
+                        <span>{unstar ? 'Unstar' : 'Star'}</span>
+                      </button>
+                      <button
+                        disabled={busy || !count}
+                        aria-label="Duplicate selected"
+                        title="Duplicate"
+                        onClick={() => batch('duplicate')}
+                      >
+                        <Copy />
+                        <span>Duplicate</span>
+                      </button>
+                      <button
+                        disabled={busy || !count}
+                        aria-label="Export selected"
+                        title="Export source ZIPs"
+                        onClick={() => batch('export')}
+                      >
+                        <Download />
+                        <span>Export</span>
+                      </button>
+                      <button
+                        disabled={busy || !count}
+                        aria-label="Delete selected"
+                        title="Delete"
+                        className="danger"
+                        onClick={() => start('Delete projects')}
+                      >
+                        <Trash2 />
+                        <span>Delete</span>
+                      </button>
+                      <i />
+                      <button
+                        disabled={busy}
+                        aria-label="Close selection"
+                        title="Close selection"
+                        onClick={selection.reset}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <span className="fill" />
                 <button className="outline" onClick={() => start('Import')}>
                   <ArrowUpFromLine />
@@ -440,12 +500,26 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               </div>
             </div>
             <div className={selection.active ? 'scroll selecting' : 'scroll'}>
-              {!grid && shown.length > 0 && (
-                <div className="columnHead">
-                  <span>Name</span>
-                  <span>Files</span>
-                  <span>Created</span>
-                  <span>Last edited</span>
+              {(!grid || selection.active) && shown.length > 0 && (
+                <div className={grid ? 'columnHead galleryHeading' : 'columnHead'}>
+                  <button
+                    className="allProjects"
+                    aria-label={selection.all ? 'Deselect all' : 'Select all'}
+                    aria-pressed={selection.all}
+                    disabled={busy}
+                    title={selection.all ? 'Deselect all' : 'Select all'}
+                    onClick={() => selection.selectAll(selection.all)}
+                  >
+                    {selection.all ? <SquareCheck /> : count ? <SquareMinus /> : <Square />}
+                  </button>
+                  <span>{grid ? 'Select all' : 'Name'}</span>
+                  {!grid && (
+                    <>
+                      <span>Files</span>
+                      <span>Created</span>
+                      <span>Last edited</span>
+                    </>
+                  )}
                 </div>
               )}
               <div key={String(grid)} className={grid ? 'gallery' : 'list'}>
@@ -549,68 +623,6 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 )}
               </div>
             </div>
-            {selection.active && (
-              <div role="group" className="batchBar" aria-label="Selected projects" aria-busy={busy}>
-                <button
-                  disabled={busy}
-                  onClick={() => selection.selectAll(selection.all)}
-                  aria-label={selection.all ? 'Deselect all' : 'Select all'}
-                  title={selection.all ? 'Deselect all' : 'Select all'}
-                >
-                  {selection.all ? <SquareCheck /> : <Square />}
-                  <span aria-live="polite">
-                    {busy ? 'Working…' : count ? count + ' selected' : 'Select all'}
-                  </span>
-                </button>
-                <i />
-                <button
-                  disabled={busy || !count}
-                  aria-label={unstar ? 'Unstar selected' : 'Star selected'}
-                  title={unstar ? 'Unstar' : 'Star'}
-                  onClick={() => batch('star')}
-                >
-                  {unstar ? <StarOff /> : <Star />}
-                  <span>{unstar ? 'Unstar' : 'Star'}</span>
-                </button>
-                <button
-                  disabled={busy || !count}
-                  aria-label="Duplicate selected"
-                  title="Duplicate"
-                  onClick={() => batch('duplicate')}
-                >
-                  <Copy />
-                  <span>Duplicate</span>
-                </button>
-                <button
-                  disabled={busy || !count}
-                  aria-label="Export selected"
-                  title="Export source ZIPs"
-                  onClick={() => batch('export')}
-                >
-                  <Download />
-                  <span>Export</span>
-                </button>
-                <button
-                  disabled={busy || !count}
-                  aria-label="Delete selected"
-                  title="Delete"
-                  className="danger"
-                  onClick={() => start('Delete projects')}
-                >
-                  <Trash2 />
-                  <span>Delete</span>
-                </button>
-                <i />
-                <button
-                  disabled={busy}
-                  aria-label="Close selection"
-                  title="Close selection"
-                  onClick={selection.reset}
-                >
-                  <X />
-                </button>
-              </div>
-            )}
           </>
         )}
       </main>

@@ -60,9 +60,25 @@ try {
   await shown(3)
   await click('Select projects')
   await click('Select all')
-  for (const width of [320, 390, 768, 1056]) {
+  for (const width of [320, 375, 390, 660, 768, 850, 1056, 1074, 1120, 1366, 1440, 1920]) {
     await p.setViewportSize({ width, height: 688 })
     await snap(width)
+    assert.ok(
+      await p.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect()
+        const mid = (s, dim, span) => box(s)[dim] + box(s)[span] / 2
+        const center = (s) => mid(s, 'x', 'width')
+        const line = (s) => mid(s, 'y', 'height')
+        return (
+          Math.abs(line('.batchBar') - line('.projectHeading h1')) < 1 &&
+          Math.abs(center('.allProjects') - center('.pickProject')) < 1 &&
+          box('.batchBar').right <= box('.shelf').right &&
+          (box('.batchBar').right <= box('.shelfTools').left + 1 ||
+            box('.batchBar').bottom <= box('.shelfTools').top)
+        )
+      }),
+      'Selection alignment at ' + width,
+    )
     assert.deepEqual(
       await p.evaluate(() =>
         [...document.querySelectorAll('.screen,.shelf,.shelfTools,.batchBar,.libraryTools,.scroll')]

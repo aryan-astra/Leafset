@@ -694,7 +694,7 @@ dialog .specimen {
   padding: 1px 6px;
   border-radius: 6px;
 }
-.columnHead > span:first-child {
+.columnHead > span:first-of-type {
   padding-left: 37px;
 }
 .list .project > :is(.star, .more) {
@@ -757,7 +757,7 @@ dialog .specimen {
   .shelfTools .fill {
     display: none;
   }
-  .libraryTools .shelfTitle h1 {
+  .libraryTools .projectHeading {
     grid-column: 1;
     grid-row: 1;
     justify-self: start;
@@ -940,40 +940,117 @@ dialog .specimen {
 .project[data-picked='true'] .pickProject {
   color: white;
 }
+.projectHeading,
 .batchBar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex: none;
-  align-self: center;
-  gap: 3px;
-  max-width: 100%;
-  padding: 6px;
-  margin: 10px 0 max(8px, env(safe-area-inset-bottom));
-  border: 1px solid #ffffff20;
-  background: linear-gradient(#212121ed, #171717f2);
-  box-shadow:
-    0 10px 38px #000a,
-    inset 0 1px #ffffff07;
-  border-radius: 22px;
-  animation: slideContent 0.19s var(--ease);
+  gap: 10px;
+  min-width: 0;
 }
-.batchBar i {
-  height: 16px;
-  width: 1px;
-  background: #ffffff1f;
-  margin: 0 4px;
+.batchBar {
+  gap: 2px;
+  animation: slideContent 0.17s var(--ease);
 }
-.batchBar button {
-  padding: 9px 12px;
-  font-size: 12.5px;
-  border-radius: 16px;
-}
-.batchBar button:first-child {
+.batchBar strong {
+  padding-inline: 6px;
+  color: #c2c2c2;
+  font-weight: 460;
+  font-size: 12px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.batchBar button:last-child {
-  padding: 9px;
+.batchBar i {
+  width: 1px;
+  height: 15px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.shelfTitle .batchBar button {
+  min-width: 32px;
+  padding: 7px;
+  border-radius: 10px;
+  color: #cecece;
+}
+.batchBar button span {
+  display: none;
+}
+.columnHead .allProjects {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 33px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+.columnHead .allProjects svg {
+  width: 19px;
+  height: 19px;
+}
+.columnHead .allProjects[aria-pressed='true'] {
+  color: var(--text);
+}
+.columnHead.galleryHeading {
+  grid-template-columns: 1fr;
+  margin-bottom: 10px;
+}
+.libraryTools:has(.batchBar) .selectProjects {
+  display: none;
+}
+@container (min-width:1420px) {
+  .batchBar button span {
+    display: inline;
+  }
+}
+@container (min-width:825px) and (max-width:1100px) {
+  .libraryTools:has(.batchBar) .shelfTools .search {
+    width: clamp(120px, calc(100cqw - 790px), 220px);
+  }
+  .libraryTools:has(.batchBar) .shelfTools select {
+    display: none;
+  }
+}
+@container (max-width:635px) {
+  .shelfTitle:has(.batchBar) > :is(.fill, .primary, .outline) {
+    display: none;
+  }
+  .shelfTitle:has(.batchBar) .projectHeading {
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px;
+  }
+}
+@container (max-width:380px) {
+  .batchBar i {
+    display: none;
+  }
+  .shelfTitle .batchBar button {
+    min-width: 27px;
+    padding: 5px;
+  }
+  .batchBar strong {
+    padding: 0 2px;
+    font-size: 11px;
+  }
+  .batchBar {
+    gap: 0;
+  }
+  .projectHeading:has(.batchBar) h1 {
+    font-size: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .selecting .columnHead {
+    display: flex;
+    padding-left: 5px;
+  }
+  .selecting .columnHead span:not(:first-of-type) {
+    display: none;
+  }
+  .columnHead .allProjects {
+    left: 0;
+  }
 }
 .deleteList {
   list-style: none;
@@ -1003,30 +1080,7 @@ dialog .specimen {
     left: 0;
   }
 }
-@container (max-width:640px) {
-  .batchBar {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0;
-    padding: 4px;
-  }
-  .batchBar button,
-  .batchBar button:last-child {
-    font-size: 12px;
-    padding: 11px 8px;
-  }
-  .batchBar button:not(:first-child) span {
-    display: none;
-  }
-  .batchBar i {
-    display: none;
-  }
-}
 @container (max-width:325px) {
-  .batchBar button,
-  .batchBar button:last-child {
-    padding-inline: 6px;
-  }
   .shelfTools select {
     flex: none;
   }
