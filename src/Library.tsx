@@ -1,8 +1,13 @@
+import { Sky } from './Sky'
 import { Paper } from './Paper'
 import { Actions } from './Actions'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   X,
+  Star,
+  FolderClosed,
+  PanelsTopLeft,
+  Clock3,
   FileText,
   HardDrive,
   Check,
@@ -84,12 +89,36 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
   const [query, filter] = useState('')
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
-  const [grid, view] = useState(localStorage.view === 'grid')
+  const [grid, view] = useState(localStorage.view !== 'list')
   const [sort, order] = useState('Last edited')
   const file = useRef<HTMLInputElement>(null),
     folder = useRef<HTMLInputElement>(null)
+  const [section, navigate] = useState<'Projects' | 'Starred' | 'Templates'>('Projects')
+  const [stars, mark] = useState(new Set<string>())
+  useEffect(
+    () => mark(new Set(projects.filter((p) => localStorage.getItem('star:' + p.id)).map((p) => p.id))),
+    [projects],
+  )
+  function star(id: string) {
+    const next = new Set(stars)
+    if (next.has(id)) {
+      localStorage.removeItem('star:' + id)
+      next.delete(id)
+    } else {
+      localStorage.setItem('star:' + id, '1')
+      next.add(id)
+    }
+    mark(next)
+  }
+  const first = !projects.length
+  const showcase = first || section === 'Templates'
   const shown = projects
-    .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
+    .filter((p) => section !== 'Starred' || stars.has(p.id))
+    .filter((p) =>
+      [p.name, ...Object.keys(p.files)].some((n) =>
+        n.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+    )
     .sort((a, b) =>
       sort === 'Name'
         ? a.name.localeCompare(b.name)
@@ -152,6 +181,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
       if (action === 'delete') {
         await persist(p, true)
         localStorage.removeItem('cover:' + p.id)
+        localStorage.removeItem('star:' + p.id)
       }
       if (action === 'rename')
         await persist({ ...p, name: name.trim(), updated: Date.now(), revision: p.revision + 1 })
@@ -184,7 +214,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
   )
   return (
     <div
-      className={'library screen' + (dragging ? ' dropping' : '')}
+      className={'library screen' + (first ? ' onboarding' : '') + (dragging ? ' dropping' : '')}
       onDragEnter={(e) => {
         if (e.dataTransfer.types.includes('Files')) drag(true)
       }}
@@ -203,7 +233,45 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
         <button onClick={home} aria-label="Leafset">
           <Brand />
         </button>
-        <span className="crumb">Projects</span>
+        {!first && (
+          <>
+            <nav aria-label="Library">
+              {(
+                [
+                  ['Projects', FolderClosed],
+                  ['Starred', Star],
+                  ['Templates', PanelsTopLeft],
+                ] as const
+              ).map(([label, Icon]) => (
+                <button
+                  key={label}
+                  aria-label={label}
+                  aria-pressed={section === label}
+                  title={label}
+                  onClick={() => {
+                    navigate(label)
+                    filter('')
+                  }}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="recent">
+              <h2>
+                <Clock3 />
+                Recent
+              </h2>
+              {projects.slice(0, 6).map((p) => (
+                <button key={p.id} title={p.name} onClick={() => open(p)}>
+                  <FileText />
+                  <span>{p.name}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <span className="fill" />
         <span className="device wide" title="Projects are saved in this browser">
           <HardDrive />
@@ -213,32 +281,14 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
           <SlidersHorizontal /> <span className="wide">Settings</span>
         </button>
       </header>
-      <main className={projects.length ? 'shelf' : 'shelf fresh'}>
-        <div className="row shelfTitle">
-          <h1>{projects.length ? 'Projects' : 'Start your first project'}</h1>
-          {projects.length > 0 && <small className="count">{projects.length}</small>}
-          <span className="fill" />
-          {projects.length > 0 && (
-            <button className="outline" onClick={() => start('Import')}>
-              <ArrowUpFromLine />
-              Import
-            </button>
-          )}
-          <button
-            className="primary"
-            aria-label={projects.length ? 'New project' : 'Create project'}
-            onClick={() => start('New project')}
-          >
-            <Plus />
-            <span>
-              {projects.length ? 'New' : 'Create'}
-              <span className="wide"> project</span>
-            </span>
-          </button>
-        </div>
-        {!projects.length ? (
+      <main className={showcase ? 'shelf fresh' : 'shelf'}>
+        {showcase ? (
           <div className="empty">
-            <h2>Choose a template</h2>
+            <div className="shelfTitle vista">
+              <Sky banner />
+              <h1>{first ? 'Start your first project' : 'Templates'}</h1>
+              <p>Choose a starting point or import your own files.</p>
+            </div>
             {starters(false)}
             <button className="dropzone" aria-label="Import" onClick={() => start('Import')}>
               <ArrowUpFromLine />
@@ -251,12 +301,25 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
           </div>
         ) : (
           <>
+            <div className="row shelfTitle">
+              <h1>{section}</h1>
+              <span className="fill" />
+              <button className="outline" onClick={() => start('Import')}>
+                <ArrowUpFromLine />
+                Import
+              </button>
+              <button className="primary" aria-label="New project" onClick={() => start('New project')}>
+                <Plus />
+                New<span className="wide">project</span>
+              </button>
+            </div>
             <div className="row shelfTools">
               <label className="row search">
                 <Search />
                 <input
                   aria-label="Find a project"
-                  placeholder="Search projects"
+                  placeholder="Search"
+                  title="Find a project or file"
                   type="search"
                   value={query}
                   onChange={(e) => filter(e.target.value)}
@@ -323,6 +386,15 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                           </>
                         )}
                       </button>
+                      <button
+                        className="star"
+                        aria-pressed={stars.has(p.id)}
+                        title={stars.has(p.id) ? 'Unstar project' : 'Star project'}
+                        aria-label={'Star ' + p.name}
+                        onClick={() => star(p.id)}
+                      >
+                        <Star />
+                      </button>
                       <Actions
                         label={'Options for ' + p.name}
                         items={[
@@ -353,9 +425,15 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
                 })}
                 {!shown.length && (
                   <div className="noMatch">
-                    <p>No matching projects</p>
-                    <button className="outline" onClick={() => filter('')}>
-                      Clear search
+                    <p>{query ? 'No matching projects' : 'Star a project to keep it here.'}</p>
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        if (query) filter('')
+                        else navigate('Projects')
+                      }}
+                    >
+                      {query ? 'Clear search' : 'All projects'}
                     </button>
                   </div>
                 )}
@@ -363,7 +441,7 @@ export function Library({ projects, open, reload, settings, home }: LibraryProps
             </div>
           </>
         )}
-        <p className="localNote">Saved in this browser · Export a ZIP to keep a backup</p>
+        <p className="localNote">Projects stay in this browser. Export a ZIP to keep a backup.</p>
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>
