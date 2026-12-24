@@ -1,3 +1,4 @@
+import { demo } from './mode'
 import { useState, useRef, useEffect } from 'react'
 import { ArrowUp, Paperclip, Square, Check, X, LoaderCircle } from 'lucide-react'
 import { apply, api, caution, checkReferences, parseReview, contextFor, type Review } from './changes'
@@ -370,14 +371,17 @@ export function Assistant({
           )}
         </div>
       </div>
-      {account.session.sharing && (
-        <div className="usage">
-          Using ChatGPT plan{' '}
-          <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-            Manage usage ↗
-          </a>
-        </div>
-      )}
+      {account.session.sharing &&
+        (demo ? (
+          <div className="usage">Developer preview · Simulated AI</div>
+        ) : (
+          <div className="usage">
+            Using ChatGPT plan{' '}
+            <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
+              Manage usage ↗
+            </a>
+          </div>
+        ))}
       {job && (
         <Modal title="Review what you share" close={() => confirm(undefined)}>
           <p>
@@ -397,13 +401,19 @@ export function Assistant({
               {job.request + '\n\n' + job.target + '\n\n' + JSON.stringify(job.context, null, 2)}
             </pre>
           </details>
-          <p>ChatGPT receives the text above. Attached images and PDF contents stay local.</p>
+          <p>
+            {demo
+              ? 'This preview uses a sample response. No sign-in required.'
+              : 'ChatGPT receives the text above. Attached images and PDF contents stay local.'}
+          </p>
           <label className="row">
-            <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />I
-            checked my plan allowance and disabled extra credit use.
+            <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
+            {demo
+              ? 'Preview this request locally. No content will be sent.'
+              : 'I checked my plan allowance and disabled extra credit use.'}
           </label>
           <button className="primary submit" disabled={!allowed} onClick={() => send(job)}>
-            Send to ChatGPT <ArrowUp />
+            {demo ? 'Simulate response' : 'Send to ChatGPT'} <ArrowUp />
           </button>
         </Modal>
       )}

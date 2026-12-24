@@ -1,6 +1,7 @@
+import { demo } from './mode'
 import type { Project } from './project'
 const db = new Promise<IDBDatabase>((resolve, reject) => {
-  const request = indexedDB.open('leafset-v0', 1)
+  const request = indexedDB.open(demo ? 'leafset-demo' : 'leafset-v0', 1)
   request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
   request.onsuccess = () => resolve(request.result)
   request.onerror = () => reject(request.error)

@@ -1,3 +1,4 @@
+import { demo } from './mode'
 import { Sky } from './Sky'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -22,7 +23,9 @@ export type Account = {
   settings: () => void
 }
 function App() {
-  const [screen, set] = useState(sessionStorage.inside ? 'library' : 'welcome')
+  const [screen, set] = useState(
+    demo ? (demo === 'welcome' ? 'welcome' : 'library') : sessionStorage.inside ? 'library' : 'welcome',
+  )
   const [projects, list] = useState<Project[]>([])
   const [active, open] = useState<Project>()
   const [dialog, show] = useState('')
@@ -65,18 +68,26 @@ function App() {
     list(await library())
   }
   useEffect(() => {
-    reload().catch(() => fail('Browser storage unavailable. Please enable site data.'))
+    const initial = async () => {
+      if (import.meta.env.DEV && demo) {
+        document.title = 'Leafset · Developer preview'
+        const data = await (await import('./demo')).examples()
+        list(data)
+        if (demo === 'editor') open(data.find((p) => p.files['methods.tex']) ?? data[0])
+      } else await reload()
+    }
+    initial().catch(() => fail('Browser storage unavailable. Please enable site data.'))
     api('session')
       .then(auth)
       .catch(() => {})
   }, [])
   function enter() {
-    sessionStorage.inside = 'yes'
+    if (!demo) sessionStorage.inside = 'yes'
     set('library')
     show('')
   }
   function home() {
-    sessionStorage.removeItem('inside')
+    if (!demo) sessionStorage.removeItem('inside')
     set('welcome')
   }
   async function signIn() {
@@ -137,7 +148,7 @@ function App() {
               ) : (
                 <img src="/chatgpt.svg" alt="" onError={(e) => (e.currentTarget.hidden = true)} />
               )}
-              Continue with ChatGPT
+              {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
             </button>
             <button className="pill claude" disabled>
               <span className="claudeSymbol" aria-hidden="true" />
@@ -202,11 +213,13 @@ function App() {
               </label>
               <h3>ChatGPT</h3>
               <p>
-                {connected
-                  ? session.sharing
-                    ? 'Connected · Plan sharing enabled'
-                    : 'Signed in without plan access'
-                  : 'Working locally on this device'}
+                {demo
+                  ? 'Developer preview · simulated responses'
+                  : connected
+                    ? session.sharing
+                      ? 'Connected · Plan sharing enabled'
+                      : 'Signed in without plan access'
+                    : 'Working locally on this device'}
               </p>
               {session.sharing && (
                 <>
@@ -243,7 +256,7 @@ function App() {
                   Connect ChatGPT
                 </button>
               )}
-              {connected && (
+              {connected && !demo && (
                 <button
                   onClick={async () => {
                     try {

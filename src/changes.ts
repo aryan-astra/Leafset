@@ -103,6 +103,8 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
   }
 }
 export async function api(route: string, body: unknown = {}, signal?: AbortSignal) {
+  if (import.meta.env?.DEV && (await import('./mode')).demo)
+    return (await import('./demo')).simulate(route, body)
   const res = await fetch('/api/' + route, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
