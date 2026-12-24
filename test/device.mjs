@@ -32,6 +32,8 @@ context.on('page', (p) => p.on('pageerror', (e) => failures.push(e.message)))
 await context.route('**/*', async (r) => {
   const req = r.request()
   const { origin, pathname: path } = new URL(req.url())
+  if (['https://chatgpt.com/', 'https://claude.ai/new'].includes(req.url()))
+    return r.fulfill({ contentType: 'text/html', body: '<title>Provider</title>' })
   if (origin === webOrigin || origin === localOrigin) {
     if (path === '/api/repository') return r.fulfill({ json: { stars: 1, slug: 'aryan-astra/Leafset' } })
     if (!path.startsWith('/api/') && (path === '/' || /^\/(?:assets\/)?[\w.-]+$/.test(path))) {
@@ -102,6 +104,24 @@ try {
   assert.equal(purposeFor('edit', { credential }), 'models')
   assert.equal(purposeFor('start-auth', { provider: 'Drive' }), 'storage')
   assert.equal(purposeFor('auth-result', { storage: true }), 'storage')
+  for (const [label, url] of [
+    ['ChatGPT', 'https://chatgpt.com/'],
+    ['Claude', 'https://claude.ai/new'],
+  ]) {
+    const tab = await context.newPage()
+    await tab.goto(webOrigin)
+    await click('Continue with ' + label, tab)
+    const other = tab.waitForEvent('popup')
+    await tab.getByRole('link', { name: 'Open ' + label }).click()
+    const provider = await other
+    await provider.waitForURL(url)
+    assert.equal(await provider.evaluate(() => window.opener), null)
+    await button('Settings', tab).waitFor()
+    const saved = await tab.evaluate(() => JSON.parse(localStorage.leafsetRoutes))
+    assert.deepEqual([saved.Chat, saved.Edit, saved.Illustration], [label, label, 'ChatGPT'])
+    await provider.close()
+    await tab.close()
+  }
   await page.goto(webOrigin)
   await click('Continue with ChatGPT')
   const cancel = page.waitForEvent('popup')

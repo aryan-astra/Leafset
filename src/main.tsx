@@ -223,7 +223,7 @@ function App() {
     settings,
     connect: () => show('Connect ChatGPT'),
   }
-  function useProvider(provider: 'ChatGPT' | 'Claude' | 'Connected') {
+  function chooseProvider(provider: 'ChatGPT' | 'Claude' | 'Connected') {
     save({ ...rules, Chat: provider, Edit: provider })
     if (screen === 'welcome') enter()
     else show('')
@@ -266,7 +266,12 @@ function App() {
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>
             <p>A LaTeX workspace for papers and resumes.</p>
-            <button className="pill primary" onClick={connected ? enter : account.connect}>
+            <button
+              className="pill primary"
+              onClick={
+                connected ? (hosted ? () => chooseProvider('Connected') : enter) : account.connect
+              }
+            >
               {connected ? <Check /> : <img src={chatgptIcon} width={21} height={21} alt="" />}
               {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
             </button>
@@ -436,7 +441,7 @@ function App() {
                         }}
                       >
                         <LogOut />
-                        Disconnect
+                        {hosted ? 'Disconnect this tab' : 'Disconnect'}
                       </button>
                     </div>
                   )
@@ -448,7 +453,7 @@ function App() {
           {hosted && (dialog === 'Connect ChatGPT' || dialog === 'Connect Claude') && (
             <WebProvider
               name={dialog === 'Connect Claude' ? 'Claude' : 'ChatGPT'}
-              choose={useProvider}
+              choose={chooseProvider}
               claudeKey={() => connections('Claude', snapshot)}
             />
           )}
