@@ -149,25 +149,28 @@
   line-height: 1.6;
 }
 .outlineItem {
-  width: calc(100% - 15px);
+  width: 100%;
   text-align: left;
-  display: block;
+  justify-content: start;
+  color: #bcbcc1;
+  gap: 10px;
+  font-size: 12px;
+  padding-block: 5px;
+}
+.outlineItem span:first-child {
+  font: 10px var(--mono);
+  color: #77787e;
+}
+.outlineItem span + span {
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-left: 15px;
-  position: relative;
+}
+.outlineItem:hover span:first-child {
+  color: var(--accent);
+}
+.outlineTree summary {
   font-size: 12px;
-}
-.outlineItem:before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-left: 1px solid #343437;
-}
-.outlineItem:hover:before {
-  border-color: var(--accent);
+  padding-top: 6px;
 }
 .editing,
 .preview {
@@ -465,49 +468,57 @@
   color: #333;
   background: #f4f4f4;
 }
-@container (max-width:655px) {
-  .tools .zoom button[aria-label$='page'] {
-    display: none;
+@container (max-width:685px) {
+  .preview .tools {
+    flex-wrap: wrap;
+    min-height: 42px;
+    height: auto;
+    gap: 2px;
+    padding: 5px;
   }
-  .tools:has(select) .result {
-    display: none;
+  .tools .pagination:has(.zoom) {
+    order: 2;
+    display: grid;
+    justify-content: center;
+    flex-basis: 100%;
+    padding-top: 2px;
+    border-top: 1px solid #0001;
   }
-  .tools {
-    padding: 0 5px;
-    gap: 1px;
+  .tools > select {
+    max-width: 28%;
   }
   .tools button {
     padding: 5px;
   }
 }
-@container (max-width:545px) {
-  .tools .result {
-    display: none;
+@container (max-width:435px) {
+  .preview .tools button {
+    padding-inline: 4px;
+    gap: 3px;
   }
-  .tools:has(select) .zoom {
-    display: none;
+  .tools .result {
+    max-width: 66px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+  }
+  .tools:has(select) .result {
+    order: 3;
+    margin: auto;
   }
   .tools > select {
     max-width: 32%;
   }
 }
-@container (max-width:410px) {
-  .tools .zoom button[aria-label^='Zoom'] {
-    display: none;
-  }
-  .tools:has(select) select {
-    max-width: 22%;
-  }
-  .tools button {
-    padding-inline: 3px;
-  }
-  .tools .build {
-    padding-inline: 4px;
-  }
-}
 @container (max-width:345px) {
-  .tools .zoom {
-    display: none;
+  .preview .tools {
+    gap: 1px;
+  }
+  .tools > select {
+    max-width: 25%;
+  }
+  .tools .result {
+    font-size: 10px;
   }
 }
 .emptyPreview {
@@ -615,7 +626,7 @@ kbd {
   flex-shrink: 0;
 }
 .composer {
-  border-radius: 21px;
+  border-radius: 17px;
   background: #1b1c1e;
   border: 1px solid #ffffff1b;
   padding: 8px 7px 6px;
@@ -626,12 +637,17 @@ kbd {
     background 0.2s;
 }
 .composer:focus-within {
-  border-color: #66666f;
+  border-color: #ffffff40;
+  box-shadow: 0 0 0 3px #ffffff04;
   background: #202123;
 }
 .composer small {
   margin-left: 7px;
   font-size: 11px;
+}
+.composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .composer textarea {
   resize: none;
@@ -641,7 +657,7 @@ kbd {
   padding: 3px 6px;
   outline: 0;
   height: auto;
-  min-height: 32px;
+  min-height: 29px;
   max-height: 14dvh;
   field-sizing: content;
   line-height: 1.5;
@@ -1305,4 +1321,48 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 }
 .panes aside .accountButton:hover {
   background: #ffffff0d;
+}
+.composer textarea:focus-visible {
+  outline: none;
+}
+.composer .row select {
+  min-width: 0;
+  max-width: 34%;
+  line-height: 1.5;
+}
+.composer select[aria-label='Editing mode'] {
+  flex-shrink: 0;
+  max-width: 43%;
+}
+.composer select[aria-label='Editing mode']::picker(select) {
+  min-width: min(254px, 93vw);
+}
+@container (max-width:398px) {
+  .composer .row {
+    flex-wrap: wrap;
+  }
+  .composer button,
+  .composer .row select {
+    padding-inline: 4px;
+    font-size: 11.5px;
+  }
+  .composer .row .modelPicker {
+    max-width: 27%;
+  }
+  .composer .row select::before {
+    display: none;
+  }
+  .composer .row button.send {
+    margin-left: auto;
+  }
+}
+@container (max-width:315px) {
+  .composer .row .modelPicker,
+  .composer .row .provider {
+    max-width: calc(100% - 53px);
+    margin-right: auto;
+  }
+  .composer .row .fill {
+    flex: 1 0 20%;
+  }
 }

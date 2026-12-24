@@ -447,11 +447,12 @@ export default function Workspace({
                     <button
                       key={i}
                       className="outlineItem"
-                      style={{ paddingLeft: 10 + 13 * level }}
+                      style={{ paddingLeft: 7 + 13 * level }}
                       title={file}
                       onClick={() => open(file, line)}
                     >
-                      {name}
+                      <span>{String(i + 1).padStart(2, '0')}</span>
+                      <span>{name}</span>
                     </button>
                   ))}
                 </details>
@@ -747,6 +748,7 @@ export default function Workspace({
               <label>
                 Compiler
                 <select
+                  aria-label="Compiler"
                   value={p.engine}
                   onChange={(e) => change({ engine: e.target.value as Engine }, 'Compiler changed')}
                 >
