@@ -72,13 +72,14 @@ function ImageFile({ data, name }: { data: Uint8Array; name: string }) {
 export default function Workspace({
   initial,
   back,
-  account,
+  account: session,
 }: {
   initial: Project
   back: () => Promise<void>
   account: Account
 }) {
   const { p, latest, change, flush, error } = useProject(initial)
+  const account = { ...session, settings: () => session.projectSettings(latest.current) }
   const peerFiles = useRef<Project['files'] | null>(null)
   const chat = useThreads()
   const engine = useBuild(p, latest, change)

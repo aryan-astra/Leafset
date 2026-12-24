@@ -1,3 +1,4 @@
+import { HardDrive, KeyRound } from 'lucide-react'
 import { useProjectSelection } from './useProjectSelection'
 import { AccountButton, RailHandle } from './Navigation'
 import type { Account } from './main'
@@ -62,6 +63,8 @@ const symbols: Record<string, LucideIcon> = {
   'New project': FolderPlus,
   'New file': FilePlus2,
   Collaborate: Users,
+  Storage: HardDrive,
+  'AI connections': KeyRound,
   Comments: MessageSquare,
   'Rename file': Pencil,
   'Rename project': Pencil,
@@ -667,6 +670,15 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               <button onClick={() => folder.current?.click()}>
                 <FolderOpen />
                 Project folder
+              </button>
+              <button
+                onClick={() => {
+                  start('')
+                  account.storage()
+                }}
+              >
+                <HardDrive />
+                Drive or backup folder
               </button>
               <button
                 onClick={() => {

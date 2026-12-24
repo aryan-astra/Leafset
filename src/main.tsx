@@ -1,3 +1,4 @@
+import { StoragePanel, type Destination } from './StoragePanel'
 import { Connections } from './Connections'
 import { KeyRound, ChevronRight } from 'lucide-react'
 import { savedRules, type Rules, type Link } from './routing'
@@ -34,6 +35,8 @@ export type Session = { status: string; sharing: boolean; avatarSeed?: number }
 type Model = { slug: string; displayName: string }
 export type Account = {
   links: Link[]
+  storage: () => void
+  projectSettings: (p: Project) => void
   connections: () => void
   rules: Rules
   models: Model[]
@@ -146,7 +149,20 @@ function App() {
       wait(false)
     }
   }
-  const settings = () => show('Settings')
+  const [snapshot, capture] = useState<Project>()
+  const [target, setTarget] = useState<Destination>()
+  function settings() {
+    capture(undefined)
+    show('Settings')
+  }
+  const projectSettings = (p: Project) => {
+    capture(p)
+    show('Settings')
+  }
+  const storage = () => {
+    capture(undefined)
+    show('Storage')
+  }
   const [rules, assign] = useState(savedRules)
   const [links, update] = useState<Link[]>([])
   const [preferred, prefer] = useState('')
@@ -159,6 +175,8 @@ function App() {
     localStorage.leafsetRoutes = JSON.stringify(next)
   }
   const account = {
+    storage,
+    projectSettings,
     links,
     connections,
     rules,
@@ -247,6 +265,15 @@ function App() {
       )}
       {dialog && (
         <Modal title={dialog} close={() => show('')}>
+          {dialog === 'Storage' && (
+            <StoragePanel
+              projects={projects.map((p) => (snapshot?.id === p.id ? snapshot : p))}
+              selected={active?.id}
+              target={target}
+              setTarget={setTarget}
+              reload={reload}
+            />
+          )}
           {dialog === 'AI connections' && (
             <Connections
               links={links}
@@ -265,7 +292,8 @@ function App() {
               This browser stores your projects. Export a ZIP before clearing site data. Compilation
               stays on this device. Your chosen model provider receives only the request you approve.
               Searching a catalog sends your query to that service. Pairing shares one file and its
-              comments with connected editors. Leafset has no analytics or cloud storage.
+              comments with connected editors. Saving a copy shares project files with the destination
+              you choose.
             </p>
           )}
           {dialog === 'Terms' && (
@@ -301,11 +329,14 @@ function App() {
                   </button>
                 </div>
               </div>
-              <div className="setting">
+              <button className="setting" onClick={() => show('Storage')}>
                 <HardDrive />
                 <span className="fill">Storage</span>
-                <small>This browser</small>
-              </div>
+                <small>
+                  {target ? ('drive' in target ? 'Google Drive' : 'Folder') : 'This browser'}
+                </small>
+                <ChevronRight />
+              </button>
               <button className="setting" onClick={connections}>
                 <KeyRound />
                 <span className="fill">AI connections</span>
