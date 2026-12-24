@@ -117,8 +117,8 @@ export function Assistant({
   const [reading, preparing] = useState(false)
   const pending = chat.current.pending
   const pdfMode = chatting && !!pdf && scope === 'Document'
-  const sourceMode =
-    !chatting || scope === 'Project' || scope === 'Source' || (scope === 'Document' && !pdf)
+  const projectMode = chatting && scope === 'Project'
+  const sourceMode = !chatting || projectMode || scope === 'Source' || (scope === 'Document' && !pdf)
   const [mode, choose] = useState('Assisted')
   const {
     ask,
@@ -252,9 +252,9 @@ export function Assistant({
       }
       return
     }
-    const targetFile = chatting && scope === 'Project' ? p.main : file
+    const targetFile = projectMode ? p.main : file
     const src = textOf(p.files, targetFile)
-    const selection = chatting && scope === 'Project' ? undefined : view.current?.state.selection.main
+    const selection = projectMode ? undefined : view.current?.state.selection.main
     // CodeMirror counts one character per line break, even in Windows source files.
     const offset = (position: number) => {
       if (!src.includes('\r\n')) return position
@@ -266,13 +266,21 @@ export function Assistant({
       to = selection && !selection.empty ? offset(selection.to) : src.length
     const original = src.slice(from, to)
     const target = chatting ? passages(original, question) : original
-    if (!target.trim() || !question.trim()) {
+    if (!chatting && !target.trim()) {
       reply('Open a non-empty text file and describe your edit.')
       return
     }
     if (target.length > 50000 || question.length > 15000) {
       reply('Select a shorter section or shorten your request.')
       return
+    }
+    const context: Request['context'] = {
+      ...contextFor(p.files, targetFile, question, target, from),
+      conversation: chat.recent,
+    }
+    if (workspace) {
+      context.workspace = controls.state()
+      delete context.outline
     }
     confirm({
       readOnly: chatting,
@@ -297,11 +305,7 @@ export function Assistant({
       to,
       target,
       request: chatting ? question : writingRequest(question),
-      context: {
-        ...contextFor(p.files, targetFile, question, target, from),
-        conversation: chat.recent,
-        workspace: workspace ? controls.state() : undefined,
-      },
+      context,
     })
     allow(false)
     reply('')
@@ -518,16 +522,24 @@ export function Assistant({
         !chat.current.error && (
           <div className="chatIntro">
             <h2>
-              {pdfMode ? 'Ask about the PDF' : sourceMode ? 'Ask about your document' : 'Ask a question'}
+              {pdfMode
+                ? 'Ask about the PDF'
+                : projectMode
+                  ? 'Ask about your project'
+                  : sourceMode
+                    ? 'Ask about your document'
+                    : 'Ask a question'}
             </h2>
             <p>
               {pdfMode
                 ? pdfName
-                : sourceMode
-                  ? selection
-                    ? selection + ' characters selected'
-                    : file
-                  : 'Chat history only'}
+                : projectMode
+                  ? p.name
+                  : sourceMode
+                    ? selection
+                      ? selection + ' characters selected'
+                      : file
+                    : 'Chat history only'}
             </p>
             <div className="chatPrompts">
               {(scope === 'General'
@@ -602,7 +614,7 @@ export function Assistant({
         </Modal>
       )}
       <div className="composer">
-        {sourceMode && selection > 0 && <small>{selection} characters selected</small>}
+        {sourceMode && !projectMode && selection > 0 && <small>{selection} characters selected</small>}
         <textarea
           ref={prompt}
           disabled={!!pending || reading}
@@ -617,13 +629,15 @@ export function Assistant({
                 : working ||
                   (pdfMode
                     ? 'Ask about this PDF…'
-                    : !sourceMode
-                      ? 'Ask a question…'
-                      : selection
-                        ? 'Ask about the selection…'
-                        : chatting
-                          ? 'Ask about this document…'
-                          : 'Describe an edit or ask a question…')
+                    : projectMode
+                      ? 'Ask about this project or request a change…'
+                      : !sourceMode
+                        ? 'Ask a question…'
+                        : selection
+                          ? 'Ask about the selection…'
+                          : chatting
+                            ? 'Ask about this document…'
+                            : 'Describe an edit or ask a question…')
           }
           value={question}
           onChange={(e) => ask(e.target.value)}
@@ -725,10 +739,11 @@ export function Assistant({
           )}
         </div>
       </div>
-      {!command &&
-        route === 'Connected' &&
+      {route === 'Connected' &&
         account.session.sharing &&
-        (demo ? (
+        (command ? (
+          <div className="usage">Runs on this device</div>
+        ) : demo ? (
           <div className="usage">Developer preview · Simulated AI</div>
         ) : (
           <div className="usage">
@@ -767,7 +782,9 @@ export function Assistant({
             {job.readOnly ? (
               <p>
                 {job.partial
-                  ? 'The request includes selected excerpts. For PDFs, Leafset searches the first 32 pages or 48,000 characters. '
+                  ? job.source
+                    ? 'Only selected source excerpts are included. '
+                    : 'Leafset searches the first 32 PDF pages or 48,000 characters. '
                   : ''}
                 {job.workspace
                   ? 'Includes the project outline, file names and workspace state. Review proposed actions before they run.'

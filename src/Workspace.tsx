@@ -195,7 +195,7 @@ export default function Workspace({
       files: paths.slice(0, 80),
       fileCount: paths.length,
       outline: idx.outline.slice(0, 26).map((s) => [s.name.slice(0, 90), s.file, s.line]),
-      missingCitations: idx.missing.slice(0, 16),
+      missingCitations: idx.missing.filter((key) => key.length <= 160).slice(0, 16),
       comments: Object.values(p.comments ?? {}).flat().length,
       shared: !!p.shared,
       connectedEditors: live.room.online.length,

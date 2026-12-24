@@ -35,3 +35,8 @@
 .actionReview details {
   min-width: 0;
 }
+.composer .localCommand {
+  padding-inline: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}

@@ -96,6 +96,8 @@ try {
   assert.equal(sent[0].workspace, true)
   assert.equal(sent[0].model, 'dynamic')
   assert.equal(sent[0].context.workspace.active, file)
+  assert.ok(Array.isArray(sent[0].context.workspace.outline))
+  assert.ok(!('outline' in sent[0].context))
   assert.ok(sent[0].target.includes(before))
   const variants = await zip()
   assert.deepEqual(Object.keys(variants), ['One.pdf', 'Two.pdf'])
