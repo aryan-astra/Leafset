@@ -183,7 +183,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     mark(next)
   }
   const first = !projects.length
-  const showcase = first || section === 'Templates'
+  const showcase = section === 'Templates' || (first && section === 'Projects')
   const shown = projects
     .filter((p) => section !== 'Starred' || stars.has(p.id))
     .filter((p) =>
@@ -308,7 +308,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   )
   return (
     <div
-      className={'library screen' + (first ? ' onboarding' : '') + (dragging ? ' dropping' : '')}
+      className={'library screen' + (dragging ? ' dropping' : '')}
       onDragEnter={(e) => {
         if (e.dataTransfer.types.includes('Files')) drag(true)
       }}
@@ -327,43 +327,40 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
         <button onClick={home} aria-label="Leafset">
           <Brand />
         </button>
-        {!first && (
-          <>
-            <nav aria-label="Library">
-              {(
-                [
-                  ['Projects', FolderClosed],
-                  ['Starred', Star],
-                  ['Templates', PanelsTopLeft],
-                ] as const
-              ).map(([label, Icon]) => (
-                <button
-                  key={label}
-                  aria-label={label}
-                  aria-pressed={section === label}
-                  title={label}
-                  onClick={() => {
-                    selection.reset()
-                    navigate(label)
-                    filter('')
-                  }}
-                >
-                  <Icon />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </nav>
-            <div className="recent">
-              <h2>Recent</h2>
-              {projects.slice(0, 6).map((p) => (
-                <button key={p.id} title={p.name} onClick={() => open(p)}>
-                  <FileText />
-                  <span>{p.name}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        <nav aria-label="Library">
+          {(
+            [
+              ['Projects', FolderClosed],
+              ['Starred', Star],
+              ['Templates', PanelsTopLeft],
+            ] as const
+          ).map(([label, Icon]) => (
+            <button
+              key={label}
+              aria-label={label}
+              aria-pressed={section === label}
+              title={label}
+              onClick={() => {
+                selection.reset()
+                navigate(label)
+                filter('')
+              }}
+            >
+              <Icon />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="recent">
+          <h2>Recent</h2>
+          {first && <small>Nothing opened yet</small>}
+          {projects.slice(0, 6).map((p) => (
+            <button key={p.id} title={p.name} onClick={() => open(p)}>
+              <FileText />
+              <span>{p.name}</span>
+            </button>
+          ))}
+        </div>
         <span className="fill" />
         <AccountButton account={account} />
       </header>
@@ -373,7 +370,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
         {showcase ? (
           <div className="empty">
             <div className="shelfTitle vista">
-              <h1>{first ? 'Start your first project' : 'Templates'}</h1>
+              <h1>{section === 'Templates' ? 'Templates' : 'Start your first project'}</h1>
               <p>Choose a starting point or import your own files.</p>
             </div>
             {starters(false)}

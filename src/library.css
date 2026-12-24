@@ -85,6 +85,11 @@
     font-size: 11px;
     color: #94959b;
   }
+  .recent > small {
+    padding: 5px 9px;
+    color: var(--dim);
+    font-size: 12px;
+  }
   .recent button {
     font-size: 12px;
     font-weight: 420;
@@ -522,7 +527,7 @@ dialog .specimen {
     padding: 9px;
   }
   .library nav span,
-  .library:not(.onboarding) header .fill {
+  .library header .fill {
     display: none;
   }
   .vista {
