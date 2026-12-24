@@ -764,12 +764,22 @@ kbd {
   padding: 3px;
 }
 .proposal > .row {
+  container-type: inline-size;
   position: sticky;
   bottom: -11px;
   margin: 0 -12px -11px;
   padding: 8px 10px;
   background: #202022;
   border-top: 1px solid var(--line);
+}
+@container (max-width: 300px) {
+  .proposal > .row button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .proposal > .row button svg {
+    display: none;
+  }
 }
 .proposal b {
   font-weight: 530;

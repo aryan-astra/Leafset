@@ -741,7 +741,11 @@ export default function Workspace({
             selection={selection}
             attach={add}
             validate={engine.validate}
-            preview={engine.preview}
+            previewing={!!engine.candidate && !ref}
+            preview={(out) => {
+              if (out) reference('')
+              engine.preview(out)
+            }}
             accept={(next, out) => {
               change(snapshot(next), 'Before AI edit')
               engine.accept(next, out)

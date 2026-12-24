@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8 } from 'fflate'
+
+const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
+const browser = await chromium.launch({ channel: 'chrome' })
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+page.setDefaultTimeout(15000)
+const button = (name) => page.getByRole('button', { name, exact: true }).last()
+const click = (name) => button(name).click()
+const text = page.locator('.textLayer').first()
+const label = page.locator('.result')
+const calls = []
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+async function download(name) {
+  const event = page.waitForEvent('download')
+  await click(name)
+  const file = await event
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) }
+}
+async function source() {
+  await click('Project settings')
+  const zip = await download('Export source ZIP')
+  await click('Close')
+  return strFromU8(unzipSync(zip.bytes)['main.tex'])
+}
+async function request() {
+  await page.getByLabel('Message Leafset').fill('Update title and introduction.')
+  await click('Send message')
+  await page.locator('.proposal').waitFor({ timeout: 90000 })
+}
+async function rendered(phrase) {
+  await text.filter({ hasText: phrase }).waitFor({ timeout: 90000 })
+}
+try {
+  await page.route('**/*', (route) => {
+    const u = new URL(route.request().url())
+    if (u.origin !== host) return route.abort()
+    const json = (body) => route.fulfill({ json: body })
+    if (u.pathname === '/api/session') return json({ status: 'connected', sharing: true })
+    if (u.pathname === '/api/models')
+      return json({ models: [{ slug: 'editor', displayName: 'Test editor' }] })
+    if (u.pathname === '/api/edit') {
+      calls.push(route.request().postDataJSON())
+      return json({
+        text: JSON.stringify({
+          note: 'Revised the title and introduction.',
+          edits: [
+            { before: 'Untitled document', after: 'Sampling at Noon' },
+            { before: 'Start writing here.', after: 'A single reading misses the afternoon peak.' },
+          ],
+        }),
+      })
+    }
+    if (u.pathname.startsWith('/api/')) return json({})
+    return route.continue()
+  })
+  await page.goto(host)
+  await click('Continue locally')
+  await click('Blank document')
+  await click('Create project')
+  await page.locator('.cm-content').waitFor()
+  await click('Build PDF')
+  await rendered('Untitled document')
+  const original = await source()
+  const originalPdf = await download('Export PDF')
+  await page.getByLabel('Editing mode').selectOption('Manual')
+  await request()
+  assert.equal(await page.locator('.diff :checked').count(), 0)
+  assert.ok(await button('Apply 0').isDisabled())
+  assert.doesNotMatch(await label.innerText(), /Preview of edit/)
+  await rendered('Untitled document')
+  await click('Select all')
+  await rendered('Sampling at Noon')
+  assert.match(await text.innerText(), /afternoon peak/)
+  await page.locator('.diff input').last().uncheck()
+  await rendered('Untitled document')
+  await click('Preview selected')
+  await rendered('Sampling at Noon')
+  assert.match(await text.innerText(), /Start writing here/)
+  assert.equal(await source(), original)
+  await click('Apply 1')
+  await page.locator('.proposal').waitFor({ state: 'hidden' })
+  assert.equal(await source(), original.replace('Untitled document', 'Sampling at Noon'))
+  await click('History')
+  await page.getByText('Before AI edit').first().click()
+  await click('Build')
+  await rendered('Untitled document')
+  assert.equal(await source(), original)
+  await page.getByLabel('Editing mode').selectOption('Assisted')
+  await request()
+  await rendered('Sampling at Noon')
+  await click('Reject')
+  await rendered('Untitled document')
+  assert.equal(await source(), original)
+  assert.deepEqual((await download('Export PDF')).bytes, originalPdf.bytes)
+  assert.equal(calls.length, 2)
+  assert.deepEqual(errors, [])
+  console.log('Review selection, partial preview, history and rejection passed')
+} finally {
+  await browser.close()
+}

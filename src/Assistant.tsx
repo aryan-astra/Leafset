@@ -94,6 +94,7 @@ type Props = {
   validate: (p: Project, signal: AbortSignal) => Promise<Output>
   accept: (p: Project, o: Output) => void
   preview: (o?: Output) => void
+  previewing: boolean
   current: () => Project
   busy: boolean
 }
@@ -115,6 +116,7 @@ export function Assistant({
   validate,
   accept,
   preview,
+  previewing,
   current,
   busy,
 }: Props) {
@@ -163,6 +165,7 @@ export function Assistant({
     }
   }, [proposal, checked, view])
   function clear() {
+    reply('')
     review(undefined)
     preview(undefined)
     cache.current = null
@@ -174,11 +177,16 @@ export function Assistant({
     [],
   )
   useEffect(() => {
-    if (proposal && p.files !== proposal.job.base.files) {
+    if (
+      proposal &&
+      (p.files !== proposal.job.base.files ||
+        p.main !== proposal.job.base.main ||
+        p.engine !== proposal.job.base.engine)
+    ) {
       clear()
       reply('The source changed. Ask again using the current version.')
     }
-  }, [p.files])
+  }, [p.files, p.main, p.engine, proposal])
   const direct = route === 'Connected' || route === 'Browser' || keyed
   const canPreview = direct && !command && task !== 'Illustration' && !question.trim().startsWith('/')
   async function start(previewOnly = false) {
@@ -338,12 +346,26 @@ export function Assistant({
     )
       throw Error('The document changed during review. No edits applied.')
   }
-  async function validateSet(group: Proposal, ids: number[], signal: AbortSignal, commit: boolean) {
+  function revisedSource(group: Proposal, ids: number[]) {
+    const j = group.job
+    const selected = group.edits.filter((_, i) => ids.includes(i))
+    return j.source.slice(0, j.from) + apply(j.target, selected) + j.source.slice(j.to)
+  }
+  function selectEdits(group: Proposal, ids: number[]) {
+    toggle(ids)
+    // Reuse a validated PDF only when it represents this exact selection.
+    const saved = cache.current
+    preview(saved && ids.length && saved.text === revisedSource(group, ids) ? saved.out : undefined)
+  }
+  async function validateSet(
+    group: Proposal,
+    ids: number[],
+    signal: AbortSignal,
+    action: 'check' | 'preview' | 'apply',
+  ) {
     const j = group.job
     ensure(j, signal)
-    const selected = group.edits.filter((_, i) => ids.includes(i))
-    const replacement = apply(j.target, selected)
-    const next = j.source.slice(0, j.from) + replacement + j.source.slice(j.to)
+    const next = revisedSource(group, ids)
     const candidate = { ...j.base, files: { ...j.base.files, [j.file]: next } }
     if (j.proseOnly) checkProse(j.source, next)
     checkReferences(j.base.files, candidate.files)
@@ -351,11 +373,11 @@ export function Assistant({
     const out = cache.current?.text === next ? cache.current.out : await validate(candidate, signal)
     ensure(j, signal)
     cache.current = { text: next, out }
-    if (commit) {
+    if (action === 'apply') {
       accept(candidate, out)
       clear()
       reply('Changes saved. Restore the previous version in History.')
-    } else preview(out)
+    } else if (action === 'preview') preview(out)
   }
   async function run(fn: (signal: AbortSignal) => Promise<void>) {
     if (abort.current) return
@@ -447,8 +469,7 @@ export function Assistant({
         }
         const group = { ...result, job: j }
         const all = result.edits.map((_, i) => i)
-        const candidateText =
-          j.source.slice(0, j.from) + apply(j.target, result.edits) + j.source.slice(j.to)
+        const candidateText = revisedSource(group, all)
         const protectedEdit =
           !j.target ||
           !!j.proseOnly ||
@@ -457,7 +478,9 @@ export function Assistant({
           caution(result.edits) ||
           caution([{ before: j.source, after: candidateText }])
         try {
-          await validateSet(group, all, signal, mode === 'Autopilot' && !protectedEdit)
+          const action =
+            mode === 'Manual' ? 'check' : mode === 'Autopilot' && !protectedEdit ? 'apply' : 'preview'
+          await validateSet(group, all, signal, action)
         } catch (error) {
           ensure(j, signal)
           if (
@@ -507,8 +530,10 @@ export function Assistant({
               <button
                 disabled={!!working}
                 onClick={() => {
-                  toggle(checked.length === proposal.edits.length ? [] : proposal.edits.map((_, i) => i))
-                  preview(undefined)
+                  selectEdits(
+                    proposal,
+                    checked.length === proposal.edits.length ? [] : proposal.edits.map((_, i) => i),
+                  )
                 }}
               >
                 {checked.length === proposal.edits.length ? 'Clear all' : 'Select all'}
@@ -522,8 +547,10 @@ export function Assistant({
                 disabled={!!working}
                 checked={checked.includes(i)}
                 onChange={() => {
-                  toggle(checked.includes(i) ? checked.filter((v) => i !== v) : [...checked, i])
-                  preview(undefined)
+                  selectEdits(
+                    proposal,
+                    checked.includes(i) ? checked.filter((v) => i !== v) : [...checked, i],
+                  )
                 }}
               />
               <span>
@@ -537,10 +564,20 @@ export function Assistant({
               Reject
             </button>
             <span className="fill" />
+            {checked.length > 0 && !previewing && (
+              <button
+                aria-label="Preview selected"
+                title="Build a preview of the selected changes"
+                disabled={busy || !!working}
+                onClick={() => void run((s) => validateSet(proposal, checked, s, 'preview'))}
+              >
+                <Eye aria-hidden="true" /> Preview
+              </button>
+            )}
             <button
               className="primary"
               disabled={!checked.length || busy || !!working}
-              onClick={() => void run((s) => validateSet(proposal, checked, s, true))}
+              onClick={() => void run((s) => validateSet(proposal, checked, s, 'apply'))}
             >
               <Check />
               Apply {checked.length}
