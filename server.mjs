@@ -159,7 +159,7 @@ async function api(route, data, signal) {
     else busy = false
   }
 }
-createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0]
   const cookies = (req.headers.cookie || '').split(/;\s*/)
   const json = (value) => {
