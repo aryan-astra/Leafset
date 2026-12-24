@@ -1,0 +1,263 @@
+1
+00:00:01,130 --> 00:00:02,950
+Why isn’t the Sun in the middle?
+
+2
+00:00:03,120 --> 00:00:06,500
+A reader might ask that the
+moment they see this diagram.
+
+3
+00:00:09,200 --> 00:00:11,860
+Let’s answer it, right here in the paper.
+
+4
+00:00:13,900 --> 00:00:15,490
+This is Leafset.
+
+5
+00:00:15,570 --> 00:00:19,060
+A place to write,
+typeset and share your work.
+
+6
+00:00:20,950 --> 00:00:24,050
+You can start writing straight
+away, without an account.
+
+7
+00:00:24,500 --> 00:00:27,500
+Choose a paper or a resume template,
+
+8
+00:00:27,650 --> 00:00:30,550
+or bring in a whole project as a ZIP file.
+
+9
+00:00:30,850 --> 00:00:34,600
+Star the papers you come back to,
+or search by file name.
+
+10
+00:00:35,200 --> 00:00:38,300
+Here's our paper on the
+geometry of orbits.
+
+11
+00:00:39,100 --> 00:00:43,300
+On the left, the outline takes us
+straight to the section we need.
+
+12
+00:00:43,800 --> 00:00:47,300
+On the right, we can see the typeset page.
+
+13
+00:00:47,900 --> 00:00:52,100
+Double-click a line in the PDF,
+and you're back in the source.
+
+14
+00:00:52,700 --> 00:00:57,500
+Drag the divider to give the
+figure a little more room.
+
+15
+00:01:00,730 --> 00:01:03,400
+The key to that diagram is
+a property of an ellipse.
+
+16
+00:01:03,800 --> 00:01:08,950
+The Sun sits at one of its two focal
+points. Let's say that explicitly.
+
+17
+00:01:09,500 --> 00:01:13,900
+We can look up a reference and
+insert the citation as we write.
+
+18
+00:01:14,400 --> 00:01:17,500
+Then build the PDF, right on this device.
+
+19
+00:01:18,020 --> 00:01:20,470
+You can choose the compiler
+that suits your project,
+
+20
+00:01:20,520 --> 00:01:22,860
+and switch on automatic builds.
+
+21
+00:01:23,050 --> 00:01:27,150
+If you make a mistake,
+your last good preview stays in view.
+
+22
+00:01:27,650 --> 00:01:32,050
+Check the error, undo the
+change, and build again.
+
+23
+00:01:32,800 --> 00:01:37,100
+You can even open another PDF
+alongside your source for reference.
+
+24
+00:01:39,010 --> 00:01:41,600
+For a second opinion,
+ask a question in Chat.
+
+25
+00:01:42,100 --> 00:01:46,900
+Or select a passage and ask for
+a more precise explanation.
+
+26
+00:01:47,370 --> 00:01:49,930
+Review exactly what you’d like to share.
+
+27
+00:01:52,180 --> 00:01:54,320
+Leafset checks the proposed edit
+
+28
+00:01:54,370 --> 00:01:56,810
+with a separate build
+before you accept it.
+
+29
+00:01:57,150 --> 00:02:02,800
+In manual mode, you pick each change.
+Assisted lets you review a whole set.
+
+30
+00:02:03,250 --> 00:02:07,350
+On supported connections, Autopilot
+can apply edits that pass the checks.
+
+31
+00:02:07,750 --> 00:02:12,750
+Have a sketch on a whiteboard? Trace the
+drawing and insert it into your paper.
+
+32
+00:02:13,250 --> 00:02:16,000
+Or dictate a request on supported devices.
+
+33
+00:02:16,600 --> 00:02:20,600
+You can use a local model,
+or take a prompt to another app.
+
+34
+00:02:21,150 --> 00:02:23,830
+The local edition also
+connects to ChatGPT,
+
+35
+00:02:23,880 --> 00:02:27,360
+your own API keys, and agents through MCP.
+
+36
+00:02:27,600 --> 00:02:32,000
+You decide which model answers questions,
+and which one edits your paper.
+
+37
+00:02:32,500 --> 00:02:35,500
+Then save a checkpoint
+before you try a new draft.
+
+38
+00:02:36,150 --> 00:02:40,750
+You can search for papers in the local
+edition using Crossref or arXiv.
+
+39
+00:02:41,050 --> 00:02:45,600
+And Chat can do more than answer
+questions. Ask it to zoom in.
+
+40
+00:02:46,050 --> 00:02:48,800
+That simple command runs locally.
+
+41
+00:02:49,850 --> 00:02:55,020
+Ask for ten copies of the PDF,
+and you can review the download first.
+
+42
+00:02:55,520 --> 00:03:00,140
+When you’re ready for a coauthor,
+exchange invitation and reply codes privately.
+
+43
+00:03:00,500 --> 00:03:04,300
+Now you can edit together, in real time.
+
+44
+00:03:04,850 --> 00:03:10,100
+Here, a reader has asked us to label
+the second focus. Let's add it.
+
+45
+00:03:10,500 --> 00:03:14,200
+We can resolve the comment,
+and each keep a local copy.
+
+46
+00:03:15,120 --> 00:03:19,650
+Back in the library, select several
+projects to export them together.
+
+47
+00:03:20,040 --> 00:03:22,460
+In Settings, you can change the type size,
+
+48
+00:03:22,500 --> 00:03:25,650
+pick a portrait, or try one of six themes.
+
+49
+00:03:25,850 --> 00:03:29,300
+For backups, choose a
+folder on your device.
+
+50
+00:03:29,800 --> 00:03:34,100
+The local edition also supports
+Google Drive, Dropbox, and OneDrive.
+
+51
+00:03:34,620 --> 00:03:38,100
+On a phone, switch between
+source, PDF, and chat.
+
+52
+00:03:38,440 --> 00:03:40,600
+Choose a theme, schedule a backup,
+
+53
+00:03:40,690 --> 00:03:43,440
+or export the source
+and the finished paper.
+
+54
+00:03:43,700 --> 00:03:47,000
+And now the diagram answers the question.
+
+55
+00:03:47,380 --> 00:03:48,980
+Try Leafset today.
+
+56
+00:03:49,120 --> 00:03:50,930
+Explore the code on GitHub,
+
+57
+00:03:51,010 --> 00:03:53,970
+or support the project on Buy Me a Coffee.

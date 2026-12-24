@@ -1,0 +1,63 @@
+;FFMETADATA1
+title=Introducing Leafset
+artist=Leafset
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=19500
+title=Why is the Sun off-centre?
+[CHAPTER]
+TIMEBASE=1/1000
+START=19500
+END=39000
+title=Start a project
+[CHAPTER]
+TIMEBASE=1/1000
+START=39000
+END=58500
+title=Source and PDF
+[CHAPTER]
+TIMEBASE=1/1000
+START=58500
+END=78000
+title=Figures and citations
+[CHAPTER]
+TIMEBASE=1/1000
+START=78000
+END=97500
+title=Compiling on your device
+[CHAPTER]
+TIMEBASE=1/1000
+START=97500
+END=117000
+title=Reviewing AI edits
+[CHAPTER]
+TIMEBASE=1/1000
+START=117000
+END=136500
+title=Editing modes and whiteboard
+[CHAPTER]
+TIMEBASE=1/1000
+START=136500
+END=156000
+title=Models, MCP and checkpoints
+[CHAPTER]
+TIMEBASE=1/1000
+START=156000
+END=175500
+title=Literature and local commands
+[CHAPTER]
+TIMEBASE=1/1000
+START=175500
+END=195000
+title=Live collaboration
+[CHAPTER]
+TIMEBASE=1/1000
+START=195000
+END=214500
+title=Your library, themes and backups
+[CHAPTER]
+TIMEBASE=1/1000
+START=214500
+END=237500
+title=Mobile and export
