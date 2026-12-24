@@ -59,7 +59,9 @@ export function useChatGPTModels(enabled: boolean) {
     }
     void refresh()
     if (demo) return () => active?.abort()
-    const interval = window.setInterval(refresh, 180000)
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 180000)
     window.addEventListener('focus', refresh)
     return () => {
       active?.abort()

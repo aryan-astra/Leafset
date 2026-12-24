@@ -1,7 +1,55 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { planModels, planResponse } from '../scripts/chatgpt.mjs'
+import { existsSync } from 'node:fs'
+import { loadChatGPT, planModels, planResponse } from '../scripts/chatgpt.mjs'
 import { effortParameters, modelMetadata } from '../scripts/modelMetadata.mjs'
+
+const sdk = new URL('../.cache/siwc/packages/local/dist/', import.meta.url)
+test(
+  'pinned DevKit keeps the chosen effort through the actual streaming request',
+  { skip: !existsSync(new URL('index.js', sdk)) },
+  async (t) => {
+    await loadChatGPT()
+    const { listModels } = await import(new URL('models.js', sdk))
+    const { streamResponse } = await import(new URL('responses.js', sdk))
+    const sent = []
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      if (String(url).endsWith('/models'))
+        return Response.json({
+          models: [
+            { ...listed, display_name: 'Selected', visibility: 'list' },
+            { ...listed, slug: 'hidden', display_name: 'Hidden', visibility: 'hide' },
+          ],
+        })
+      assert.equal(String(url), 'https://api.openai.com/v1/responses')
+      sent.push(JSON.parse(options.body))
+      return new Response(
+        'data: {"type":"response.output_text.delta","delta":"done"}\n\ndata: {"type":"response.completed"}\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      )
+    })
+    const client = {
+      listModels: ({ signal }) => listModels('synthetic', signal),
+      streamResponse: (options) => streamResponse('synthetic', options, options.signal),
+    }
+    const signal = new AbortController().signal
+    const models = await planModels(client, signal)
+    assert.equal(models.length, 1)
+    assert.deepEqual(models[0].reasoningEfforts, ['light', 'deep'])
+    for (const effort of ['light', undefined]) {
+      const result = await planResponse(
+        client,
+        { model: 'selected', effort },
+        { input: 'sample' },
+        signal,
+      )
+      assert.equal(result.text, 'done')
+    }
+    assert.deepEqual(sent[0].reasoning, { effort: 'light' })
+    assert.equal(Object.hasOwn(sent[1], 'reasoning'), false)
+    assert.ok(sent.every((r) => r.store === false && r.stream === true && r.model === 'selected'))
+  },
+)
 
 test('an authenticated but blocked plan explains how to recover without retrying', async () => {
   let attempts = 0

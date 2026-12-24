@@ -127,9 +127,15 @@ async function api(route, data, signal) {
     return { status: state.status, sharing: state.sharing, avatarSeed }
   }
   if (route === 'models') {
-    const state = await client.getSession()
-    if (!state.sharing || state.status !== 'connected') return { models: [] }
-    return { models: await planModels(client, signal) }
+    // listModels already checks the current profile and sharing grant. A
+    // separate getSession would decrypt the Windows store twice per refresh.
+    try {
+      return { models: await planModels(client, signal) }
+    } catch (error) {
+      if (['sign_in_required', 'sharing_not_enabled'].includes(error.code))
+        return { error: 'Reconnect your ChatGPT plan in Settings.' }
+      throw error
+    }
   }
   const readOnly = route === 'ask'
   if ((!readOnly && (route !== 'edit' || !data?.target)) || !data?.request || data.confirm !== true)
