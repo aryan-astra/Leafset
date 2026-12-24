@@ -1,5 +1,5 @@
 import { readStars } from '../functions/api/repository.js'
-import { copyFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'vite'
 import { prepareCore } from './prepare-core.mjs'
@@ -11,8 +11,21 @@ process.env.VITE_LEAFSET_REVISION = /^[a-f0-9]{40}$/.test(process.env.CF_PAGES_C
   ? process.env.CF_PAGES_COMMIT_SHA
   : 'main'
 await build({ build: { outDir, emptyOutDir: true, sourcemap: false } })
-for (const name of ['privacy', 'terms']) {
-  await copyFile(join(outDir, 'index.html'), join(outDir, name + '.html'))
+// Link unfurlers read the HTML before React runs. Give each public page its own identity.
+const home = await readFile(join(outDir, 'index.html'), 'utf8')
+const [, title] = home.match(/<title>([^<]+)<\/title>/)
+const [, description] = home.match(/name="description"\s+content="([^"]+)"/)
+const [, canonical] = home.match(/rel="canonical"\s+href="([^"]+)"/)
+for (const [name, summary] of [
+  ['Privacy', 'How Leafset handles your files, optional diagnostics and connected services.'],
+  ['Terms', 'Terms for using Leafset, sharing projects and connecting third-party services.'],
+]) {
+  const path = name.toLowerCase()
+  const page = home
+    .replaceAll(title, name + ' · Leafset')
+    .replaceAll(description, summary)
+    .replaceAll('"' + canonical + '"', '"' + new URL(path, canonical).href + '"')
+  await writeFile(join(outDir, path + '.html'), page)
 }
 await writeFile(
   join(outDir, '404.html'),
