@@ -1,0 +1,31 @@
+-- Private operator views. Timestamps are UTC. No reader route exists on the site.
+CREATE TABLE IF NOT EXISTS visitors (
+  id TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS recent ON visitors(last_seen);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, visitor TEXT NOT NULL,
+  release TEXT NOT NULL, event TEXT NOT NULL, reason TEXT NOT NULL,
+  detail TEXT NOT NULL CHECK(json_valid(detail))
+);
+CREATE INDEX IF NOT EXISTS timeline ON events(ts);
+CREATE INDEX IF NOT EXISTS by_visitor ON events(visitor);
+CREATE VIEW IF NOT EXISTS overview AS
+SELECT count(*) AS browsers_30d,
+  count(*) FILTER (WHERE last_seen > unixepoch()-300) AS active_5m,
+  count(*) FILTER (WHERE last_seen > unixepoch()-86400) AS browsers_24h,
+  count(*) FILTER (WHERE first_seen > unixepoch()-86400) AS new_24h
+FROM visitors WHERE last_seen > unixepoch()-2592000;
+CREATE VIEW IF NOT EXISTS daily AS
+SELECT date(ts,'unixepoch') AS day, count(DISTINCT visitor) AS browsers,
+  sum(event='visit') AS opens, sum(event='project') AS projects,
+  sum(event='built') AS builds, sum(event='build') AS failures,
+  round(avg(CASE WHEN event='built' THEN json_extract(detail,'$.ms') END)) AS avg_build_ms,
+  sum(reason!='ok') AS errors
+FROM events WHERE ts > unixepoch()-2592000 GROUP BY day ORDER BY day DESC;
+CREATE VIEW IF NOT EXISTS issues AS
+SELECT datetime(ts,'unixepoch') AS time, release, event, reason,
+  json_extract(detail,'$.browser') AS browser, json_extract(detail,'$.os') AS os,
+  json_extract(detail,'$.engine') AS engine, json_extract(detail,'$.count') AS files,
+  json_extract(detail,'$.bytes') AS bytes, detail
+FROM events WHERE reason!='ok' AND ts > unixepoch()-2592000 ORDER BY ts DESC;
