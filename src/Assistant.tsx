@@ -713,7 +713,15 @@ export function Assistant({
             value={working ? '' : question}
             onChange={(e) => ask(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              // Modified Enter belongs to editing or workspace shortcuts, including Build.
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.ctrlKey &&
+                !e.metaKey &&
+                !e.altKey &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault()
                 if (!working && !proposal && (!busy || !editing)) void start()
               }
