@@ -75,6 +75,7 @@ try {
   })
   assert.deepEqual(recovered, { 'main.tex': 'still editable' })
   await pair(a, z)
+  await a.evaluate(() => window.dispatchEvent(new Event('online')))
   await edit(z, 'Shared test')
   await verify(a, 'Shared test')
   await a.locator('.cm-content').focus()

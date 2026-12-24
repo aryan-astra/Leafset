@@ -133,7 +133,9 @@ class Link extends PeerSession {
             this.alias = m.alias.slice(0, 48)
             this.room.connected(this, new Uint8Array(m.vector))
           } else if (!this.id) throw Error()
-          else if (m.type === 'begin') {
+          else if (m.type === 'vector' && Array.isArray(m.vector)) {
+            this.update(this.room.data.diff(new Uint8Array(m.vector)))
+          } else if (m.type === 'begin') {
             if (
               receiving ||
               !m.length ||
@@ -312,7 +314,9 @@ export class LiveRoom {
     return ok
   }
   resync() {
-    if (this.data.ready) for (const peer of this.online) peer.update(this.data.diff())
+    if (!this.data.ready) return
+    const vector = Array.from(this.data.vector())
+    for (const peer of this.online) peer.control({ type: 'vector', vector })
   }
   async drain() {
     const before = Date.now(),
