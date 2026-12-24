@@ -40,7 +40,14 @@ try {
     })
     await p.reload()
     const art = p.locator('.sky')
-    assert.match(await art.locator('pre').first().textContent(), /^[\x20-\x7e\n]+$/)
+    assert.equal(
+      await p.evaluate(() =>
+        [document.documentElement, document.body, document.querySelector('.welcome')].some(
+          (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
+        ),
+      ),
+      false,
+    )
     await p.waitForFunction(() => document.querySelector('.sky canvas')?.width >= innerWidth)
     const frame = await art.boundingBox()
     assert.ok(frame.width >= width && frame.height >= p.viewportSize().height)

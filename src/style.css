@@ -29,8 +29,14 @@
   scrollbar-width: thin;
   scrollbar-color: #49494e transparent;
 }
-body {
-  overflow: hidden;
+html,
+body,
+#root,
+.app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
 }
 button,
 input,
@@ -237,18 +243,19 @@ header {
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  overflow: auto;
+  overflow-x: clip;
+  overflow-y: auto;
   padding: 30px 38px 18px;
   isolation: isolate;
 }
 .sky {
   position: absolute;
-  inset: -9px;
+  inset: 0;
   margin: 0;
   pointer-events: none;
   user-select: none;
   z-index: -1;
-  transition: transform 1.3s var(--ease);
+
   overflow: hidden;
 }
 .sky canvas {
@@ -256,37 +263,18 @@ header {
   height: 100%;
   display: block;
 }
-.sky pre {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  white-space: pre;
-  font:
-    600 7px/0.82 'Courier New',
-    monospace;
-  color: #fff2d9;
-  animation: glimmer 7.8s ease-in-out infinite;
-  opacity: 0.63;
-  text-shadow: 0 0 9px #ffedcf87;
-}
-.sky.connecting pre {
-  animation-duration: 1.6s;
-}
-@keyframes glimmer {
-  0%,
-  100% {
-    opacity: 0.33;
+@media (max-height: 550px) {
+  .welcome.screen {
+    padding-block: 12px;
   }
-  50% {
-    opacity: 0.94;
+  .welcome .welcomeContent {
+    padding-block: 12px;
   }
-}
-@media (max-width: 720px) {
-  .sky pre {
-    font-size: 5px;
+  .welcome p {
+    margin: 8px auto 14px;
   }
-  .sky pre:nth-child(n + 4):nth-child(-n + 8) {
-    display: none;
+  .welcome .pill {
+    height: 42px;
   }
 }
 .welcomeContent {
