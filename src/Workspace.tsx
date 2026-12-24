@@ -3,7 +3,7 @@ import { Collaboration } from './Collaboration'
 import { Literature } from './Literature'
 import { useThreads } from './Threads'
 import { Divider } from './Divider'
-import { PreviewArt } from './PreviewArt'
+import { PageTurn, PreviewArt } from './PreviewArt'
 import { Actions } from './Actions'
 import { useState, useEffect, useRef, useMemo, useLayoutEffect, lazy, Suspense } from 'react'
 import {
@@ -714,7 +714,12 @@ export default function Workspace({
               )}
             </div>
           )}
-          {engine.busy && bytes && <div className="progress" />}
+          {engine.busy && bytes && (
+            <div className="buildIndicator" role="status">
+              <PageTurn />
+              Building…
+            </div>
+          )}
         </section>
       </main>
       <input

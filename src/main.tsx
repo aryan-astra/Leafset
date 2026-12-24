@@ -1,3 +1,4 @@
+import { PageTurn } from './PreviewArt'
 import { demo } from './mode'
 import { Sky } from './Sky'
 import { useState, useEffect, lazy, Suspense } from 'react'
@@ -139,7 +140,14 @@ function App() {
   return (
     <div className="app" style={{ '--code-size': size + 'px' } as React.CSSProperties}>
       {active ? (
-        <Suspense fallback={<div className="center">Opening…</div>}>
+        <Suspense
+          fallback={
+            <div className="center opening" role="status">
+              <PageTurn />
+              Opening project…
+            </div>
+          }
+        >
           <Workspace
             key={active.id}
             initial={active}

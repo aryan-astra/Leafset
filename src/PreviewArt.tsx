@@ -1,12 +1,19 @@
+export function PageTurn() {
+  return (
+    <span className="pageTurn" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
 // An engraved stack of pages with a family of plotted curves.
 export function PreviewArt({ busy }: { busy: boolean }) {
+  if (busy) return <PageTurn />
   return (
-    <svg
-      className={'previewArt' + (busy ? ' drafting' : '')}
-      viewBox="0 0 200 160"
-      fill="none"
-      aria-hidden="true"
-    >
+    <svg className="previewArt" viewBox="0 0 200 160" fill="none" aria-hidden="true">
       <g stroke="currentColor" strokeWidth=".8">
         {[-15, -7, 0].map((angle, i) => (
           <g key={angle} transform={'rotate(' + angle + ' 100 131)'}>
@@ -31,13 +38,6 @@ export function PreviewArt({ busy }: { busy: boolean }) {
             opacity={1 - n * 0.027}
           />
         ))}
-        <path
-          className="scan"
-          d="M56 32h110"
-          strokeWidth="1.25"
-          strokeDasharray="2 3"
-          opacity={busy ? 0.75 : 0}
-        />
       </g>
     </svg>
   )
