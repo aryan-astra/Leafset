@@ -3,8 +3,19 @@ import { savedBackupFolder } from './backgroundBackup'
 import { StoragePanel, destinationName, type Destination } from './StoragePanel'
 import { Connections, useConnections, LinkStatus } from './Connections'
 import { KeyRound, ChevronRight } from 'lucide-react'
-import { savedRules, type Rules, type Link } from './routing'
+import {
+  connectionLabel,
+  savedRules,
+  selectLinkModel,
+  type Rules,
+  type Route,
+  type Task,
+  type Link,
+  type Model,
+} from './routing'
 import { RouteSettings } from './RouteSettings'
+import { ChatGPTModelSelect, EffortPicker } from './ModelPicker'
+import { useChatGPTModels } from './useChatGPTModels'
 import { PortraitPicker } from './PortraitPicker'
 import { PageOrbit } from './PreviewArt'
 import { demo } from './mode'
@@ -35,17 +46,21 @@ import { WelcomeLinks, Policies } from './Support'
 
 const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean; avatarSeed?: number }
-type Model = { slug: string; displayName: string }
 export type Account = {
   links: Link[]
   storage: () => void
   projectSettings: (p: Project) => void
   connections: (provider?: string, current?: Project) => void
   rules: Rules
+  setRoute: (task: Task, route: Route) => void
+  selectKeyModel: (credential: string, model: string, effort?: string) => void
   models: Model[]
   model?: Model
+  effort?: string
   select: (slug: string) => void
+  selectChatGPTEffort: (effort?: string) => void
   loading: boolean
+  catalogError: string
   session: Session
   connect: () => void
   settings: () => void
@@ -68,37 +83,7 @@ function App() {
   const [dialog, show] = useState('')
   const [error, fail] = useState('')
   const [session, auth] = useState<Session>({ status: 'disconnected', sharing: false })
-  const [models, catalog] = useState<Model[]>([])
-  const [slug, select] = useState('')
-  const [reloadId, refresh] = useState(0)
-  const [loading, loadingModels] = useState(false)
-  const [catalogError, modelError] = useState('')
-  useEffect(() => {
-    catalog([])
-    modelError('')
-    if (!session.sharing) {
-      select('')
-      loadingModels(false)
-      return
-    }
-    const controller = new AbortController()
-    loadingModels(true)
-    api('models', {}, controller.signal)
-      .then(({ models }) => {
-        if (controller.signal.aborted) return
-        if (!models?.length) throw Error('This account has no available models.')
-        catalog(models)
-        select((old) => (models.some((m: Model) => m.slug === old) ? old : models[0].slug))
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) modelError(e.message)
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) loadingModels(false)
-      })
-    return () => controller.abort()
-  }, [session, reloadId])
-  const model = models.find((m) => m.slug === slug)
+  const chatgpt = useChatGPTModels(session.sharing)
   const [waiting, wait] = useState(false)
   const [size, font] = useState(Number(localStorage.fontSize) || 13.5)
   function resizeFont(delta: number) {
@@ -185,16 +170,25 @@ function App() {
     assign(next)
     localStorage.leafsetRoutes = JSON.stringify(next)
   }
-  const account = {
+  const account: Account = {
     storage,
     projectSettings,
     links,
     connections,
     rules,
-    models,
-    model,
-    select,
-    loading,
+    setRoute: (task, route) => save({ ...rules, [task]: route }),
+    selectKeyModel: (credential, model, effort) => {
+      update((links) =>
+        links.map((link) =>
+          link.credential === credential &&
+          connectionLabel(link) === 'Connected' &&
+          (link.models.includes(model) || (link.manualModel && link.model === model))
+            ? selectLinkModel(link, model, effort, link.manualModel)
+            : link,
+        ),
+      )
+    },
+    ...chatgpt,
     session,
     settings,
     connect: () => show('Connect ChatGPT'),
@@ -341,7 +335,7 @@ function App() {
                 <LinkStatus links={links} />
                 <ChevronRight />
               </button>
-              <RouteSettings rules={rules} save={save} links={links} />
+              <RouteSettings rules={rules} save={save} links={links} chatgpt={account.model} />
               <div className="providerSettings">
                 <div className="setting">
                   <MessagesSquare />
@@ -359,32 +353,27 @@ function App() {
                 {session.sharing ? (
                   <>
                     <div className="row">
-                      <select
-                        className="fill"
-                        aria-label="ChatGPT model"
-                        value={slug}
-                        disabled={!models.length}
-                        onChange={(e) => select(e.target.value)}
-                      >
-                        {!models.length && (
-                          <option>{loading ? 'Loading models…' : 'Models unavailable'}</option>
-                        )}
-                        {models.map((m) => (
-                          <option key={m.slug} value={m.slug}>
-                            {m.displayName}
-                          </option>
-                        ))}
-                      </select>
+                      <ChatGPTModelSelect account={account} />
                       <button
                         title="Refresh models"
                         aria-label="Refresh models"
-                        disabled={loading}
-                        onClick={() => refresh((n) => n + 1)}
+                        disabled={account.loading}
+                        onClick={chatgpt.refreshModels}
                       >
-                        <RefreshCw className={loading ? 'spin' : ''} />
+                        <RefreshCw className={account.loading ? 'spin' : ''} />
                       </button>
                     </div>
-                    {catalogError && <small role="alert">{catalogError}</small>}
+                    <EffortPicker
+                      metadata={account.model}
+                      effort={account.effort}
+                      onChange={account.selectChatGPTEffort}
+                    />
+                    {account.model &&
+                      !account.model.reasoningEfforts?.length &&
+                      !account.model.reasoningSupported && (
+                        <small>ChatGPT manages reasoning effort for this connection.</small>
+                      )}
+                    {account.catalogError && <small role="alert">{account.catalogError}</small>}
                   </>
                 ) : (
                   <button className="outline" onClick={account.connect}>

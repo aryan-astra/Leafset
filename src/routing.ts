@@ -27,6 +27,7 @@ export type Link = {
   credential: string
   provider: string
   model: string
+  manualModel?: boolean
   effort?: string
   models: string[]
   modelMetadata?: Record<string, ModelMetadata>
@@ -40,20 +41,29 @@ export type ModelMetadata = {
   defaultReasoningEffort?: string
 }
 export type Model = ModelMetadata & { slug: string; displayName: string }
+export const modelIDPattern = /^[\w][\w.:/@+-]{0,199}$/
 
 export function supportedEffort(efforts: string[] | undefined, effort: string | undefined) {
   return effort && efforts?.includes(effort) ? effort : undefined
 }
 
-export function selectLinkModel(link: Link, model: string, effort?: string): Link {
-  const selected = link.models.includes(model) ? model : (link.models[0] ?? '')
+export function selectLinkModel(
+  link: Link,
+  model: string,
+  effort?: string,
+  allowUnlisted = false,
+): Link {
+  const listed = link.models.includes(model)
+  const manualModel =
+    !listed && allowUnlisted && !isLocalProvider(link.provider) && modelIDPattern.test(model)
+  const selected = listed || manualModel ? model : (link.models[0] ?? '')
   return {
     ...link,
     model: selected,
-    effort:
-      selected === model
-        ? supportedEffort(link.modelMetadata?.[selected]?.reasoningEfforts, effort)
-        : undefined,
+    manualModel,
+    effort: listed
+      ? supportedEffort(link.modelMetadata?.[selected]?.reasoningEfforts, effort)
+      : undefined,
   }
 }
 

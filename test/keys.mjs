@@ -71,6 +71,7 @@ try {
     }
     const respond = (json) => route.fulfill({ json })
     if (url.pathname === '/api/session') return respond({ status: 'disconnected', sharing: false })
+    if (url.pathname === '/api/repository') return route.fulfill({ status: 404 })
     if (!url.pathname.startsWith('/api/')) return route.continue()
     const body = route.request().postDataJSON()
     if (url.pathname === '/api/add-key') {

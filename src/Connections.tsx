@@ -2,7 +2,18 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { ArrowUpRight, Check, KeyRound, LogOut } from 'lucide-react'
 import { api } from './changes'
 import { demo } from './mode'
-import { connectionLabel, isLocalProvider, providers, type Link, type Rules } from './routing'
+import {
+  connectionLabel,
+  isLocalProvider,
+  linkModelName,
+  modelIDPattern,
+  providers,
+  selectLinkModel,
+  supportedEffort,
+  type Link,
+  type Rules,
+} from './routing'
+import { EffortPicker } from './ModelPicker'
 import './connections.css'
 
 const storageKey = 'leafsetLinks'
@@ -18,10 +29,12 @@ export function useConnections() {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
       return saved
         .filter((l: Link) => providers.includes(l.provider) && /^[\da-f-]{36}$/i.test(l.credential))
-        .map(({ provider, credential, model, expires }: Link) => ({
+        .map(({ provider, credential, model, manualModel, effort, expires }: Link) => ({
           provider,
           credential,
-          model,
+          model: typeof model === 'string' ? model : '',
+          manualModel: manualModel ?? Boolean(model),
+          effort,
           expires,
           models: [],
           state: 'restoring',
@@ -36,10 +49,12 @@ export function useConnections() {
       sessionStorage.setItem(
         storageKey,
         JSON.stringify(
-          links.map(({ provider, credential, model, expires }) => ({
+          links.map(({ provider, credential, model, manualModel, effort, expires }) => ({
             provider,
             credential,
             model,
+            manualModel,
+            effort,
             expires,
           })),
         ),
@@ -68,7 +83,12 @@ export function useConnections() {
               const restored = live.get(link.credential)
               return restored?.provider === link.provider
                 ? restored.expires >= link.expires
-                  ? { ...link, ...restored, state: undefined }
+                  ? selectLinkModel(
+                      { ...restored, state: undefined },
+                      link.model,
+                      link.effort,
+                      link.manualModel,
+                    )
                   : link
                 : { ...link, state: 'reconnect' }
             }),
@@ -235,15 +255,40 @@ export function Connections({
   const key = useRef<HTMLInputElement>(null)
   const current = links.find((l) => l.provider === provider)
   const [editedModel, select] = useState<string | null>(null)
-  const model = editedModel ?? current?.model ?? ''
+  const [editedEffort, selectEffort] = useState<{ model: string; level?: string } | null>(null)
+  const [manual, editManual] = useState<string | null>(null)
+  const manualID = manual ?? (current?.manualModel ? current.model : '')
+  const model =
+    manualID ||
+    (editedModel && current?.models.includes(editedModel) ? editedModel : '') ||
+    (current && !current.manualModel ? current.model : current?.models[0]) ||
+    ''
+  const listed = current?.models.includes(model)
+  const metadata = listed ? current?.modelMetadata?.[model] : undefined
+  const effort = supportedEffort(
+    metadata?.reasoningEfforts,
+    editedEffort?.model === model
+      ? editedEffort.level
+      : model === current?.model
+        ? current.effort
+        : undefined,
+  )
   const local = isLocalProvider(provider)
   const status = current && connectionLabel(current)
-  function add(link: Link) {
-    update((links) => [
-      ...links.filter((item) => item.provider !== link.provider),
-      { ...link, model: current?.model ?? '' },
-    ])
+  function resetSelection() {
     select(null)
+    selectEffort(null)
+    editManual(null)
+  }
+  function add(link: Link) {
+    update((links) => {
+      const previous = links.find((item) => item.provider === link.provider)
+      return [
+        ...links.filter((item) => item.provider !== link.provider),
+        selectLinkModel(link, previous?.model ?? '', previous?.effort, previous?.manualModel),
+      ]
+    })
+    resetSelection()
   }
   async function connect() {
     const value = key.current?.value.trim()
@@ -274,10 +319,12 @@ export function Connections({
     warn('')
     notify('')
     try {
-      const next = await api('check-key', { credential: link.credential })
+      const next: Link = await api('check-key', { credential: link.credential })
       update((links) =>
         links.map((item) =>
-          item.credential === link.credential ? { ...item, ...next, state: undefined } : item,
+          item.credential === link.credential && next.expires >= item.expires
+            ? selectLinkModel(next, item.model, item.effort, item.manualModel)
+            : item,
         ),
       )
       notify('Connection checked. Models refreshed.')
@@ -296,7 +343,7 @@ export function Connections({
       if (!demo && connectionLabel(link) !== 'Reconnect')
         await api('forget', { credential: link.credential })
       update((links) => links.filter((item) => item.credential !== link.credential))
-      select(null)
+      resetSelection()
     } catch (e) {
       warn((e as Error).message)
     } finally {
@@ -321,7 +368,7 @@ export function Connections({
             assign(assigned(p))
             warn('')
             notify('')
-            select(null)
+            resetSelection()
           }}
         >
           {providers.map((p) => {
@@ -357,30 +404,58 @@ export function Connections({
             <label>
               Available models
               <select
-                value={current.models.includes(model) ? model : ''}
-                onChange={(e) => select(e.target.value)}
+                value={listed ? model : ''}
+                disabled={status !== 'Connected'}
+                onChange={(e) => {
+                  select(e.target.value)
+                  selectEffort(null)
+                  editManual('')
+                }}
               >
-                <option value="">Choose a text model</option>
+                {!listed && (
+                  <option value="" disabled>
+                    Manual model ID
+                  </option>
+                )}
                 {current.models.map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m}>
+                    {linkModelName(current, m)}
+                  </option>
                 ))}
               </select>
             </label>
           )}
-          {local ? (
-            !current.models.length && (
-              <small>Install a text model in {provider} and refresh models.</small>
-            )
-          ) : (
-            <label>
-              Model ID
-              <input
-                value={model}
-                placeholder="Enter a text model ID"
-                onChange={(e) => select(e.target.value.trim())}
-                spellCheck={false}
-              />
-            </label>
+          {!local && !demo && (
+            <details open={current.manualModel || undefined}>
+              <summary>Use a model ID</summary>
+              <label>
+                Model ID
+                <input
+                  value={manualID}
+                  disabled={status !== 'Connected'}
+                  placeholder="Enter a text model ID"
+                  spellCheck={false}
+                  maxLength={200}
+                  onChange={(e) => {
+                    editManual(e.target.value.trim())
+                    selectEffort(null)
+                  }}
+                />
+              </label>
+            </details>
+          )}
+          <EffortPicker
+            metadata={metadata}
+            effort={effort}
+            onChange={(level) => selectEffort({ model, level })}
+            disabled={status !== 'Connected'}
+          />
+          {status === 'Connected' && !current.models.length && (
+            <small>
+              {local
+                ? 'Install a text model in ' + provider + ' and refresh models.'
+                : 'The provider did not list any text models.'}
+            </small>
           )}
           <label>
             Use for
@@ -396,15 +471,18 @@ export function Connections({
             disabled={
               busy ||
               status !== 'Connected' ||
-              !/^[\w][\w.:/@+-]{0,199}$/.test(model) ||
-              (local && !current.models.includes(model))
+              (!listed && (!manualID || !modelIDPattern.test(manualID)))
             }
             onClick={() => {
               const next = { ...rules }
               for (const t of ['Chat', 'Edit'] as const)
                 if (task === 'both' || task === t) next[t] = `Key:${provider}`
               update((links) =>
-                links.map((l) => (l.credential === current.credential ? { ...l, model } : l)),
+                links.map((l) =>
+                  l.credential === current.credential
+                    ? selectLinkModel(l, model, effort, Boolean(manualID))
+                    : l,
+                ),
               )
               save(next)
               proceed?.()

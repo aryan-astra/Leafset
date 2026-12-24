@@ -34,6 +34,7 @@ try {
     }
     if (u.pathname === '/api/session')
       return route.fulfill({ json: { sharing: true, status: 'connected' } })
+    if (u.pathname === '/api/repository') return route.fulfill({ status: 404 })
     if (u.pathname === '/api/models')
       return route.fulfill({
         json: {
@@ -124,7 +125,9 @@ try {
     true,
   )
   await page.getByLabel('Message Leafset').fill('Change the season')
+  await page.getByRole('button', { name: /Model and provider/ }).click()
   await page.getByLabel('ChatGPT model').selectOption('second')
+  await page.keyboard.press('Escape')
   await click('Send message')
   await page.getByRole('checkbox').check()
   await click('Send to ChatGPT')

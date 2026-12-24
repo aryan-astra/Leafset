@@ -118,3 +118,57 @@ button.setting svg:last-child {
 .connectStack progress {
   accent-color: var(--accent);
 }
+.providerSettings .modelEffort {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.providerSettings .modelEffort select {
+  min-width: 0;
+  min-height: 36px;
+}
+.composer .row button.modelTrigger {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  max-width: 52%;
+}
+.modelTrigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composer .row button.modelTrigger svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.modelPopover {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: auto 12px 12px auto;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 28px #0006;
+}
+@supports (position-area: top span-left) {
+  .modelPopover {
+    inset: auto;
+    margin: 0 0 6px;
+    position-area: top span-left;
+    position-try-fallbacks: flip-block;
+  }
+}
+@container (max-width: 330px) {
+  .composer .row button.modelTrigger {
+    max-width: 100%;
+  }
+}

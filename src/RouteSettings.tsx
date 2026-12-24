@@ -1,14 +1,25 @@
 import { useState } from 'react'
 import { ArrowUpRight, Copy, Check, Paperclip, Route as Icon } from 'lucide-react'
-import { apps, connectionLabel, type Rules, type Task, type App, type Link } from './routing'
+import {
+  apps,
+  connectionLabel,
+  linkModelName,
+  type Rules,
+  type Task,
+  type App,
+  type Link,
+  type Model,
+} from './routing'
 export function RouteSettings({
   rules,
   save,
   links,
+  chatgpt,
 }: {
   links: Link[]
   rules: Rules
   save: (next: Rules) => void
+  chatgpt?: Model
 }) {
   return (
     <details className="ruleSet">
@@ -27,12 +38,12 @@ export function RouteSettings({
             >
               {task !== 'Illustration' && (
                 <>
-                  <option value="Connected">ChatGPT · your plan</option>
+                  <option value="Connected">ChatGPT · {chatgpt?.displayName ?? 'your plan'}</option>
                   {links
                     .filter((l) => l.model && connectionLabel(l) === 'Connected')
                     .map((l) => (
                       <option key={l.provider} value={'Key:' + l.provider}>
-                        {l.provider} · {l.model}
+                        {l.provider} · {linkModelName(l)}
                       </option>
                     ))}
                   {rules[task].startsWith('Key:') &&

@@ -6,8 +6,11 @@ const b = await chromium.launch({ channel: 'chrome' })
 try {
   const p = await b.newPage({ viewport: { width: 1536, height: 729 } })
   const errors = []
+  // The welcome page's public star count uses the local repository endpoint in preview too.
+  await p.route(host + '/api/repository', (route) => route.fulfill({ status: 404 }))
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('request', (r) => {
+    if (r.url() === host + '/api/repository') return
     if (
       (!r.url().startsWith(host + '/') && !/^(data:|blob:)/.test(r.url())) ||
       r.url().includes('/api/')
@@ -100,7 +103,9 @@ try {
   const msg = p.getByLabel('Message Leafset')
   await msg.focus()
   assert.equal(await msg.evaluate((el) => getComputedStyle(el).outlineStyle), 'none')
+  await p.getByRole('button', { name: /Model and provider/ }).click()
   await p.getByLabel('ChatGPT model').selectOption('demo-reason')
+  await p.keyboard.press('Escape')
   await msg.fill('Tighten the writing')
   await click('Send message')
   const confirm = async () => {

@@ -1,0 +1,162 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+
+const host = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(10000)
+  const credential = randomUUID()
+  const legacyCredential = randomUUID()
+  const expires = Date.now() + 3600000
+  const initialModels = [
+    { slug: 'plan-first', displayName: 'Plan first' },
+    { slug: 'plan-second', displayName: 'Plan second' },
+  ]
+  let planModels = initialModels
+  let models = ['api-fast', 'api-reason']
+  let effort = ['low', 'high']
+  const errors = []
+  const requests = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(
+    ({ credential, legacyCredential, expires }) => {
+      if (sessionStorage.inside) return
+      sessionStorage.inside = 'yes'
+      sessionStorage.leafsetLinks = JSON.stringify([
+        { provider: 'OpenAI', credential, model: 'old-id', manualModel: false, expires },
+        { provider: 'Perplexity', credential: legacyCredential, model: 'sonar', expires },
+      ])
+    },
+    { credential, legacyCredential, expires },
+  )
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    const respond = (json) => route.fulfill({ json })
+    if (url.origin === host) {
+      if (url.pathname === '/api/session') return respond({ status: 'connected', sharing: true })
+      if (url.pathname === '/api/models') return respond({ models: planModels })
+      if (url.pathname === '/api/edit') {
+        requests.push(route.request().postDataJSON())
+        return respond({ text: JSON.stringify({ note: 'Synthetic editor response.', edits: [] }) })
+      }
+      if (url.pathname === '/api/restore-links')
+        return respond({
+          links: [
+            {
+              provider: 'OpenAI',
+              credential,
+              expires,
+              models,
+              modelMetadata: {
+                'api-fast': { displayName: 'API fast' },
+                'api-reason': {
+                  displayName: 'API reasoning',
+                  reasoningEfforts: effort,
+                  defaultReasoningEffort: 'low',
+                },
+              },
+            },
+            {
+              provider: 'Perplexity',
+              credential: legacyCredential,
+              expires,
+              models: ['perplexity/sonar'],
+            },
+          ],
+        })
+      if (!url.pathname.startsWith('/api/')) return route.continue()
+    }
+    errors.push(url.href)
+    return route.abort()
+  })
+  const click = (name) => page.getByRole('button', { name, exact: true }).last().click()
+  const trigger = page.getByRole('button', { name: /Model and provider/ })
+  const picker = page.getByRole('group', { name: 'Model and provider' })
+  const modelSelect = picker.getByLabel('OpenAI model')
+  const effortSelect = picker.getByLabel('Reasoning effort')
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+
+  await page.goto(host)
+  await click('Research paper')
+  await click('Create project')
+  await page.locator('.cm-content').waitFor()
+  await page.getByRole('button', { name: /ChatGPT · Plan first/ }).waitFor()
+  await trigger.press('Space')
+  await picker.waitFor()
+  await picker.getByLabel('ChatGPT model').selectOption('plan-second')
+  assert.equal(await effortSelect.count(), 0)
+  await picker.getByLabel('Provider').selectOption('Key:Perplexity')
+  assert.equal(await picker.getByLabel('Perplexity model').inputValue(), 'sonar')
+  await picker.getByLabel('Provider').selectOption('Key:OpenAI')
+  assert.equal(await modelSelect.inputValue(), 'api-fast')
+  assert.equal(await effortSelect.count(), 0)
+  await modelSelect.selectOption('api-reason')
+  assert.deepEqual(await effortSelect.locator('option').allTextContents(), [
+    'Provider default (Low)',
+    'Low',
+    'High',
+  ])
+  await effortSelect.selectOption('high')
+  await page.keyboard.press('Escape')
+  await picker.waitFor({ state: 'hidden' })
+  assert.match(await trigger.innerText(), /OpenAI · API reasoning · High/)
+
+  await click('Settings')
+  await click('AI connections')
+  const connections = page.getByRole('dialog', { name: 'AI connections' })
+  assert.equal(await connections.getByLabel('Available models').inputValue(), 'api-reason')
+  assert.equal(await connections.getByLabel('Reasoning effort').inputValue(), 'high')
+  await connections.getByLabel('Reasoning effort').selectOption('low')
+  await connections.getByLabel('Use for').selectOption('none')
+  await click('Use model')
+  assert.equal(
+    await page.getByRole('dialog', { name: 'Settings' }).getByLabel('ChatGPT model').inputValue(),
+    'plan-second',
+  )
+  await click('Close')
+  assert.match(await trigger.innerText(), /OpenAI · API reasoning · Low/)
+
+  await page.reload()
+  await page.locator('.openProject').first().click()
+  await page.getByRole('button', { name: /OpenAI · API reasoning · Low/ }).waitFor()
+  await page.getByLabel('Message Leafset').fill('Make the opening sentence concise.')
+  await click('Send message')
+  assert.equal(requests.length, 0)
+  await page.getByRole('checkbox', { name: 'Use my API account for this request.' }).check()
+  await click('Send to OpenAI')
+  await page.getByText('Synthetic editor response.', { exact: true }).waitFor()
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].credential, credential)
+  assert.equal(requests[0].model, 'api-reason')
+  assert.equal(requests[0].effort, 'low')
+  effort = ['high']
+  await refresh()
+  await page.getByRole('button', { name: 'Model and provider · OpenAI · API reasoning' }).waitFor()
+  await trigger.click()
+  assert.equal(await effortSelect.inputValue(), '')
+  await page.keyboard.press('Escape')
+  models = ['api-fast']
+  await refresh()
+  await page.getByRole('button', { name: /OpenAI · API fast/ }).waitFor()
+  await trigger.click()
+  assert.equal(await effortSelect.count(), 0)
+  await picker.getByLabel('Provider').selectOption('Connected')
+  assert.equal(await picker.getByLabel('ChatGPT model').inputValue(), 'plan-second')
+  planModels = [initialModels[0]]
+  await refresh()
+  await page.getByRole('button', { name: /ChatGPT · Plan first/ }).waitFor()
+
+  for (const width of [1440, 1024, 768, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    if (!(await picker.isVisible())) await trigger.click()
+    await picker.waitFor()
+    const bounds = await picker.boundingBox()
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, `Picker overflow at ${width}px`)
+  }
+  assert.deepEqual(errors, [])
+  console.log('Provider routing, model and effort persistence, refresh and responsive picker passed')
+} finally {
+  await browser.close()
+}
