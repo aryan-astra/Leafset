@@ -247,3 +247,24 @@
   text-overflow: ellipsis;
   font: 10px/1.4 var(--sans);
 }
+@media (max-width: 360px) {
+  .welcome .welcomeLinks .leafset {
+    font-size: 27px;
+  }
+  .welcomeLinks nav .repository {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .welcomeLinks nav .donate {
+    min-width: 0;
+    padding: 0 9px 0 2px;
+    gap: 2px;
+  }
+  .repoCount {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .repoCount svg {
+    width: 12px;
+  }
+}
