@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { strToU8, zipSync } from 'fflate'
 import { decode, pack, unpack, flattenRoot } from '../src/archive.ts'
-import { indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
+import { sameSources, indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
 import { passages, parseReview, apply, caution, checkReferences, contextFor } from '../src/changes.ts'
 
 test('portable upload preserves files, unicode and binary data', () => {
@@ -150,4 +150,18 @@ test('bounded context ranks distant evidence and avoids repeated target text', (
   assert.deepEqual(extra.files, ['main.tex', 'orbit.tex'])
   assert.equal(extra.excerpts.length, 1)
   assert(!JSON.stringify(extra).includes('equation'))
+})
+test('undo can reuse exact output but changed dependencies and compilers cannot', () => {
+  const files = { 'main.tex': 'original', 'notes.tex': 'body', 'image.png': new Uint8Array([1]) }
+  const src = project('Check', files, 'main.tex')
+  assert(sameSources(src, { ...src, files: { ...files } }))
+  for (const changed of [
+    { 'main.tex': 'revision' },
+    { 'notes.tex': 'different' },
+    { 'image.png': new Uint8Array([2]) },
+    { 'new.tex': 'file' },
+  ])
+    assert(!sameSources(src, { ...src, files: { ...files, ...changed } }))
+  assert(!sameSources(src, { ...src, engine: 'LuaLaTeX' }))
+  assert(!sameSources(src, { ...src, main: 'notes.tex' }))
 })

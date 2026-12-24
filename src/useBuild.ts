@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Compiler, type Output } from './compile'
-import type { Project } from './project'
+import { sameSources, type Project } from './project'
 import { download } from './storage'
 
 const matches = (a: Project | undefined, b: Project) =>
@@ -19,9 +19,22 @@ export function useBuild(
   const [problem, fail] = useState('')
   const attempted = useRef<Project>(undefined)
   const pending = useRef(false)
-  const fresh = matches(built?.project, p)
+  const previous = useRef<Built | undefined>(undefined)
+  function lookup(project: Project) {
+    return [built, previous.current].find((entry) => entry && sameSources(entry.project, project))
+  }
+  const fresh = !!built && sameSources(built.project, p)
   const output = candidate || built?.output
   function accept(project: Project, output: Output) {
+    if (built && built.output !== output) {
+      // Bound the retained alternate PDF and source map for quick undo and comparison.
+      previous.current =
+        built.output.pdf.byteLength < 5 * 1024 * 1024 &&
+        built.output.map.length < 30000 &&
+        Object.values(built.project.files).reduce((n, v) => n + v.length, 0) < 8000000
+          ? built
+          : undefined
+    }
     update({ project, output })
     if (
       matches(project, latest.current) &&
@@ -58,7 +71,7 @@ export function useBuild(
     fail('')
     preview(undefined)
     try {
-      const result = built && matches(built.project, project) ? built.output : await run(project)
+      const result = lookup(project)?.output ?? (await run(project))
       if (!matches(latest.current, project)) {
         fail('Source changed during build. Build again for the newest revision.')
         return
@@ -90,7 +103,11 @@ export function useBuild(
   useEffect(() => {
     const worker = compiler.current
     // Load the local runtime in parallel with editing. Never compile on open.
-    const id = setTimeout(() => void worker.prepare().catch(() => {}), 350)
+    const lowMemory = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+    const id = setTimeout(() => {
+      if (document.hidden || lowMemory || latest.current.preview) return
+      void worker.prepare().catch(() => {})
+    }, 500)
     return () => {
       clearTimeout(id)
       worker.stop()
@@ -98,7 +115,7 @@ export function useBuild(
   }, [])
   useEffect(() => {
     if (!busy && auto && !fresh && !matches(attempted.current, p)) {
-      const id = setTimeout(() => void build(), 950)
+      const id = setTimeout(() => void build(), lookup(p) ? 0 : 950)
       return () => clearTimeout(id)
     }
   }, [auto, busy, p.main, p.files, p.engine, fresh])
@@ -108,7 +125,10 @@ export function useBuild(
   }, [p.main, p.files, p.engine])
   return {
     build,
-    validate: run,
+    validate: (project: Project, signal: AbortSignal) => {
+      signal.throwIfAborted()
+      return lookup(project) ? Promise.resolve(lookup(project)!.output) : run(project, signal)
+    },
     accept,
     candidate,
     preview,

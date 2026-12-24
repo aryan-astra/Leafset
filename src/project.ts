@@ -136,3 +136,13 @@ export function indexFiles(files: Files, main = 'main.tex') {
     duplicates: [...known].filter((k) => cites.filter((c) => c.key === k).length > 1),
   }
 }
+/** File values are immutable in the editor. Replaced binaries conservatively miss. */
+export function sameSources(a: Snapshot, b: Snapshot) {
+  if (a.main !== b.main || a.engine !== b.engine) return false
+  if (a.files === b.files) return true
+  const paths = Object.keys(a.files)
+  return (
+    paths.length === Object.keys(b.files).length &&
+    paths.every((path) => a.files[path] === b.files[path])
+  )
+}
