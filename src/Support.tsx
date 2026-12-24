@@ -72,19 +72,8 @@ export function Donate({ compact = false }: { compact?: boolean }) {
   const link = useRef<HTMLAnchorElement>(null)
   const galaxy = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const desktop = matchMedia('(min-width: 640px)')
-    let stop: (() => void) | undefined
-    function layout() {
-      stop?.()
-      stop = donationSky(link.current!, galaxy.current!, compact || !desktop.matches)
-    }
-    layout()
-    desktop.addEventListener('change', layout)
-    return () => {
-      stop?.()
-      desktop.removeEventListener('change', layout)
-    }
-  }, [compact])
+    return donationSky(link.current!, galaxy.current!)
+  }, [])
   return (
     <a
       ref={link}
@@ -95,7 +84,36 @@ export function Donate({ compact = false }: { compact?: boolean }) {
       target="_blank"
       rel="noreferrer"
     >
-      <canvas className="donationSky" aria-hidden="true" ref={galaxy} />
+      <span className="coffeeMark" aria-hidden="true">
+        <canvas className="donationSky" ref={galaxy} />
+        <svg viewBox="0 0 28 28" fill="none">
+          <g className="porcelain">
+            <path
+              d="M19 12h2.5a3 3 0 0 1 .2 6H19M5 24h16"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <path
+              fill="currentColor"
+              fillRule="evenodd"
+              d="M4 11q0-1 1-1h14q1 0 1 1v4q0 7-8 7t-8-7zM12 14c-2-3-6 .1 0 4.5 6-4.4 2-7.5 0-4.5Z"
+            />
+          </g>
+          <path
+            className="steam"
+            d="M8.5 7.2C7.1 5.2 10.4 5.1 9 3M12.5 7C11.1 5.1 14.7 4.3 13 2"
+            stroke="currentColor"
+            strokeWidth="1.55"
+            strokeLinecap="round"
+          />
+          <path
+            className="glint"
+            d="M19 0q.4 4 4.5 4.5Q19.4 5 19 9q-.5-4-4.5-4.5Q18.5 4 19 0"
+            fill="currentColor"
+          />
+        </svg>
+      </span>
       {!compact && <span className="donationLabel">Donate</span>}
     </a>
   )
