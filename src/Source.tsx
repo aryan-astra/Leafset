@@ -29,7 +29,7 @@ const theme = EditorView.theme(
     '&': {
       height: '100%',
       fontSize: 'var(--code-size)',
-      color: 'var(--code-text, #e5e3df)',
+      color: '#e5e3df',
       backgroundColor: 'transparent',
     },
     '.cm-content': { padding: '18px 0', caretColor: 'white' },
@@ -76,8 +76,8 @@ const style = syntaxHighlighting(
       color: 'var(--syntax, #a6d3c9)',
     },
     { tag: [tags.string, tags.number, tags.attributeName], color: 'var(--number, #ead1a7)' },
-    { tag: tags.comment, color: 'var(--comment, #949894)', fontStyle: 'italic' },
-    { tag: [tags.bracket, tags.operator], color: 'var(--bracket, #d3b5cd)' },
+    { tag: tags.comment, color: '#949894', fontStyle: 'italic' },
+    { tag: [tags.bracket, tags.operator], color: '#d3b5cd' },
   ]),
 )
 type Props = {

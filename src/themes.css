@@ -1,6 +1,7 @@
 /* Preview tiles and the live workspace use the same palette. */
 [data-palette='cosmos'] {
   --bg: #000;
+  --tint: #efdbc0;
   --rail-bg: #0e0e0f;
   --accent: #efdbc0;
   --line: #323233;
@@ -8,82 +9,72 @@
   --soft: #202021;
 }
 :is(:root[data-theme='mono'], [data-palette='mono']) {
-  --bg: #040404;
-  --rail-bg: #101010;
+  --bg: #050505;
+  --rail-bg: #0e0e0e;
+  --tint: #a5a5a5;
   --accent: #fff;
-  --line: #343434;
-  --text: #fafafa;
-  --soft: #262626;
-  --dim: #989898;
-  --muted: #b3b3b3;
   --sky-filter: grayscale(1);
 }
 :is(:root[data-theme='hanami'], [data-palette='hanami']) {
-  --bg: #170e16;
-  --rail-bg: #231520;
-  --accent: #ffb8cf;
-  --line: #492a3b;
-  --text: #fff1f5;
-  --soft: #3c2333;
-  --dim: #b897a8;
-  --muted: #d4b1c3;
-  --sky-filter: hue-rotate(115deg) saturate(1.28);
+  --bg: #080708;
+  --rail-bg: #100e10;
+  --tint: #e5aebd;
+  --accent: #efdbc0;
+  --sky-filter: hue-rotate(100deg) saturate(0.52);
 }
 :is(:root[data-theme='aurora'], [data-palette='aurora']) {
-  --bg: #051410;
-  --rail-bg: #0b201b;
-  --accent: #8ee6c1;
-  --line: #23473e;
-  --text: #e7faf2;
-  --soft: #14342c;
-  --dim: #83aa9e;
-  --muted: #a9c8bd;
-  --sky-filter: hue-rotate(-57deg) saturate(1.45);
+  --bg: #050807;
+  --rail-bg: #0d1110;
+  --tint: #91c6b1;
+  --accent: #eadfcf;
+  --sky-filter: hue-rotate(-48deg) saturate(0.8);
 }
 :is(:root[data-theme='tidal'], [data-palette='tidal']) {
-  --bg: #080f1d;
-  --rail-bg: #0e1a2e;
-  --accent: #98caff;
-  --line: #253b59;
-  --text: #f0f6ff;
-  --soft: #193052;
-  --dim: #91a7c5;
-  --muted: #b4c5de;
-  --sky-filter: saturate(1.8) brightness(1.16);
+  --bg: #05070a;
+  --rail-bg: #0d1014;
+  --tint: #96b5dc;
+  --accent: #e7dfd3;
+  --sky-filter: saturate(1.1);
 }
 :is(:root[data-theme='ember'], [data-palette='ember']) {
-  --bg: #17110d;
-  --rail-bg: #241a14;
-  --accent: #ffbd82;
-  --line: #45352a;
-  --text: #fff1e2;
-  --soft: #3b2a20;
-  --dim: #b19c8e;
-  --muted: #d6bcac;
-  --sky-filter: sepia(0.78) saturate(1.85) hue-rotate(-13deg);
+  --bg: #090705;
+  --rail-bg: #120f0c;
+  --tint: #dba57b;
+  --accent: #efdbc0;
+  --sky-filter: sepia(0.57) saturate(1.3) hue-rotate(-10deg);
 }
 :root[data-theme]:not([data-theme='cosmos']) {
-  --focus: var(--accent);
-  --code-text: color-mix(in srgb, var(--text) 92%, var(--bg));
-  --selection: color-mix(in srgb, var(--accent) 29%, var(--bg));
-  --comment: var(--dim);
-  --bracket: color-mix(in srgb, var(--muted) 68%, white);
-
-  --panel: color-mix(in srgb, var(--rail-bg) 60%, var(--soft));
-  --edge: color-mix(in srgb, var(--accent) 18%, var(--soft));
+  --text: #f1f0ed;
+  --dim: #97979b;
+  --muted: #aaa9ad;
+  --line: color-mix(in srgb, var(--tint) 6%, #202020);
+  --soft: color-mix(in srgb, var(--tint) 6%, #151515);
+  --edge: color-mix(in srgb, var(--tint) 7%, #2c2c2c);
+  --panel: color-mix(in srgb, var(--tint) 4%, #111);
+  --selected: color-mix(in srgb, var(--tint) 11%, #151515);
+  --focus: color-mix(in srgb, var(--tint) 35%, #d6d6da);
+  --selection: color-mix(in srgb, var(--tint) 18%, #323336);
+  --syntax: color-mix(in srgb, var(--tint) 20%, #add2c9);
+  --number: color-mix(in srgb, var(--tint) 15%, #ead1a7);
   --floating:
-    linear-gradient(140deg, #ffffff08, transparent 55%),
-    color-mix(in srgb, var(--panel) 94%, transparent);
-  --selected: color-mix(in srgb, var(--accent) 13%, var(--rail-bg));
-  --syntax: color-mix(in srgb, var(--accent) 80%, white);
-  --number: color-mix(in srgb, var(--accent) 36%, var(--text));
+    linear-gradient(140deg, #ffffff07, transparent 55%), color-mix(in srgb, var(--tint) 3%, #141414f5);
+}
+:root[data-theme='mono'] {
+  --text: #f5f5f5;
+  --muted: #ababab;
+  --dim: #989898;
+  --focus: #dedede;
+}
+.themeGrid [data-palette] {
+  --soft: color-mix(in srgb, var(--tint) 22%, #151515);
+  --text: #e9e9e9;
 }
 .themePicker .setting i {
   width: 12px;
   height: 12px;
   border: 1px solid #fff4;
   border-radius: 50%;
-  background: linear-gradient(125deg, var(--rail-bg) 45%, var(--accent) 46%);
+  background: linear-gradient(125deg, var(--rail-bg) 45%, var(--tint, var(--accent)) 46%);
   margin-right: -4px;
 }
 .themePicker .setting > svg:last-child {
@@ -113,7 +104,7 @@
   letter-spacing: -0.015em;
 }
 .themeGrid button:is([aria-pressed='true'], :hover, :focus-visible) {
-  border-color: var(--accent);
+  border-color: var(--tint);
 }
 .themeSample {
   border-radius: 7px;
@@ -138,7 +129,7 @@
   width: 49%;
 }
 .themeSample i:first-child {
-  background: var(--accent);
+  background: var(--tint);
   width: 33%;
   height: 6px;
   margin-bottom: 2px;
@@ -148,11 +139,11 @@
   width: 37%;
   opacity: 0.3;
 }
-.themeSample svg {
+.themeSample svg.lucide-check {
   position: absolute;
   top: 6px;
   right: 6px;
-  background: var(--accent);
+  background: var(--tint);
   color: var(--bg);
   padding: 3px;
   border-radius: 50%;
@@ -173,28 +164,23 @@
   mix-blend-mode: screen;
   filter: var(--sky-filter);
 }
-:root:not([data-theme='cosmos']) .donationSky {
-  filter: var(--sky-filter);
-}
 :root:not([data-theme='cosmos'])
   :is(
-    .leafset,
-    .policy h1,
     .library nav [aria-pressed='true'] svg,
-    .setting > svg:first-child,
-    .dialogBody > .row:first-child > svg,
-    .studio header > button:first-child,
-    .ruleSet summary svg,
-    .citeLink svg
+    .tab.selected svg,
+    .themePicker .setting > svg:first-child,
+    .repoCount svg
   ) {
-  color: var(--accent);
+  color: var(--tint);
 }
-:root:not([data-theme='cosmos']) :is(.primary:not(.preview *), .composer .send, .chosenTick) {
-  background: var(--accent);
-  color: var(--bg);
+:root:not([data-theme='cosmos']) :is(.library, .studio, .dialogBody) .primary:not(.preview *) {
+  background: color-mix(in srgb, var(--tint) 9%, #f0efeb);
+  color: #161618;
 }
-:root:not([data-theme='cosmos']) :is(.primary:not(.preview *), .composer .send):enabled:hover {
-  background: color-mix(in srgb, var(--accent) 70%, white);
+:root:not([data-theme='cosmos'])
+  :is(.library, .studio, .dialogBody)
+  .primary:not(.preview *):enabled:hover {
+  background: white;
 }
 :root:not([data-theme='cosmos'])
   :is(
@@ -225,8 +211,8 @@
   color: var(--text);
 }
 :root:not([data-theme='cosmos']) .star[aria-pressed='true'] svg {
-  fill: var(--accent);
-  stroke: var(--accent);
+  fill: var(--tint);
+  stroke: var(--tint);
 }
 :root:not([data-theme='cosmos'])
   :is(.outline, .composer, .specimen, .gallery .cover, .library .search, .stepper, .dropHint) {
@@ -235,7 +221,7 @@
 }
 :root:not([data-theme='cosmos'])
   :is(.templateGrid .chosen .specimen, .composer:focus-within, .library .search:focus-within) {
-  border-color: color-mix(in srgb, var(--accent) 53%, var(--line));
+  border-color: color-mix(in srgb, var(--tint) 40%, var(--line));
 }
 :root:not([data-theme='cosmos']) .library .switch:before {
   background: var(--selected);
