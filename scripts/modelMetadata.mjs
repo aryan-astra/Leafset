@@ -19,11 +19,11 @@ export function modelMetadata(provider, model) {
   const name = provider === 'Gemini' ? model.displayName : (model.display_name ?? model.name)
   const displayName = typeof name === 'string' ? name.trim().slice(0, 200) : ''
   const details = displayName ? { displayName } : {}
-  if (provider === 'ChatGPT' || provider === 'OpenAI') {
+  if (provider === 'ChatGPT' || provider === 'OpenAI' || provider === 'Compatible') {
     const levels = model.supported_reasoning_levels
     const values = Array.isArray(levels)
       ? levels.map((level) => level?.effort ?? level)
-      : model.supported_reasoning_efforts
+      : (model.supported_reasoning_efforts ?? model.reasoning_efforts)
     return {
       ...details,
       ...reasoning(values, model.default_reasoning_level ?? model.default_reasoning_effort),

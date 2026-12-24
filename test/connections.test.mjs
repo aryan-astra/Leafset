@@ -235,6 +235,29 @@ test('Local chat can emit a typed workspace proposal while source edits keep the
   assert.equal(schemas[1].action, undefined)
 })
 
+test('custom chat endpoints only receive explicitly supported reasoning levels', async (t) => {
+  const { modelMetadata, effortParameters } = await import('../scripts/modelMetadata.mjs')
+  const { complete } = await import('../scripts/providers.mjs')
+  const provider = 'Compatible'
+  const selected = modelMetadata(provider, { reasoning_efforts: ['quiet', 'thorough'] })
+  assert.deepEqual(selected.reasoningEfforts, ['quiet', 'thorough'])
+  assert.deepEqual(modelMetadata(provider, { reasoning: true }), {})
+  const link = { provider, discovery: { modelMetadata: { sample: selected } } }
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    sent.push(JSON.parse(options.body))
+    return Response.json({ choices: [{ message: { content: 'Response' } }] })
+  })
+  await assert.rejects(
+    complete(link, 'sample', 'instructions', 'hello', undefined, 'high'),
+    /unavailable/,
+  )
+  assert.equal(sent.length, 0)
+  assert.deepEqual(effortParameters(provider, 'quiet'), { reasoning_effort: 'quiet' })
+  await complete(link, 'sample', 'instructions', 'hello', undefined, 'quiet')
+  assert.equal(sent[0].reasoning_effort, 'quiet')
+})
+
 test('Generation sends only a catalog-supported effort using each provider’s request format', async (t) => {
   const catalogs = {
     'openrouter.ai': {
