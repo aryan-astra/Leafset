@@ -10,6 +10,8 @@ Pages installs the locked npm dependencies with Node 24, runs `npm run build:clo
 
 The hosted browser downloads TeX on its first build. The WebAssembly and TeX package data are served in parts no larger than 24 MiB. Keep [the loader and packaging script](../scripts/prepare-core.mjs) in sync with the archive. The build ships the [compiler notices and source references](busytex-source.txt). The web edition excludes the desktop server, its credential storage and its ChatGPT SDK cache.
 
+The web client can ask for a [device connection](integrations.md#connect-the-web-edition-to-this-computer). Each approved window pairs `https://leafset.pages.dev` with `http://127.0.0.1:4173` for a single purpose. Keep the two origins in `src/device.ts` aligned with the deployment. Keep provider, storage and MCP endpoints on the local server. A cross-origin opener policy that severs the window relationship would prevent pairing.
+
 ## Icons and link previews
 
 Run `node scripts/brand-assets.mjs` with Chrome installed to regenerate the icons and sharing images from the Leafset lettering and procedural sky. Review the results before committing. Running `node test/branding.mjs` against the local server checks the icon responses and website card size.
@@ -19,7 +21,7 @@ Run `node scripts/brand-assets.mjs` with Chrome installed to regenerate the icon
 
 ## Operations
 
-- Pages serves the static UI, local fonts, compiler, privacy page and terms page. Only `/api/repository` and `/api/insights` use Pages Functions. The first caches public GitHub metadata. The second only accepts same-origin JSON submissions, including a deletion request from the originating browser. There is no public diagnostics reader.
+- Pages serves the static UI, local fonts, compiler, privacy page and terms page. Pages Functions serve three routes. `/api/repository` caches public GitHub metadata. `/api/literature` forwards explicit same-origin queries to Crossref or arXiv. `/api/insights` accepts same-origin JSON submissions, including a deletion request from the originating browser. There is no public diagnostics reader.
 - The production binding `INSIGHTS` points to the private D1 database `leafset-insights`. Initialize a new database with [scripts/insights.sql](../scripts/insights.sql) before enabling the binding. Keep preview databases separate. The schema is additive. Apply future migrations before deploying code that uses new columns.
 - The Pages build variable `VITE_LEAFSET_RUM` is Cloudflare’s public Web Analytics site identifier for the production hostname. The app loads the manual beacon only after consent on the canonical site. Leave automatic injection disabled to prevent duplicate measurement. Never put secrets in Vite variables.
 - Use **Workers & Pages → leafset → Deployments** to inspect the production commit, build log and status. To recover from a bad release, roll back to a known working Pages deployment and fix or revert the commit on GitHub. Rolling back the site does not roll back D1.
@@ -27,4 +29,4 @@ Run `node scripts/brand-assets.mjs` with Chrome installed to regenerate the icon
 
 ## Check a release
 
-Run `npm test` and `node test/hosted.mjs` with Chrome installed. Build the Pages edition and test it with a local Pages emulator bound to a test D1 database initialized with the same schema. By default `node test/pages.mjs` targets `http://127.0.0.1:8791`. It covers privacy choices, a real PDF, a synthetic exception, explicit filename review and report deletion. Only set `LEAFSET_PAGES_TEST=production` for an intentional production check. Browser reports are removed at the end of a successful test, while aggregate counters can still reflect test activity.
+Run `npm test` and `node test/hosted.mjs` with Chrome installed. Build both editions and run `node test/device.mjs` for the cross-window checks with synthetic accounts. Test the Pages edition with a local Pages emulator bound to a test D1 database initialized with the same schema. By default `node test/pages.mjs` targets `http://127.0.0.1:8791`. It covers privacy choices, a real PDF, a synthetic exception, explicit filename review and report deletion. Only set `LEAFSET_PAGES_TEST=production` for an intentional production check. Browser reports are removed at the end of a successful test, while aggregate counters can still reflect test activity.
