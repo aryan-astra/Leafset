@@ -1,4 +1,5 @@
 import { Hanami } from './Hanami'
+import { hosted } from './hosted'
 import { useProjectActions } from './ProjectActions'
 import { actionLabel, type ViewAction } from './commands'
 import type { PdfNavigation } from './Pdf'
@@ -158,7 +159,13 @@ export default function Workspace({
         switchPanel('PDF')
         expand(v === 'expand' && !mobile())
       } else if (v === 'files' || v === 'hide files') toggle(v === 'files')
-      else if (v === 'ai connections') account.connections(undefined, latest.current)
+      else if (hosted && (v === 'ai connections' || v === 'agent')) {
+        account.projectSettings(latest.current)
+        return (
+          'Opened Settings. See the local setup guide for ' +
+          (v === 'agent' ? 'MCP.' : 'API connections.')
+        )
+      } else if (v === 'ai connections') account.connections(undefined, latest.current)
       else if (v === 'comments' || v === 'collaborate')
         showCollaboration(v === 'comments' ? 'Comments' : 'Collaborate')
       else
@@ -908,7 +915,7 @@ export default function Workspace({
       />
       {dialog && (
         <Modal title={dialog} close={() => show('')}>
-          {dialog === 'Local agent' && agent.controls}
+          {!hosted && dialog === 'Local agent' && agent.controls}
           {dialog === 'Project settings' && (
             <>
               <label>
@@ -951,10 +958,12 @@ export default function Workspace({
                   <Settings2 />
                   Editor and AI settings
                 </button>
-                <button onClick={() => show('Local agent')}>
-                  <Cable />
-                  Local agent · MCP{agent.enabled ? ' · On' : ''}
-                </button>
+                {!hosted && (
+                  <button onClick={() => show('Local agent')}>
+                    <Cable />
+                    Local agent · MCP{agent.enabled ? ' · On' : ''}
+                  </button>
+                )}
                 <button onClick={() => show('Build log')}>
                   <Files />
                   Build log

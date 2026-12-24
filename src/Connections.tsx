@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { ArrowUpRight, Check, KeyRound, LogOut } from 'lucide-react'
 import { api } from './changes'
 import { demo } from './mode'
+import { hosted } from './hosted'
 import {
   connectionLabel,
   isLocalProvider,
@@ -25,7 +26,7 @@ export function refreshConnectionStatus() {
 
 export function useConnections() {
   const [links, update] = useState<Link[]>(() => {
-    if (demo) return []
+    if (hosted || demo) return []
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
       return saved
@@ -45,7 +46,7 @@ export function useConnections() {
     }
   })
   useEffect(() => {
-    if (demo) return
+    if (hosted || demo) return
     try {
       sessionStorage.setItem(
         storageKey,
@@ -66,7 +67,7 @@ export function useConnections() {
   }, [links])
   const handles = links.map((link) => link.credential).join(',')
   useEffect(() => {
-    if (demo || !handles) return
+    if (hosted || demo || !handles) return
     const credentials = handles.split(',')
     let active: AbortController | undefined
     async function restore(event?: Event) {

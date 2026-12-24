@@ -30,6 +30,7 @@ import { InputTools } from './InputTools'
 import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
+import { hosted } from './hosted'
 import { useState, useRef, useEffect } from 'react'
 import { ArrowUp, Square, Check, X, LoaderCircle } from 'lucide-react'
 import {
@@ -591,8 +592,12 @@ export function Assistant({
                 [FolderOpen, 'Open ' + (/\s/.test(p.main) ? '"' + p.main + '"' : p.main)],
                 [HardDriveDownload, 'Export source ZIP'],
                 [MessageSquare, 'Show comments'],
-                [Link2, 'Open MCP'],
-                [Plug, 'Open AI connections'],
+                ...(hosted
+                  ? []
+                  : ([
+                      [Link2, 'Open MCP'],
+                      [Plug, 'Open AI connections'],
+                    ] as const)),
               ] as const
             ).map(([Icon, text]) => (
               <button
@@ -610,8 +615,8 @@ export function Assistant({
             ))}
           </div>
           <small>
-            For custom requests, select Project in Chat. A connected model can propose edits across files
-            or named PDF versions. Review each action before it runs.
+            For custom requests, select Project in Chat. A model can propose edits across files or named
+            PDF versions. Review each action before it runs.
           </small>
         </Modal>
       )}

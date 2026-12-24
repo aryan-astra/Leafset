@@ -1,4 +1,5 @@
 import { workspaceInstructions } from '../scripts/workspace.mjs'
+import { hosted } from './hosted.ts'
 export const apps = {
   Claude: 'https://claude.ai/new',
   Gemini: 'https://gemini.google.com/app',
@@ -84,7 +85,11 @@ export function connectionLabel(link: Link) {
 }
 export type Route = App | 'Connected' | 'Browser' | `Key:${string}`
 export type Rules = Record<Task, Route>
-export const defaults: Rules = { Edit: 'Connected', Chat: 'Connected', Illustration: 'ChatGPT' }
+export const defaults: Rules = {
+  Edit: hosted ? 'ChatGPT' : 'Connected',
+  Chat: hosted ? 'ChatGPT' : 'Connected',
+  Illustration: 'ChatGPT',
+}
 export function savedRules(): Rules {
   const result = { ...defaults }
   try {
@@ -94,7 +99,9 @@ export function savedRules(): Rules {
       if (
         key === 'Illustration'
           ? !['ChatGPT', 'Gemini', 'Grok'].includes(r)
-          : !Object.hasOwn(apps, r) && r !== 'Browser' && !providers.some((p) => r === 'Key:' + p)
+          : !Object.hasOwn(apps, r) &&
+            r !== 'Browser' &&
+            (hosted || !providers.some((p) => r === 'Key:' + p))
       )
         continue
       result[key] = r

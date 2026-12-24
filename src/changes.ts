@@ -1,4 +1,5 @@
 import { type Files, indexFiles } from './project.ts'
+import { hosted } from './hosted.ts'
 export type Edit = { before: string; after: string }
 export type Review = { note: string; edits: Edit[]; action?: unknown }
 export function parseReview(text: string, target: string): Review {
@@ -194,6 +195,7 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
   }
 }
 export async function api(route: string, body: unknown = {}, signal?: AbortSignal) {
+  if (hosted) throw Error('This feature requires the local Leafset server.')
   if (import.meta.env?.DEV && (await import('./mode')).demo)
     return (await import('./demo')).simulate(route, body)
   const res = await fetch('/api/' + route, {

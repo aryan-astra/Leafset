@@ -1,7 +1,8 @@
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown } from 'lucide-react'
-import { refreshCatalog } from './routing'
+import { apps, refreshCatalog, type App } from './routing'
+import { hosted } from './hosted'
 import type { Account } from './main'
 import type { Project } from './project'
 import { connectionLabel, linkModelName, type ModelMetadata, type Route, type Task } from './routing'
@@ -92,18 +93,27 @@ export function ModelPicker({
   const model = chatgpt ? account.model?.displayName : connectedLink && linkModelName(connectedLink)
   const modelID = chatgpt ? account.model?.slug : connectedLink?.model
   const effort = chatgpt ? account.effort : connectedLink?.effort
-  const caption = model ? `${provider} · ${model}${effort ? ' · ' + effortLabel(effort) : ''}` : provider
+  const caption = model
+    ? `${provider} · ${model}${effort ? ' · ' + effortLabel(effort) : ''}`
+    : hosted && route !== 'Browser'
+      ? provider + ' · copy prompt'
+      : provider
   const signIn = chatgpt && !account.session.sharing
   const available: { route: Route; name: string }[] = account.links
     .filter((l) => l.model && connectionLabel(l) === 'Connected')
     .map((l) => ({ route: `Key:${l.provider}`, name: l.provider }))
   if (account.session.sharing) available.unshift({ route: 'Connected', name: 'ChatGPT · your plan' })
+  if (hosted) {
+    available.push({ route: 'Browser', name: 'On this device' })
+    for (const app of Object.keys(apps) as App[])
+      available.push({ route: app, name: app + ' · copy prompt' })
+  }
   if (!available.some((option) => option.route === route)) available.unshift({ route, name: provider })
 
   if (task === 'Illustration')
     return (
       <button className="provider" onClick={account.settings} title="AI routing">
-        {provider}
+        {hosted ? caption : provider}
       </button>
     )
 

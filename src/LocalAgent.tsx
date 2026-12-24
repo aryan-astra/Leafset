@@ -6,6 +6,7 @@ import type { Project } from './project'
 import type { Output } from './compile'
 import { Modal } from './Library'
 import { demo } from './mode'
+import { hosted } from './hosted'
 type Link = { handle: string; token: string }
 type Proposal = { base: Project; candidate: Project; file: string; edit: Edit }
 
@@ -75,7 +76,7 @@ export function useLocalAgent(
     warn('')
   }
   useEffect(() => {
-    if (!link) return
+    if (hosted || !link) return
     const { handle } = link
     const controller = new AbortController()
     const signal = controller.signal
