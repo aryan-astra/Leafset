@@ -1,3 +1,4 @@
+import { record } from './diagnostics.ts'
 import { PeerSession } from './PeerSession'
 import { SharedDocument, type SharedFields } from './SharedDocument'
 import type { SharedState } from './project'
@@ -225,6 +226,7 @@ export class LiveRoom {
       if (!code) this.pending = link
       return code ? result : prefix + this.data.id + '/' + result
     } catch (e) {
+      record('collaboration', e)
       link.close()
       this.peers.delete(link)
       throw e
@@ -245,6 +247,7 @@ export class LiveRoom {
   connected(peer: Link, vector: Uint8Array) {
     if (peer.id === this.me || this.online.some((p) => p !== peer && p.id === peer.id))
       return peer.drop()
+    record('joined')
     this.mesh.delete(peer.id)
     peer.update(this.data.diff(vector))
     // Introduce the two guests over the already authorized channel so that
@@ -301,6 +304,7 @@ export class LiveRoom {
     try {
       next = this.data.merge(bytes)
     } catch {
+      record('collaboration', 'invalid update')
       this.close()
       // Yjs can commit a transaction before the project schema check rejects it.
       this.data = new SharedDocument(checkpoint.id, checkpoint.updates.length ? checkpoint : undefined)

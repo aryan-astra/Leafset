@@ -1,3 +1,4 @@
+import { record } from './diagnostics'
 import { useState, useRef, useEffect } from 'react'
 import { MessagesSquare, Plus, ChevronDown, Maximize2, Minimize2, Trash2 } from 'lucide-react'
 type Turn = { request: string; answer: string; file: string }
@@ -53,6 +54,7 @@ export function useThreads() {
           update(id, (t) => ({ ...t, turns: [...t.turns, { file, request, answer }] }))
       })
       .catch((e) => {
+        if (!task.signal.aborted) record('assistant', e)
         if (!task.signal.aborted) update(id, (t) => ({ ...t, error: e.message, draft: request }))
       })
       .finally(() => {

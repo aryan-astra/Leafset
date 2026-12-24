@@ -1,3 +1,4 @@
+import { record, watchProject } from './diagnostics'
 import { useEffect, useState, useRef } from 'react'
 import { checkpoint, type Project } from './project'
 import { persist } from './storage'
@@ -5,6 +6,13 @@ import { persist } from './storage'
 export function useProject(initial: Project) {
   const [p, render] = useState(initial)
   const latest = useRef(initial)
+  useEffect(() => {
+    watchProject(p)
+  }, [p])
+  useEffect(() => {
+    record('project', undefined, 0, initial)
+    return () => watchProject()
+  }, [initial.id])
   const [error, report] = useState('')
   const saved = useRef(initial)
   const saving = useRef<Promise<boolean> | null>(null)
@@ -45,6 +53,7 @@ export function useProject(initial: Project) {
         report('')
         return true
       } catch (e) {
+        record('storage', e, 0, latest.current)
         report((e as Error).message)
         return false
       }

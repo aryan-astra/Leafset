@@ -1,3 +1,4 @@
+import { record } from './diagnostics'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, useImperativeHandle, type Ref } from 'react'
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
@@ -74,8 +75,11 @@ function Page({
       cancel = () => text.cancel()
       await text.render().catch(() => {})
     }
-    draw().catch(() => {
-      if (!dead) fail('Cannot display page ' + n)
+    draw().catch((error) => {
+      if (!dead) {
+        record('pdf', error)
+        fail('Cannot display page ' + n)
+      }
     })
     return () => {
       dead = true
@@ -154,8 +158,11 @@ export default function Pdf({
         await first.render({ canvas: c, viewport }).promise
         if (live) stats(pdf.numPages, c.toDataURL('image/webp', 0.8))
       })
-      .catch(() => {
-        if (live) fail('Unable to open this PDF. Check that it is valid and unlocked.')
+      .catch((error) => {
+        if (live) {
+          record('pdf', error)
+          fail('Unable to open this PDF. Check that it is valid and unlocked.')
+        }
       })
     return () => {
       live = false

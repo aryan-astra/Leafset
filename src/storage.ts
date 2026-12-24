@@ -1,3 +1,4 @@
+import { record } from './diagnostics.ts'
 import { demo } from './mode'
 import type { Project } from './project'
 const db = new Promise<IDBDatabase>((resolve, reject) => {
@@ -57,5 +58,6 @@ export function download(name: string, bytes: Uint8Array, type: string) {
   link.href = URL.createObjectURL(new Blob([Uint8Array.from(bytes)], { type }))
   link.download = name.replace(/[\\/:*?"<>|]/g, '-')
   link.click()
+  record('download')
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
