@@ -3,17 +3,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Account } from './main'
 import { demo } from './mode'
 import { Portrait } from './Portrait'
-
-function localSeed() {
-  const key = demo ? 'leafset.demoPortrait' : 'leafset.portrait'
-  if (!localStorage.getItem(key))
-    localStorage.setItem(key, String(crypto.getRandomValues(new Uint32Array(1))[0]))
-  return Number(localStorage.getItem(key))
-}
+import { usePortrait } from './usePortrait'
 
 export function AccountButton({ account }: { account: Account }) {
   const online = account.session.status === 'connected'
-  const [salt] = useState(localSeed)
+  const { seed } = usePortrait(account.session)
   return (
     <button
       className="accountButton"
@@ -21,7 +15,7 @@ export function AccountButton({ account }: { account: Account }) {
       title="Account and settings"
       onClick={account.settings}
     >
-      <Portrait seed={(salt ^ (online ? (account.session.avatarSeed ?? 0) : 0)) >>> 0} />
+      <Portrait seed={seed} />
       <span className="identity">{demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}</span>
       <Settings />
     </button>

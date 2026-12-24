@@ -1,5 +1,6 @@
 import { savedRules, type Rules } from './routing'
 import { RouteSettings } from './RouteSettings'
+import { PortraitPicker } from './PortraitPicker'
 import { PageOrbit } from './PreviewArt'
 import { demo } from './mode'
 import { Sky } from './Sky'
@@ -241,6 +242,7 @@ function App() {
           )}
           {dialog === 'Settings' && (
             <div className="preferences">
+              <PortraitPicker key={session.avatarSeed ?? session.status} session={session} />
               <div className="setting">
                 <Type />
                 <span className="fill">Text size</span>

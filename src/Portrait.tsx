@@ -29,6 +29,21 @@ function curve(at: (t: number) => [number, number]) {
 const repeat = (n: number, draw: (i: number) => React.ReactNode) =>
   Array.from({ length: n }, (_, i) => draw(i))
 
+// One of each pattern and six different inks, even after shuffling.
+export function portraitOptions(current?: number) {
+  const seeds = crypto.getRandomValues(new Uint32Array(names.length))
+  const colors = inks.map((_, i) => i)
+  const reserve = current === undefined ? -1 : Math.floor(current / names.length) % inks.length
+  if (reserve >= 0) colors.splice(reserve, 1)
+  const period = names.length * inks.length
+  return names.map((_, i) => {
+    if (current !== undefined && current % names.length === i) return current
+    const seed = seeds[i]
+    const color = colors.splice((seed >>> 16) % colors.length, 1)[0]
+    return Math.floor((seed >>> 1) / period) * period + color * names.length + i
+  })
+}
+
 export function portraitName(seed: number) {
   return names[seed % names.length]
 }

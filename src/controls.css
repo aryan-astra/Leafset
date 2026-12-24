@@ -748,3 +748,85 @@ select[aria-label='Chat context'] {
   font: 11.75px/1.6 var(--mono);
   resize: vertical;
 }
+.portraitPicker {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ffffff12;
+  margin-bottom: 4px;
+}
+.portraitPicker .portraitToggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 6px 8px;
+  text-align: left;
+  color: var(--muted);
+}
+.portraitToggle .avatar {
+  width: 42px;
+  height: 42px;
+  margin-right: 5px;
+}
+.portraitToggle .fill {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
+}
+.portraitToggle small {
+  display: block;
+  font-size: 12px;
+  margin-top: 1px;
+  font-weight: 410;
+}
+.portraitToggle > svg {
+  width: 14px;
+  transition: rotate 0.2s var(--ease);
+}
+.portraitToggle[aria-expanded='true'] > svg {
+  rotate: 180deg;
+}
+.portraitChoices {
+  animation: unfold 0.18s var(--ease);
+  padding-top: 9px;
+}
+.portraitGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(2px, 1.3vw, 8px);
+}
+.portraitGrid button {
+  padding: 4px;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  justify-self: center;
+  width: 100%;
+  max-width: 51px;
+}
+.portraitGrid button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px #f3ede4;
+}
+.portraitGrid .avatar {
+  width: 100%;
+  height: 100%;
+  animation: unfold 0.24s var(--ease);
+  transition: scale 0.2s var(--ease);
+}
+.portraitGrid button:hover .avatar {
+  scale: 1.07;
+}
+.portraitChoices .row {
+  margin: 9px -6px -5px;
+}
+.portraitChoices .row button {
+  padding: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.portraitChoices .row button:hover {
+  color: var(--text);
+}
+.portraitChoices .row svg {
+  width: 14px;
+  height: 14px;
+}
