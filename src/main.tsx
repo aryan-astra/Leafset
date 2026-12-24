@@ -396,6 +396,7 @@ function App() {
                     <div className="row">
                       <ChatGPTModelSelect account={account} />
                       <button
+                        className="modelRefresh"
                         title="Refresh models"
                         aria-label="Refresh models"
                         disabled={account.loading}
@@ -417,9 +418,8 @@ function App() {
                     {account.catalogError && <small role="alert">{account.catalogError}</small>}
                     {!demo && (
                       <small>
-                        Leafset uses the allowance you choose. For full access, turn on Leafset under
-                        Connected App Limits, select 100% and save. Leave extra credits off to stay
-                        within your plan.
+                        Set Leafset to 100% in Connected App Limits for full plan access. Keep extra
+                        credits off to stay within your plan.
                       </small>
                     )}
                   </>
@@ -432,11 +432,10 @@ function App() {
                   <small>Preview requests stay on this device.</small>
                 ) : (
                   connected && (
-                    <div className="row">
+                    <div className="planActions">
                       <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
                         Manage usage <ArrowUpRight />
                       </a>
-                      <span className="fill" />
                       <button
                         onClick={async () => {
                           try {

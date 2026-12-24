@@ -374,6 +374,7 @@ export function Connections({
       <label>
         Provider
         <select
+          aria-label="Provider"
           disabled={busy}
           value={provider}
           onChange={(e) => {
@@ -420,6 +421,7 @@ export function Connections({
             <label>
               Available models
               <select
+                aria-label="Available models"
                 value={listed ? model : ''}
                 disabled={status !== 'Connected'}
                 onChange={(e) => {
@@ -475,7 +477,7 @@ export function Connections({
           )}
           <label>
             Use for
-            <select value={task} onChange={(e) => assign(e.target.value)}>
+            <select aria-label="Use for" value={task} onChange={(e) => assign(e.target.value)}>
               <option value="both">Questions and source edits</option>
               <option value="Chat">Questions</option>
               <option value="Edit">Source edits</option>

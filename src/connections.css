@@ -63,18 +63,6 @@ button.setting svg:last-child {
   cursor: pointer;
   padding: 8px 0;
 }
-.connectStack > details > summary::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  transform: rotate(45deg);
-  margin: 0 6px 0 auto;
-}
-.connectStack > details[open] > summary::after {
-  transform: rotate(225deg);
-}
 .connectStack .fill {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -86,9 +74,6 @@ button.setting svg:last-child {
 .preferences .ruleSet summary {
   gap: 10px;
   font-weight: 500;
-}
-.preferences .ruleSet summary::after {
-  margin-right: 1px;
 }
 @media (max-width: 420px) {
   .preferences .ruleSet label {

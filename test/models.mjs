@@ -120,6 +120,13 @@ try {
   assert.match(await trigger.innerText(), /OpenAI · API reasoning · High/)
 
   await click('Settings')
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.ok(await settings.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    const disconnect = settings.getByRole('button', { name: 'Disconnect', exact: true })
+    assert.ok(await disconnect.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
   await click('AI connections')
   const connections = page.getByRole('dialog', { name: 'AI connections' })
   assert.equal(await connections.getByLabel('Available models').inputValue(), 'api-reason')
