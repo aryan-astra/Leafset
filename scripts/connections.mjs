@@ -7,15 +7,15 @@ function purge() {
     for (const [id, item] of map) if (item.expires <= Date.now()) map.delete(id)
 }
 setInterval(purge, 60000).unref()
-function register(link, models = []) {
+function register(link, discovery = { models: [] }) {
   const credential = randomUUID()
   const expires = Date.now() + Math.min(3600, link.seconds ?? 3600) * 1000
-  const stored = { ...link, expires, models }
+  const stored = { ...link, expires, discovery }
   links.set(credential, stored)
   return describe(credential, stored)
 }
-function describe(credential, { provider, expires, models }) {
-  return { credential, provider, expires, models }
+function describe(credential, { provider, expires, discovery }) {
+  return { credential, provider, expires, ...discovery }
 }
 function keepAlive(link) {
   link.expires = Date.now() + 3600000
@@ -97,7 +97,7 @@ export async function callback(url) {
         body: JSON.stringify({ code, code_verifier: flow.verifier, code_challenge_method: 'S256' }),
       })
       const link = { provider: 'OpenRouter', key: grant.key }
-      flow.models = await catalog(link)
+      flow.discovery = await catalog(link)
       flow.link = link
     }
     return true
@@ -137,7 +137,7 @@ export async function connection(route, data, signal, host, prompt) {
       if (route === 'auth-result' && !flow.link && !flow.error) return { waiting: true }
       pending.delete(data.ticket)
       if (route === 'stop-auth') return {}
-      return flow.error ?? register(flow.link, flow.models)
+      return flow.error ?? register(flow.link, flow.discovery)
     }
     if (route === 'forget') {
       links.delete(data.credential)
@@ -150,9 +150,10 @@ export async function connection(route, data, signal, host, prompt) {
     }
     if (route === 'check-key') {
       check(link.provider !== 'Drive', 'Choose an AI connection.')
-      const models = await catalog(link, signal)
+      const previous = link.discovery
+      const discovery = await catalog(link, signal)
       check(links.get(credential) === link, 'Connection was disconnected. Reconnect in Settings.')
-      link.models = models
+      if (link.discovery === previous) link.discovery = discovery
       keepAlive(link)
       return describe(credential, link)
     }
@@ -165,11 +166,11 @@ export async function connection(route, data, signal, host, prompt) {
     )
     if (isLocal(link.provider))
       check(
-        link.models.includes(data.model),
+        link.discovery.models.includes(data.model),
         'Choose an installed model from the local server’s catalog.',
       )
     keepAlive(link)
-    return await complete(link, data.model, prompt.instructions, prompt.input, signal)
+    return await complete(link, data.model, prompt.instructions, prompt.input, signal, data.effort)
   } catch (error) {
     if (link && link.provider !== 'Drive' && rejectedCredential(error)) links.delete(credential)
     return failure(error)

@@ -43,7 +43,7 @@ test('User keys stay scoped to their own provider and explicit request', async (
   ]) {
     const result = await call('add-key', { provider, key })
     assert.ok(result.credential, provider + ' · ' + result.error)
-    assert.ok(result.models.includes('sample'))
+    assert.deepEqual(result.models, ['sample'])
     assert.ok(!JSON.stringify(result).includes(key))
     const data = { credential: result.credential, model: 'sample' }
     const before = calls.length
@@ -162,6 +162,23 @@ test('Local models are discovered and served only by the chosen loopback server'
     requests.push(url)
     assert.equal(o.redirect, 'error')
     assert.equal(o.headers.Authorization, url.includes(':1234') ? 'Bearer ' + key : undefined)
+    if (url.endsWith('/api/show')) {
+      assert.deepEqual(JSON.parse(o.body), { model: 'example/local:latest' })
+      return Response.json({ thinking: { values: [true, false], default: true } })
+    }
+    if (url.endsWith('/api/v1/models'))
+      return Response.json({
+        models: [
+          {
+            type: 'llm',
+            key: 'example/local',
+            loaded_instances: [{ id: 'example/local:latest' }],
+            capabilities: {
+              reasoning: { allowed_options: ['low', 'medium', 'high'], default: 'medium' },
+            },
+          },
+        ],
+      })
     if (url.endsWith('/models'))
       return Response.json({
         data: [
@@ -169,8 +186,9 @@ test('Local models are discovered and served only by the chosen loopback server'
           ...(url.includes(':11434') ? [{ id: 'example:cloud' }] : []),
         ],
       })
-    const { model, response_format } = JSON.parse(o.body)
+    const { model, response_format, reasoning_effort } = JSON.parse(o.body)
     assert.equal(model, 'example/local:latest')
+    assert.equal(reasoning_effort, url.includes(':11434') ? 'none' : 'low')
     assert.equal(response_format.type, 'json_schema')
     assert.deepEqual(response_format.json_schema.schema.required, ['note', 'edits'])
     return Response.json({ choices: [{ message: { content: '<think>reasoning</think>answer' } }] })
@@ -182,14 +200,154 @@ test('Local models are discovered and served only by the chosen loopback server'
       baseURL: 'https://should-not-be-used.invalid',
     })
     assert.deepEqual(result.models, ['example/local:latest'])
-    const options = { credential: result.credential, confirm: true }
+    const local = provider === 'Ollama'
+    assert.deepEqual(result.modelMetadata['example/local:latest'], {
+      reasoningSupported: true,
+      reasoningEfforts: local ? ['on', 'off'] : ['low', 'medium', 'high'],
+      defaultReasoningEffort: local ? 'on' : 'medium',
+    })
+    const options = { credential: result.credential, confirm: true, effort: local ? 'off' : 'low' }
     assert.ok((await call('ask', { ...options, model: 'example:cloud' })).error)
     assert.equal((await call('ask', { ...options, model: 'example/local:latest' })).text, 'answer')
   }
   assert.deepEqual(requests, [
     'http://127.0.0.1:11434/v1/models',
+    'http://127.0.0.1:11434/api/show',
     'http://127.0.0.1:11434/v1/chat/completions',
     'http://127.0.0.1:1234/v1/models',
+    'http://127.0.0.1:1234/api/v1/models',
     'http://127.0.0.1:1234/v1/chat/completions',
   ])
+})
+
+test('Generation sends only a catalog-supported effort using each provider’s request format', async (t) => {
+  const catalogs = {
+    'openrouter.ai': {
+      data: [
+        {
+          id: 'example/reasoning',
+          name: 'Example',
+          reasoning: {
+            supported_efforts: ['high', 'low', 'none', 'high', { bad: true }],
+            default_effort: 'high',
+            mandatory: true,
+          },
+        },
+        { id: 'example/text', supported_parameters: ['reasoning'] },
+      ],
+    },
+    'api.anthropic.com': {
+      data: [
+        {
+          id: 'example/reasoning',
+          display_name: 'Example',
+          capabilities: {
+            effort: {
+              supported: true,
+              low: { supported: true },
+              high: { supported: true },
+              max: { supported: false },
+            },
+          },
+        },
+      ],
+    },
+    'api.deepseek.com': {
+      data: [
+        {
+          id: 'example/reasoning',
+          name: 'Example',
+          effort: { supported_levels: ['low', 'high'], default_level: 'high' },
+        },
+      ],
+    },
+    'api.grok.com': {
+      models: [
+        {
+          id: 'example/reasoning',
+          name: 'Example',
+          capabilities: { reasoning_effort: ['low', 'high'], default_reasoning_effort: 'high' },
+        },
+      ],
+    },
+  }
+  const posts = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { hostname, pathname } = new URL(url)
+    if (options.method === 'GET') {
+      if (pathname.endsWith('/key')) return Response.json({ data: { label: 'Synthetic key' } })
+      return Response.json(catalogs[hostname])
+    }
+    const { model, messages, system, max_tokens, ...effortFields } = JSON.parse(options.body)
+    assert.equal(messages.at(-1).content, 'draft')
+    posts.push({ model, effortFields })
+    return Response.json({
+      choices: [{ message: { content: 'answer' } }],
+      content: [{ type: 'text', text: 'answer' }],
+    })
+  })
+  for (const [provider, expected] of [
+    [
+      'OpenRouter',
+      { reasoning: { effort: 'low', enabled: true }, provider: { require_parameters: true } },
+    ],
+    ['Claude', { output_config: { effort: 'low' } }],
+    ['DeepSeek', { reasoning_effort: 'low', thinking: { type: 'enabled' } }],
+    ['Grok', { reasoning_effort: 'low' }],
+  ]) {
+    const key = randomUUID()
+    const result = await call('add-key', { provider, key })
+    assert.ok(result.credential, result.error)
+    const { credential } = result
+    const model = 'example/reasoning'
+    const details = result.modelMetadata[model]
+    assert.equal(details.displayName, 'Example')
+    assert.deepEqual([...details.reasoningEfforts].sort(), ['high', 'low'])
+    if (provider !== 'Claude') assert.equal(details.defaultReasoningEffort, 'high')
+    const data = { model, credential, confirm: true }
+    const before = posts.length
+    for (const invalid of ['none', null, {}, 'LOW'])
+      assert.match((await call('ask', { ...data, effort: invalid })).error, /unavailable/)
+    assert.match(
+      (await call('ask', { ...data, model: 'example/text', effort: 'low' })).error,
+      /unavailable/,
+    )
+    assert.equal(posts.length, before)
+    assert.equal((await call('ask', { ...data, effort: 'low' })).text, 'answer')
+    assert.deepEqual(posts.at(-1), { model, effortFields: expected })
+    assert.equal((await call('edit', data)).text, 'answer')
+    assert.deepEqual(posts.at(-1), { model, effortFields: {} })
+    assert.equal((await call('ask', { ...data, model: 'example/manual' })).text, 'answer')
+    assert.deepEqual(posts.at(-1), { model: 'example/manual', effortFields: {} })
+  }
+  const { credential } = await call('add-key', { provider: 'OpenRouter', key: randomUUID() })
+  catalogs['openrouter.ai'].data[0].reasoning.supported_efforts = ['high', 'xhigh']
+  const refreshed = await call('check-key', { credential })
+  assert.deepEqual(refreshed.modelMetadata['example/reasoning'].reasoningEfforts, ['high', 'xhigh'])
+  assert.deepEqual((await call('restore-links', { credentials: [credential] })).links, [refreshed])
+  assert.match(
+    (await call('ask', { model: 'example/reasoning', credential, confirm: true, effort: 'low' })).error,
+    /unavailable/,
+  )
+})
+
+test('Missing local model metadata keeps default generation available', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname } = new URL(url)
+    if (pathname.startsWith('/api/')) return new Response(null, { status: 404 })
+    if (pathname === '/v1/models') return Response.json({ data: [{ id: 'example/local' }] })
+    assert.equal(Object.hasOwn(JSON.parse(options.body), 'reasoning_effort'), false)
+    return Response.json({ choices: [{ message: { content: 'answer' } }] })
+  })
+  for (const provider of ['Ollama', 'LM Studio']) {
+    const result = await call('add-key', { provider })
+    assert.ok(result.credential, result.error)
+    assert.deepEqual(result.models, ['example/local'])
+    assert.deepEqual(result.modelMetadata['example/local'], {})
+    const options = { credential: result.credential, confirm: true, model: 'example/local' }
+    const before = fetch.mock.callCount()
+    assert.match((await call('ask', { ...options, effort: 'high' })).error, /unavailable/)
+    assert.equal(fetch.mock.callCount(), before)
+    assert.equal((await call('ask', options)).text, 'answer')
+  }
 })

@@ -1,3 +1,5 @@
+import { effortParameters, modelMetadata } from './modelMetadata.mjs'
+
 const bases = {
   OpenAI: 'https://api.openai.com/v1',
   Claude: 'https://api.anthropic.com/v1',
@@ -14,7 +16,6 @@ const bases = {
 // A custom base is a local operator choice, never supplied by imported projects or web requests.
 const custom = process.env.LEAFSET_COMPATIBLE_URL
 if (custom && /^https:\/\//.test(custom)) bases.Compatible = custom.replace(/\/+$/, '')
-const sonarModels = ['sonar', 'sonar-pro', 'sonar-reasoning-pro', 'sonar-deep-research']
 const reviewFormat = {
   type: 'json_schema',
   json_schema: {
@@ -98,19 +99,19 @@ export async function remote(url, init, signal, binary = false, timeout = 90000)
 }
 
 function headers({ provider, key }) {
-  if (provider === 'Claude') return { 'x-api-key': key, 'anthropic-version': '2023-06-01' }
+  if (provider === 'Claude') return { 'x-api-key': key, 'anthropic-version': '2026-10-21' }
   if (provider === 'Gemini') return { 'x-goog-api-key': key }
   return key ? { Authorization: 'Bearer ' + key } : {}
 }
 export function validModel(id) {
   return typeof id === 'string' && /^[\w][\w.:/@+-]{0,199}$/.test(id)
 }
-async function request(link, path, signal, body) {
+async function request(link, path, signal, body, base = bases[link.provider]) {
   let requestHeaders = headers(link)
   if (body) requestHeaders = { ...requestHeaders, 'Content-Type': 'application/json' }
   try {
     return await remote(
-      bases[link.provider] + path,
+      base + path,
       { method: body ? 'POST' : 'GET', headers: requestHeaders, body: body && JSON.stringify(body) },
       signal,
       false,
@@ -134,6 +135,37 @@ async function request(link, path, signal, body) {
   }
 }
 
+async function enrichLocalCatalog(link, models, signal) {
+  const { provider } = link
+  const base = new URL(bases[provider]).origin
+  const timeout = AbortSignal.timeout(5000)
+  const metadataSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+  const metadataRequest = (path, body) =>
+    request(link, path, metadataSignal, body, base).catch(() => null)
+  if (provider === 'Ollama') {
+    const ids = [...models.keys()]
+    for (let start = 0; start < ids.length && !metadataSignal.aborted; start += 4) {
+      await Promise.all(
+        ids.slice(start, start + 4).map(async (id) => {
+          const details = await metadataRequest('/api/show', { model: id })
+          if (details) models.set(id, { ...models.get(id), ...modelMetadata(provider, details) })
+        }),
+      )
+    }
+  } else {
+    const result = await metadataRequest('/api/v1/models')
+    for (const model of Array.isArray(result?.models) ? result.models : []) {
+      if (model?.type !== 'llm') continue
+      const instances = Array.isArray(model.loaded_instances) ? model.loaded_instances : []
+      const variants = Array.isArray(model.variants) ? model.variants : []
+      const details = modelMetadata(provider, model)
+      for (const id of [model.key, ...variants, ...instances.map((item) => item?.id)])
+        if (models.has(id)) models.set(id, { ...models.get(id), ...details })
+    }
+  }
+  signal?.throwIfAborted()
+}
+
 export async function catalog(link, signal) {
   const { provider, key } = link
   check(
@@ -150,7 +182,7 @@ export async function catalog(link, signal) {
   }
   const path =
     provider === 'Perplexity' ? '/v1/models' : provider === 'Grok' ? '/language-models' : '/models'
-  const models = new Set(provider === 'Perplexity' ? sonarModels : [])
+  const models = new Map()
   const seen = new Set()
   let query = ''
   for (let page = 0; page < 10; page++) {
@@ -159,13 +191,17 @@ export async function catalog(link, signal) {
     check(Array.isArray(list), provider + ' returned an invalid model catalog.')
     for (const m of list) {
       if (!m || m.active === false || m.capabilities?.completion_chat === false) continue
-      if (m.architecture?.output_modalities && !m.architecture.output_modalities.includes('text'))
-        continue
+      const outputs = m.architecture?.output_modalities ?? m.output_modalities
+      if (Array.isArray(outputs) && !outputs.includes('text')) continue
       const id =
         provider === 'Gemini'
-          ? m.supportedGenerationMethods?.includes('generateContent') && m.name?.replace(/^models\//, '')
+          ? Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            typeof m.name === 'string' &&
+            m.name.replace(/^models\//, '')
           : m.id
-      if (validModel(id) && (provider !== 'Ollama' || !/[:-]cloud(?:$|:)/i.test(id))) models.add(id)
+      if (validModel(id) && (provider !== 'Ollama' || !/[:-]cloud(?:$|:)/i.test(id)))
+        models.set(id, modelMetadata(provider, m))
     }
     const cursor =
       provider === 'Gemini'
@@ -175,12 +211,21 @@ export async function catalog(link, signal) {
     seen.add(cursor)
     query = '?' + new URLSearchParams({ [provider === 'Gemini' ? 'pageToken' : 'after_id']: cursor })
   }
-  return [...models].sort()
+  if (isLocal(provider) && models.size > 0) await enrichLocalCatalog(link, models, signal)
+  return { models: [...models.keys()].sort(), modelMetadata: Object.fromEntries(models) }
 }
-export async function complete(link, model, system, input, signal) {
+export async function complete(link, model, system, input, signal, effort) {
   check(validModel(model), 'Choose a model in AI connections.')
   const { provider } = link
+  const metadata = link.discovery.modelMetadata
+  const details = Object.hasOwn(metadata, model) ? metadata[model] : undefined
+  check(
+    effort === undefined || details?.reasoningEfforts?.includes(effort),
+    'This reasoning effort is unavailable for the selected model. Refresh models or use the provider default.',
+  )
   const user = { role: 'user', content: input }
+  // Bare Sonar IDs use the legacy chat endpoint. Agent IDs use Responses.
+  const sonar = provider === 'Perplexity' && /^sonar(?:-[\w-]+)?$/.test(model)
   let path = '/chat/completions',
     body = { model, messages: [{ role: 'system', content: system }, user] }
   let extract = (r) => {
@@ -214,7 +259,7 @@ export async function complete(link, model, system, input, signal) {
         ?.filter((c) => !c.thought)
         .map((c) => c.text)
         .join('')
-  } else if (provider === 'OpenAI' || (provider === 'Perplexity' && !sonarModels.includes(model))) {
+  } else if (provider === 'OpenAI' || (provider === 'Perplexity' && !sonar)) {
     path = provider === 'OpenAI' ? '/responses' : '/v1/responses'
     body = { model, instructions: system, input, store: false }
     extract = (r) =>
@@ -225,7 +270,7 @@ export async function complete(link, model, system, input, signal) {
         .map((c) => c.text)
         .join('')
   }
-  const result = await request(link, path, signal, body)
+  const result = await request(link, path, signal, { ...body, ...effortParameters(provider, effort) })
   const output = extract(result)
   const text =
     typeof output === 'string' ? output.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, '').trim() : output
