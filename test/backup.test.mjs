@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { project } from '../src/project.ts'
-import { backup, restore } from '../src/backup.ts'
+import { backup, fingerprint, restore } from '../src/backup.ts'
 import { pack } from '../src/archive.ts'
 test('Backup round trip restores root, compiler and assets under a fresh ID', () => {
   const p = project(
@@ -26,4 +26,22 @@ test('An empty, explicitly selected root survives alongside another document', (
     'draft.tex',
   )
   assert.equal(restore(backup(p), 'backup.zip').main, 'draft.tex')
+})
+test('Automatic backup detects document and settings changes and ignores local history', async () => {
+  const p = project('Example', { 'main.tex': 'draft', 'asset.pdf': new Uint8Array([0, 1]) }, 'main.tex')
+  const original = await fingerprint(p)
+  assert.equal(
+    await fingerprint({
+      ...p,
+      revision: 1,
+      history: [p],
+      files: { 'asset.pdf': new Uint8Array([0, 1]), 'main.tex': 'draft' },
+    }),
+    original,
+  )
+  assert.notEqual(await fingerprint({ ...p, engine: 'XeLaTeX' }), original)
+  assert.notEqual(
+    await fingerprint({ ...p, files: { ...p.files, 'asset.pdf': new Uint8Array([0, 2]) } }),
+    original,
+  )
 })

@@ -2,6 +2,26 @@ import { pack, unpack, flattenRoot } from './archive.ts'
 import { project, mainCandidates, isTex, type Project } from './project.ts'
 const manifest = 'Leafset-backup.txt'
 export const maxBackup = 48 * 1024 * 1024
+export async function fingerprint(p: Pick<Project, 'name' | 'main' | 'engine' | 'files'>) {
+  const encoder = new TextEncoder()
+  async function hash(bytes: Uint8Array<ArrayBuffer>) {
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('')
+  }
+  const files = await Promise.all(
+    Object.keys(p.files)
+      .sort()
+      .map(async (path) => {
+        const content = p.files[path]
+        return [
+          path,
+          await hash(typeof content === 'string' ? encoder.encode(content) : Uint8Array.from(content)),
+        ]
+      }),
+  )
+  return hash(encoder.encode(JSON.stringify([p.name, p.main, p.engine, files])))
+}
 export function backup(p: Project) {
   if (Object.keys(p.files).some((name) => name.toLowerCase() === manifest.toLowerCase()))
     throw Error('Rename ' + manifest + ' before saving a backup.')
