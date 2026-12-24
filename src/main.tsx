@@ -1,3 +1,5 @@
+import { savedRules, type Rules } from './routing'
+import { RouteSettings } from './RouteSettings'
 import { PageTurn } from './PreviewArt'
 import { demo } from './mode'
 import { Sky } from './Sky'
@@ -28,6 +30,7 @@ const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean }
 type Model = { slug: string; displayName: string }
 export type Account = {
+  rules: Rules
   models: Model[]
   model?: Model
   select: (slug: string) => void
@@ -139,7 +142,9 @@ function App() {
     }
   }
   const settings = () => show('Settings')
+  const [rules, assign] = useState(savedRules)
   const account = {
+    rules,
     models,
     model,
     select,
@@ -264,6 +269,13 @@ function App() {
                 <span className="fill">Project storage</span>
                 <small>This browser</small>
               </div>
+              <RouteSettings
+                rules={rules}
+                save={(next) => {
+                  assign(next)
+                  localStorage.leafsetRoutes = JSON.stringify(next)
+                }}
+              />
               <div className="providerSettings">
                 <div className="setting">
                   <Layers />

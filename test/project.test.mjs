@@ -1,3 +1,4 @@
+import { classify, writingRequest, packagePrompt } from '../src/routing.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { strToU8, zipSync } from 'fflate'
@@ -164,4 +165,19 @@ test('undo can reuse exact output but changed dependencies and compilers cannot'
     assert(!sameSources(src, { ...src, files: { ...files, ...changed } }))
   assert(!sameSources(src, { ...src, engine: 'LuaLaTeX' }))
   assert(!sameSources(src, { ...src, main: 'notes.tex' }))
+})
+test('image prompts and source commands use different routes', () => {
+  assert.equal(classify('Generate an image of a microscope', false), 'Illustration')
+  assert.equal(classify('Make a LaTeX image macro', false), 'Edit')
+  assert.equal(classify('Explain the image', true), 'Chat')
+  assert.match(writingRequest('Humanize this passage'), /Preserve every fact/)
+  assert.equal(writingRequest('Correct this sentence'), 'Correct this sentence')
+  const prompt = packagePrompt({
+    request: 'fix',
+    target: 'teh',
+    file: 'a.tex',
+    context: {},
+    base: { files: { 'b.tex': 'private' } },
+  })
+  assert(!prompt.includes('private'))
 })

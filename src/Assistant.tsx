@@ -1,3 +1,5 @@
+import { classify, writingRequest, onDevice, packagePrompt, type Route } from './routing'
+import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
 import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
@@ -21,6 +23,8 @@ import type { EditorView } from '@codemirror/view'
 import { diagnostic, type Output } from './compile'
 
 type Request = {
+  route: Route
+  image?: boolean
   readOnly?: boolean
   partial?: boolean
   model: string
@@ -83,6 +87,8 @@ export function Assistant({
     ask,
     current: { draft: question },
   } = chat
+  const task = classify(question, chatting),
+    route = account.rules[task]
   const [note, reply] = useState('')
   const [proposal, review] = useState<Proposal>()
   const [job, confirm] = useState<Request>()
@@ -123,11 +129,29 @@ export function Assistant({
   }, [p.files])
   async function start() {
     if (reading || pending || !question.trim()) return
-    if (!account.session.sharing) {
+    if (task === 'Illustration') {
+      confirm({
+        image: true,
+        route,
+        model: '',
+        display: route,
+        source: '',
+        file: '',
+        from: 0,
+        to: 0,
+        target: '',
+        context: { conversation: [] },
+        base: p,
+        readOnly: true,
+        request: question,
+      })
+      return
+    }
+    if (route === 'Connected' && !account.session.sharing) {
       account.connect()
       return
     }
-    if (!account.model) {
+    if (route === 'Connected' && !account.model) {
       account.settings()
       return
     }
@@ -140,8 +164,14 @@ export function Assistant({
           ? await (await import('./Pdf')).readPdf(pdf!)
           : { text: '', partial: false }
         confirm({
-          model: account.model.slug,
-          display: account.model.displayName,
+          route,
+          model: account.model?.slug ?? '',
+          display:
+            route === 'Connected'
+              ? account.model!.displayName
+              : route === 'Browser'
+                ? 'On this device'
+                : route,
           base: p,
           readOnly: true,
           partial: result.partial || result.text.length > 12000,
@@ -150,7 +180,7 @@ export function Assistant({
           from: 0,
           to: 0,
           target: passages(result.text, question),
-          request: question,
+          request: chatting ? question : writingRequest(question),
           context: { conversation: chat.recent },
         })
       } catch (e) {
@@ -184,15 +214,21 @@ export function Assistant({
     confirm({
       readOnly: chatting,
       partial: target !== original,
-      model: account.model.slug,
-      display: account.model.displayName,
+      route,
+      model: account.model?.slug ?? '',
+      display:
+        route === 'Connected'
+          ? account.model!.displayName
+          : route === 'Browser'
+            ? 'On this device'
+            : route,
       base: p,
       source: src,
       file,
       from,
       to,
       target,
-      request: question,
+      request: chatting ? question : writingRequest(question),
       context: { ...contextFor(p.files, file, question, original, from), conversation: chat.recent },
     })
     allow(false)
@@ -241,22 +277,26 @@ export function Assistant({
       status('')
     }
   }
-  function send(j: Request) {
+  function send(j: Request, manual?: string) {
     confirm(undefined)
     if (j.readOnly) {
       chat.askQuestion(j.file, j.request, async (signal) => {
-        const { text } = await api(
-          'ask',
-          {
-            model: j.model,
-            file: j.file,
-            request: j.request,
-            target: j.target,
-            context: j.context,
-            confirm: true,
-          },
-          signal,
-        )
+        const { text } = manual
+          ? { text: JSON.stringify({ note: manual, edits: [] }) }
+          : j.route === 'Browser'
+            ? await onDevice(j, signal)
+            : await api(
+                'ask',
+                {
+                  model: j.model,
+                  file: j.file,
+                  request: j.request,
+                  target: j.target,
+                  context: j.context,
+                  confirm: true,
+                },
+                signal,
+              )
         const result = parseReview(text, j.target)
         if (result.edits.length)
           throw Error('This response suggested edits. Open the source tab to request changes.')
@@ -269,11 +309,22 @@ export function Assistant({
       for (let round = 0; round < 3; round++) {
         ensure(j, signal)
         status(round ? 'Repairing the proposal…' : 'Reviewing your request…')
-        const { text } = await api(
-          'edit',
-          { model: j.model, file: j.file, request, target: j.target, context: j.context, confirm: true },
-          signal,
-        )
+        const { text } = manual
+          ? { text: manual }
+          : j.route === 'Browser'
+            ? await onDevice(j, signal)
+            : await api(
+                'edit',
+                {
+                  model: j.model,
+                  file: j.file,
+                  request,
+                  target: j.target,
+                  context: j.context,
+                  confirm: true,
+                },
+                signal,
+              )
         ensure(j, signal)
         const result = parseReview(text, j.target)
         if (!result.edits.length) {
@@ -285,6 +336,7 @@ export function Assistant({
         const candidateText =
           j.source.slice(0, j.from) + apply(j.target, result.edits) + j.source.slice(j.to)
         const protectedEdit =
+          j.route !== 'Connected' ||
           /\.bib$/i.test(j.file) ||
           caution(result.edits) ||
           caution([{ before: j.source, after: candidateText }])
@@ -292,7 +344,7 @@ export function Assistant({
           await validateSet(group, all, signal, mode === 'Autopilot' && !protectedEdit)
         } catch (error) {
           ensure(j, signal)
-          if (round === 2) throw error
+          if (round === 2 || j.route !== 'Connected') throw error
           request =
             j.request +
             '\nYour previous proposal failed local validation. Check LaTeX and use only existing citation keys. Return edits against the original.'
@@ -514,7 +566,11 @@ export function Assistant({
             </>
           ) : (
             <>
-              {account.session.sharing && account.model ? (
+              {route !== 'Connected' ? (
+                <button className="provider" title="AI routing" onClick={account.settings}>
+                  {route === 'Browser' ? 'On device' : route}
+                </button>
+              ) : account.session.sharing && account.model ? (
                 <select
                   className="modelPicker"
                   aria-label="ChatGPT model"
@@ -553,7 +609,8 @@ export function Assistant({
           )}
         </div>
       </div>
-      {account.session.sharing &&
+      {route === 'Connected' &&
+        account.session.sharing &&
         (demo ? (
           <div className="usage">Developer preview · Simulated AI</div>
         ) : (
@@ -564,50 +621,78 @@ export function Assistant({
             </a>
           </div>
         ))}
-      {job && (
-        <Modal title="Review what you share" close={() => confirm(undefined)}>
-          <p>
-            {job.display} · {job.readOnly ? 'Read only' : mode} · {job.file} ·{' '}
-            {job.target.length.toLocaleString()} characters
-          </p>
-          {job.readOnly ? (
-            <p>
-              {job.partial
-                ? 'The request includes selected excerpts. For PDFs, Leafset searches the first 32 pages or 48,000 characters. '
-                : ''}
-              Chat can answer questions. Open a source tab to make changes.
-            </p>
-          ) : (
-            <p>
-              {mode === 'Autopilot'
-                ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
-                : mode === 'Manual'
-                  ? 'Approve each edit individually.'
-                  : 'Review a batch and choose which edits to apply.'}{' '}
-              Leafset validates in a separate build and can make up to two repair requests.
-            </p>
-          )}
-          <details>
-            <summary>Request and exact document context</summary>
-            <pre>
-              {job.request + '\n\n' + job.target + '\n\n' + JSON.stringify(job.context, null, 2)}
-            </pre>
-          </details>
-          <p>
-            {demo
-              ? 'This preview uses a sample response. No sign-in required.'
-              : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
-          </p>
-          <label className="row">
-            <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
-            {demo
-              ? 'Preview this request locally. No content will be sent.'
-              : 'I checked my plan allowance and disabled extra credit use.'}
-          </label>
-          <button className="primary submit" disabled={!allowed} onClick={() => send(job)}>
-            {demo ? 'Simulate response' : 'Send to ChatGPT'} <ArrowUp />
-          </button>
+      {job && job.route !== 'Browser' && job.route !== 'Connected' ? (
+        <Modal title={'Use ' + job.route} close={() => confirm(undefined)}>
+          <Handoff
+            app={job.route}
+            image={!!job.image}
+            prompt={job.image ? job.request : packagePrompt(job)}
+            chat={!!job.readOnly}
+            attach={() => {
+              confirm(undefined)
+              attach()
+            }}
+            submit={(text) => {
+              if (!job.readOnly) parseReview(text, job.target)
+              send(job, text)
+            }}
+          />
         </Modal>
+      ) : (
+        job && (
+          <Modal title="Review what you share" close={() => confirm(undefined)}>
+            <p>
+              {job.display} · {job.readOnly ? 'Read only' : mode} · {job.file} ·{' '}
+              {job.target.length.toLocaleString()} characters
+            </p>
+            {job.readOnly ? (
+              <p>
+                {job.partial
+                  ? 'The request includes selected excerpts. For PDFs, Leafset searches the first 32 pages or 48,000 characters. '
+                  : ''}
+                Chat can answer questions. Open a source tab to make changes.
+              </p>
+            ) : (
+              <p>
+                {job.route === 'Browser'
+                  ? 'Review every on-device change before applying.'
+                  : mode === 'Autopilot'
+                    ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
+                    : mode === 'Manual'
+                      ? 'Approve each edit individually.'
+                      : 'Review a batch and choose which edits to apply.'}{' '}
+                {job.route === 'Connected'
+                  ? 'Leafset validates in a separate build and can make up to two repair requests.'
+                  : ''}
+              </p>
+            )}
+            <details>
+              <summary>Request and exact document context</summary>
+              <pre>
+                {job.request + '\n\n' + job.target + '\n\n' + JSON.stringify(job.context, null, 2)}
+              </pre>
+            </details>
+            <p>
+              {job.route === 'Browser'
+                ? 'Runs locally with your installed browser model.'
+                : demo
+                  ? 'This preview uses a sample response. No sign-in required.'
+                  : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
+            </p>
+            <label className="row">
+              <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
+              {job.route === 'Browser'
+                ? 'Use the local model for this request.'
+                : demo
+                  ? 'Preview this request locally. No content will be sent.'
+                  : 'I checked my plan allowance and disabled extra credit use.'}
+            </label>
+            <button className="primary submit" disabled={!allowed} onClick={() => send(job)}>
+              {job.route === 'Browser' ? 'Run locally' : demo ? 'Simulate response' : 'Send to ChatGPT'}{' '}
+              <ArrowUp />
+            </button>
+          </Modal>
+        )
       )}
     </div>
   )

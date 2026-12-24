@@ -570,3 +570,58 @@ select[aria-label='Chat context'] {
     display: none;
   }
 }
+.ruleSet {
+  border: 1px solid #ffffff08;
+}
+.ruleSet summary {
+  font-size: 12.5px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 9px;
+}
+.ruleSet summary:after {
+  content: '';
+  margin-left: auto;
+  rotate: 45deg;
+  height: 6px;
+  width: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transition: rotate 0.2s;
+}
+.ruleSet[open] summary:after {
+  rotate: 225deg;
+}
+.ruleSet > div,
+.handoff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ruleSet > div {
+  padding: 4px 10px 12px;
+}
+.ruleSet label {
+  display: grid;
+  grid-template-columns: 33% minmax(0, 1fr);
+  align-items: center;
+  font-size: 12px;
+}
+.ruleSet label select {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.handoff a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  margin-left: auto;
+  text-decoration: none;
+  font-size: 12px;
+}
+.handoff textarea {
+  font: 11.75px/1.6 var(--mono);
+  resize: vertical;
+}
