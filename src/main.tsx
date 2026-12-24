@@ -1,7 +1,7 @@
 import { DiagnosticsSettings, DiagnosticsLink } from './DiagnosticsSettings'
 import { record } from './diagnostics'
 import { Hanami } from './Hanami'
-import { savedBackupFolder } from './backgroundBackup'
+import { pauseConnection, savedBackupFolder } from './backgroundBackup'
 import { StoragePanel, destinationName, type Destination } from './StoragePanel'
 import { Connections, useConnections, LinkStatus } from './Connections'
 import { KeyRound, ChevronRight } from 'lucide-react'
@@ -21,7 +21,12 @@ import { useChatGPTModels } from './useChatGPTModels'
 import { PortraitPicker } from './PortraitPicker'
 import { PageOrbit } from './PreviewArt'
 import { demo } from './mode'
-import { hosted, localSetup } from './hosted'
+import { hosted } from './hosted'
+import { disconnectDevice, localOrigin, purposes, type Purpose } from './device'
+import { DeviceLink, useDevice } from './DeviceLink'
+import { DeviceWindow } from './DeviceWindow'
+import chatgptIcon from './brand/chatgpt.svg'
+import { apps } from './routing'
 import { Sky } from './Sky'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { flushSync } from 'react-dom'
@@ -86,6 +91,8 @@ function App() {
   const [dialog, show] = useState('')
   const [error, fail] = useState('')
   const [session, auth] = useState<Session>({ status: 'disconnected', sharing: false })
+  const plan = useDevice('plan')
+  const cloud = useDevice('storage')
   const chatgpt = useChatGPTModels(session.sharing)
   const [waiting, wait] = useState(false)
   const [size, font] = useState(Number(localStorage.fontSize) || 13.5)
@@ -110,11 +117,21 @@ function App() {
       record('startup', error)
       fail('Browser storage unavailable. Please enable site data.')
     })
-    if (!hosted)
-      api('session')
-        .then(auth)
-        .catch(() => {})
   }, [])
+  useEffect(() => {
+    if (hosted && !plan) {
+      auth({ status: 'disconnected', sharing: false })
+      sessionStorage.removeItem('creditsOff')
+      return
+    }
+    const controller = new AbortController()
+    api('session', {}, controller.signal)
+      .then((state) => {
+        if (!controller.signal.aborted) auth(state)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [plan])
   function enter() {
     if (!demo) sessionStorage.inside = 'yes'
     navigate('forward', () => {
@@ -153,6 +170,12 @@ function App() {
       })
       .catch(() => {})
   }, [])
+  useEffect(() => {
+    if (hosted && !cloud && target && !('folder' in target)) {
+      pauseConnection(target)
+      setTarget(undefined)
+    }
+  }, [cloud, target])
   function settings() {
     capture(undefined)
     show('Settings')
@@ -170,10 +193,6 @@ function App() {
   const [preferred, prefer] = useState('')
   const connections = (provider = '', current?: Project) => {
     if (current) capture(current)
-    if (hosted) {
-      show('Settings')
-      return
-    }
     prefer(provider)
     show('AI connections')
   }
@@ -202,7 +221,12 @@ function App() {
     ...chatgpt,
     session,
     settings,
-    connect: hosted ? settings : () => show('Connect ChatGPT'),
+    connect: () => show('Connect ChatGPT'),
+  }
+  function useProvider(provider: 'ChatGPT' | 'Claude' | 'Connected') {
+    save({ ...rules, Chat: provider, Edit: provider })
+    if (screen === 'welcome') enter()
+    else show('')
   }
   const connected = session.status === 'connected'
   return (
@@ -242,34 +266,20 @@ function App() {
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>
             <p>A LaTeX workspace for papers and resumes.</p>
-            {hosted ? (
-              <>
-                <button className="pill primary" onClick={enter}>
-                  Open workspace <ArrowRight />
-                </button>
-                <a className="guest" href={localSetup} target="_blank" rel="noreferrer">
-                  Local setup guide <ArrowUpRight />
-                </a>
-              </>
-            ) : (
-              <>
-                <button className="pill primary" onClick={connected ? enter : account.connect}>
-                  {connected ? (
-                    <Check />
-                  ) : (
-                    <img src="/chatgpt.svg" alt="" onError={(e) => (e.currentTarget.hidden = true)} />
-                  )}
-                  {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
-                </button>
-                <button className="pill claude" onClick={() => connections('Claude')}>
-                  <span className="claudeSymbol" aria-hidden="true" />
-                  Use Claude API key
-                </button>
-                <button className="guest" onClick={enter}>
-                  Continue locally <ArrowRight />
-                </button>
-              </>
-            )}
+            <button className="pill primary" onClick={connected ? enter : account.connect}>
+              {connected ? <Check /> : <img src={chatgptIcon} width={21} height={21} alt="" />}
+              {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
+            </button>
+            <button
+              className="pill claude"
+              onClick={() => (hosted ? show('Connect Claude') : connections('Claude'))}
+            >
+              <span className="claudeSymbol" aria-hidden="true" />
+              {hosted ? 'Continue with Claude' : 'Use Claude API key'}
+            </button>
+            <button className="guest" onClick={enter}>
+              Continue locally <ArrowRight />
+            </button>
           </div>
           <footer className="row">
             <a href="/privacy">Privacy</a>
@@ -308,7 +318,7 @@ function App() {
               reload={reload}
             />
           )}
-          {!hosted && dialog === 'AI connections' && (
+          {dialog === 'AI connections' && (
             <Connections
               links={links}
               update={update}
@@ -354,98 +364,93 @@ function App() {
                 <small>{target ? destinationName(target) : 'This browser'}</small>
                 <ChevronRight />
               </button>
-              {!hosted && (
-                <button className="setting" onClick={() => connections()}>
-                  <KeyRound />
-                  <span className="fill">AI connections</span>
-                  <LinkStatus links={links} />
-                  <ChevronRight />
-                </button>
-              )}
+              <button className="setting" onClick={() => connections()}>
+                <KeyRound />
+                <span className="fill">AI connections</span>
+                <LinkStatus links={links} />
+                <ChevronRight />
+              </button>
               <RouteSettings rules={rules} save={save} links={links} chatgpt={account.model} />
-              {hosted ? (
-                <div className="connectStack">
-                  <small>
-                    ChatGPT sign-in, provider API connections and MCP require the local Leafset server.
+              <div className="providerSettings">
+                <div className="setting">
+                  <MessagesSquare />
+                  <span className="fill">ChatGPT</span>
+                  <small className={'statusBadge' + (!demo && session.sharing ? ' online' : '')}>
+                    {demo
+                      ? 'Simulated'
+                      : session.sharing
+                        ? 'Connected'
+                        : connected
+                          ? 'Plan access off'
+                          : 'Offline'}
                   </small>
-                  <a href={localSetup} target="_blank" rel="noreferrer">
-                    Local setup guide <ArrowUpRight />
-                  </a>
                 </div>
-              ) : (
-                <div className="providerSettings">
-                  <div className="setting">
-                    <MessagesSquare />
-                    <span className="fill">ChatGPT</span>
-                    <small className={'statusBadge' + (!demo && session.sharing ? ' online' : '')}>
-                      {demo
-                        ? 'Simulated'
-                        : session.sharing
-                          ? 'Connected'
-                          : connected
-                            ? 'Plan access off'
-                            : 'Offline'}
-                    </small>
-                  </div>
-                  {session.sharing ? (
-                    <>
-                      <div className="row">
-                        <ChatGPTModelSelect account={account} />
-                        <button
-                          title="Refresh models"
-                          aria-label="Refresh models"
-                          disabled={account.loading}
-                          onClick={chatgpt.refreshModels}
-                        >
-                          <RefreshCw className={account.loading ? 'spin' : ''} />
-                        </button>
-                      </div>
-                      <EffortPicker
-                        metadata={account.model}
-                        effort={account.effort}
-                        onChange={account.selectChatGPTEffort}
-                      />
-                      {account.model &&
-                        !account.model.reasoningEfforts?.length &&
-                        !account.model.reasoningSupported && (
-                          <small>ChatGPT manages reasoning effort for this connection.</small>
-                        )}
-                      {account.catalogError && <small role="alert">{account.catalogError}</small>}
-                    </>
-                  ) : (
-                    <button className="outline" onClick={account.connect}>
-                      Connect ChatGPT
-                    </button>
-                  )}
-                  {demo ? (
-                    <small>Preview requests stay on this device.</small>
-                  ) : (
-                    connected && (
-                      <div className="row">
-                        <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-                          Manage usage <ArrowUpRight />
-                        </a>
-                        <span className="fill" />
-                        <button
-                          onClick={async () => {
-                            try {
-                              auth(await api('disconnect'))
-                              sessionStorage.removeItem('creditsOff')
-                            } catch (e) {
-                              fail((e as Error).message)
-                            }
-                          }}
-                        >
-                          <LogOut />
-                          Disconnect
-                        </button>
-                      </div>
-                    )
-                  )}
-                </div>
-              )}
+                {session.sharing ? (
+                  <>
+                    <div className="row">
+                      <ChatGPTModelSelect account={account} />
+                      <button
+                        title="Refresh models"
+                        aria-label="Refresh models"
+                        disabled={account.loading}
+                        onClick={chatgpt.refreshModels}
+                      >
+                        <RefreshCw className={account.loading ? 'spin' : ''} />
+                      </button>
+                    </div>
+                    <EffortPicker
+                      metadata={account.model}
+                      effort={account.effort}
+                      onChange={account.selectChatGPTEffort}
+                    />
+                    {account.model &&
+                      !account.model.reasoningEfforts?.length &&
+                      !account.model.reasoningSupported && (
+                        <small>ChatGPT manages reasoning effort for this connection.</small>
+                      )}
+                    {account.catalogError && <small role="alert">{account.catalogError}</small>}
+                  </>
+                ) : (
+                  <button className="outline" onClick={account.connect}>
+                    Connect ChatGPT
+                  </button>
+                )}
+                {demo ? (
+                  <small>Preview requests stay on this device.</small>
+                ) : (
+                  connected && (
+                    <div className="row">
+                      <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
+                        Manage usage <ArrowUpRight />
+                      </a>
+                      <span className="fill" />
+                      <button
+                        onClick={async () => {
+                          try {
+                            if (hosted) disconnectDevice('plan')
+                            else auth(await api('disconnect'))
+                            sessionStorage.removeItem('creditsOff')
+                          } catch (e) {
+                            fail((e as Error).message)
+                          }
+                        }}
+                      >
+                        <LogOut />
+                        Disconnect
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
               {hosted && <DiagnosticsLink open={() => show('Diagnostics')} />}
             </div>
+          )}
+          {hosted && (dialog === 'Connect ChatGPT' || dialog === 'Connect Claude') && (
+            <WebProvider
+              name={dialog === 'Connect Claude' ? 'Claude' : 'ChatGPT'}
+              choose={useProvider}
+              claudeKey={() => connections('Claude', snapshot)}
+            />
           )}
           {!hosted && dialog === 'Connect ChatGPT' && (
             <>
@@ -482,6 +487,47 @@ function App() {
     </div>
   )
 }
+function WebProvider({
+  name,
+  choose,
+  claudeKey,
+}: {
+  name: 'ChatGPT' | 'Claude'
+  choose: (name: 'ChatGPT' | 'Claude' | 'Connected') => void
+  claudeKey: () => void
+}) {
+  return (
+    <div className="connectStack">
+      <p>
+        Sign in on {name}. For questions and edits, copy the prompt there and paste the reply back into
+        Leafset.
+      </p>
+      <a
+        className="providerVisit"
+        href={apps[name]}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => choose(name)}
+      >
+        Open {name} <ArrowUpRight />
+      </a>
+      {name === 'ChatGPT' ? (
+        <DeviceLink kind="plan" label="Connect my ChatGPT plan" connected={() => choose('Connected')} />
+      ) : (
+        <button className="outline" onClick={claudeKey}>
+          <KeyRound />
+          Use Claude API key
+        </button>
+      )}
+    </div>
+  )
+}
+const requested = location.hash.slice('#pair-'.length)
+const pairing =
+  !hosted &&
+  location.origin === localOrigin &&
+  location.hash.startsWith('#pair-') &&
+  Object.hasOwn(purposes, requested)
 createRoot(document.getElementById('root')!, {
   onUncaughtError(error) {
     record('application', error)
@@ -493,6 +539,8 @@ createRoot(document.getElementById('root')!, {
 }).render(
   ['/privacy', '/terms'].includes(location.pathname) ? (
     <Policies privacy={location.pathname === '/privacy'} />
+  ) : pairing ? (
+    <DeviceWindow kind={requested as Purpose} />
   ) : (
     <App />
   ),

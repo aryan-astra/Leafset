@@ -38,7 +38,7 @@ try {
     assert.ok(await page.locator('article').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   }
   await page.goto(host)
-  await click('Open workspace')
+  await click('Continue locally')
   await page.getByRole('button', { name: 'Allow diagnostics' }).waitFor()
   await page.setViewportSize({ width: 320, height: 720 })
   assert.ok(await page.locator('.metricNotice').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))

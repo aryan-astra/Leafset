@@ -74,6 +74,8 @@ const symbols: Record<string, LucideIcon> = {
   'Join live project': Users,
   Storage: HardDrive,
   'AI connections': KeyRound,
+  'Connect ChatGPT': MessageSquare,
+  'Connect Claude': MessageSquare,
   Comments: MessageSquare,
   'Rename file': Pencil,
   'Rename project': Pencil,
@@ -695,7 +697,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 }}
               >
                 <HardDrive />
-                {hosted ? 'Backup folder' : 'Drive or backup folder'}
+                Drive or backup folder
               </button>
               <button onClick={() => start('Join live project')}>
                 <Users />
