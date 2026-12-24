@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown } from 'lucide-react'
+import { refreshCatalog } from './routing'
 import type { Account } from './main'
 import type { Project } from './project'
 import { connectionLabel, linkModelName, type ModelMetadata, type Route, type Task } from './routing'
@@ -130,6 +131,9 @@ export function ModelPicker({
           id={id}
           ref={panel}
           popover="auto"
+          onToggle={(e) => {
+            if (e.newState === 'open' && connectedLink) refreshCatalog(connectedLink.provider)
+          }}
           className="modelPopover"
           aria-label="Model and provider"
           role="group"
@@ -137,7 +141,14 @@ export function ModelPicker({
           <div className="connectStack">
             <label>
               Provider
-              <select value={route} onChange={(e) => account.setRoute(task, e.target.value as Route)}>
+              <select
+                value={route}
+                onChange={(e) => {
+                  const next = e.target.value as Route
+                  account.setRoute(task, next)
+                  if (next.startsWith('Key:')) refreshCatalog(next.slice(4))
+                }}
+              >
                 {available.map((option) => (
                   <option key={option.route} value={option.route}>
                     {option.name}

@@ -10,7 +10,7 @@ setInterval(purge, 60000).unref()
 function register(link, discovery = { models: [] }) {
   const credential = randomUUID()
   const expires = Date.now() + Math.min(3600, link.seconds ?? 3600) * 1000
-  const stored = { ...link, expires, discovery }
+  const stored = { ...link, expires, discovery, refreshAt: Date.now() + 60000 }
   links.set(credential, stored)
   return describe(credential, stored)
 }
@@ -123,6 +123,25 @@ export async function connection(route, data, signal, host, prompt) {
         Array.isArray(data.credentials) && data.credentials.length <= 20,
         'Invalid connection handles.',
       )
+      // Only an opened picker refreshes its provider. Passive status polls must
+      // neither contact a remote service nor extend the credential lifetime.
+      if (typeof data.refreshProvider === 'string' && data.refreshProvider !== 'Drive') {
+        const id = data.credentials.find((key) => links.get(key)?.provider === data.refreshProvider)
+        const saved = links.get(id)
+        if (saved && saved.refreshAt <= Date.now()) {
+          saved.refreshAt = Date.now() + 60000
+          const previous = saved.discovery
+          try {
+            const timeout = AbortSignal.timeout(10000)
+            const found = await catalog(saved, signal ? AbortSignal.any([timeout, signal]) : timeout)
+            if (previous === saved.discovery) saved.discovery = found
+          } catch (error) {
+            if (rejectedCredential(error)) links.delete(id)
+            // Keep the last successful catalog through temporary network failures.
+          }
+          purge()
+        }
+      }
       return {
         links: [...new Set(data.credentials)].flatMap((id) => {
           const saved = links.get(id)
@@ -154,6 +173,7 @@ export async function connection(route, data, signal, host, prompt) {
       const discovery = await catalog(link, signal)
       check(links.get(credential) === link, 'Connection was disconnected. Reconnect in Settings.')
       if (link.discovery === previous) link.discovery = discovery
+      link.refreshAt = Date.now() + 60000
       keepAlive(link)
       return describe(credential, link)
     }

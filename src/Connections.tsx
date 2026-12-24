@@ -8,6 +8,7 @@ import {
   linkModelName,
   modelIDPattern,
   providers,
+  refreshCatalog,
   selectLinkModel,
   supportedEffort,
   type Link,
@@ -68,13 +69,14 @@ export function useConnections() {
     if (demo || !handles) return
     const credentials = handles.split(',')
     let active: AbortController | undefined
-    async function restore() {
+    async function restore(event?: Event) {
       active?.abort()
       const controller = new AbortController()
       active = controller
       const signal = controller.signal
       try {
-        const result = await api('restore-links', { credentials }, signal)
+        const refreshProvider = event instanceof CustomEvent ? event.detail : undefined
+        const result = await api('restore-links', { credentials, refreshProvider }, signal)
         const live = new Map<string, Link>(result.links.map((link: Link) => [link.credential, link]))
         if (!signal.aborted)
           update((items) =>
@@ -108,11 +110,13 @@ export function useConnections() {
     const interval = window.setInterval(restore, 15000)
     window.addEventListener('focus', restore)
     window.addEventListener(linkChange, restore)
+    window.addEventListener('leafset:refresh-catalog', restore)
     return () => {
       active?.abort()
       window.clearInterval(interval)
       window.removeEventListener('focus', restore)
       window.removeEventListener(linkChange, restore)
+      window.removeEventListener('leafset:refresh-catalog', restore)
     }
   }, [handles])
   return [links, update] as const
@@ -254,6 +258,9 @@ export function Connections({
     [task, assign] = useState(() => assigned(provider))
   const key = useRef<HTMLInputElement>(null)
   const current = links.find((l) => l.provider === provider)
+  useEffect(() => {
+    if (current?.credential) refreshCatalog(provider)
+  }, [provider, current?.credential])
   const [editedModel, select] = useState<string | null>(null)
   const [editedEffort, selectEffort] = useState<{ model: string; level?: string } | null>(null)
   const [manual, editManual] = useState<string | null>(null)

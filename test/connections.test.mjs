@@ -369,3 +369,29 @@ test('Missing local model metadata keeps default generation available', async (t
     assert.equal((await call('ask', options)).text, 'answer')
   }
 })
+test('Opening the picker updates a stale catalog without renewing account access', async (t) => {
+  let now = Date.now(),
+    model = 'original',
+    status = 200
+  t.mock.method(Date, 'now', () => now)
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    status === 200 ? Response.json({ data: [{ id: model }] }) : new Response(null, { status }),
+  )
+  const linked = await call('add-key', { provider: 'OpenAI', key: randomUUID() })
+  const open = async () =>
+    (await call('restore-links', { credentials: [linked.credential], refreshProvider: 'OpenAI' }))
+      .links[0]
+  assert.deepEqual(await open(), linked)
+  assert.equal(fetch.mock.callCount(), 1)
+  now += 61000
+  model = 'new-model'
+  const refreshed = await open()
+  assert.deepEqual(refreshed.models, [model])
+  assert.equal(linked.expires, refreshed.expires)
+  now += 61000
+  status = 503
+  assert.deepEqual(await open(), refreshed)
+  now += 61000
+  status = 401
+  assert.equal(await open(), undefined)
+})

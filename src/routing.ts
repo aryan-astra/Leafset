@@ -9,6 +9,8 @@ export const apps = {
 }
 export type App = keyof typeof apps
 export type Task = 'Edit' | 'Chat' | 'Illustration'
+export const refreshCatalog = (provider: string) =>
+  window.dispatchEvent(new CustomEvent('leafset:refresh-catalog', { detail: provider }))
 export const providers = [
   'OpenAI',
   'Claude',
