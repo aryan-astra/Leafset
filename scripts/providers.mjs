@@ -1,4 +1,5 @@
 import { effortParameters, modelMetadata } from './modelMetadata.mjs'
+import { tokenUsage } from './tokenUsage.mjs'
 import { workspaceTool } from './workspace.mjs'
 
 const bases = {
@@ -300,5 +301,5 @@ export async function complete(link, model, system, input, signal, effort, works
     typeof text === 'string' && text.length > 0,
     'No text returned. Choose a text model and try again.',
   )
-  return { text, model }
+  return { text, model, ...tokenUsage(provider, result, details) }
 }

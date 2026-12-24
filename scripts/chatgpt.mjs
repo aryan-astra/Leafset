@@ -1,8 +1,9 @@
 import { registerHooks } from 'node:module'
 import { modelMetadata } from './modelMetadata.mjs'
+import { tokenUsage } from './tokenUsage.mjs'
 
-// The pinned local DevKit (0a36fef) projects away model capabilities and
-// doesn't forward reasoning. Adapt those two fields only during its import.
+// The pinned local DevKit (0a36fef) drops model limits, reasoning and the
+// completion's usage. Restore those fields only during its import.
 // Keep authentication, refresh, cancellation, errors and transport in the SDK.
 // No changes to the installed files, global fetch or the user's credentials.
 export async function loadChatGPT() {
@@ -13,15 +14,25 @@ export async function loadChatGPT() {
     load(url, context, nextLoad) {
       const result = nextLoad(url, context)
       if (url !== models && url !== responses) return result
-      const source = String(result.source)
-      const anchor = url === models ? 'displayName: model.display_name' : 'model: options.model'
-      const extra =
-        url === models
-          ? 'supported_reasoning_levels: model.supported_reasoning_levels, default_reasoning_level: model.default_reasoning_level'
-          : '...(options.effort ? {reasoning: {effort: options.effort}} : {})'
-      if (source.split(anchor).length !== 2)
-        throw Error('Unexpected ChatGPT DevKit build. Run the pinned Leafset setup again.')
-      return { ...result, source: source.replace(anchor, anchor + ', ' + extra) }
+      let source = String(result.source)
+      const extend = (anchor, extra) => {
+        if (source.split(anchor).length !== 2)
+          throw Error('Unexpected ChatGPT DevKit build. Run the pinned Leafset setup again.')
+        source = source.replace(anchor, anchor + extra)
+      }
+      if (url === models) {
+        extend(
+          'displayName: model.display_name',
+          ', supported_reasoning_levels: model.supported_reasoning_levels, default_reasoning_level: model.default_reasoning_level, context_window: model.context_window, max_context_window: model.max_context_window',
+        )
+      } else {
+        extend(
+          'model: options.model',
+          ', ...(options.effort ? {reasoning: {effort: options.effort}} : {})',
+        )
+        extend('completed = true;', ' options.onUsage?.(event.response?.usage);')
+      }
+      return { ...result, source }
     },
   })
   try {
@@ -48,8 +59,17 @@ export async function planResponse(client, { model, effort }, prompt, signal) {
   if (effort !== undefined && !selected.reasoningEfforts?.includes(effort))
     return { error: 'This model no longer offers that reasoning effort. Refresh models in Settings.' }
   let response
+  let counters = {}
   try {
-    response = await client.streamResponse({ model, effort, signal, ...prompt })
+    response = await client.streamResponse({
+      model,
+      effort,
+      signal,
+      ...prompt,
+      onUsage: (usage) => {
+        counters = tokenUsage('ChatGPT', { usage }, selected)
+      },
+    })
   } catch (error) {
     if (error.code === 'subscription_sharing_usage_limit_exceeded')
       return {
@@ -61,5 +81,5 @@ export async function planResponse(client, { model, effort }, prompt, signal) {
   const { text } = response
   if (!text?.trim())
     return { error: 'ChatGPT finished without returning text. Your source is unchanged.' }
-  return { text, model: selected.displayName }
+  return { text, model: selected.displayName, ...counters }
 }

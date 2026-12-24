@@ -39,6 +39,8 @@ export type Link = {
 }
 export type ModelMetadata = {
   displayName?: string
+  contextWindow?: number
+  inputLimit?: number
   reasoningSupported?: boolean
   reasoningEfforts?: string[]
   defaultReasoningEffort?: string

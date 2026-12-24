@@ -17,14 +17,14 @@ test(
       if (String(url).endsWith('/models'))
         return Response.json({
           models: [
-            { ...listed, display_name: 'Selected', visibility: 'list' },
+            { ...listed, display_name: 'Selected', visibility: 'list', context_window: 8000 },
             { ...listed, slug: 'hidden', display_name: 'Hidden', visibility: 'hide' },
           ],
         })
       assert.equal(String(url), 'https://api.openai.com/v1/responses')
       sent.push(JSON.parse(options.body))
       return new Response(
-        'data: {"type":"response.output_text.delta","delta":"done"}\n\ndata: {"type":"response.completed"}\n\n',
+        'data: {"type":"response.output_text.delta","delta":"done"}\n\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":120,"output_tokens":30,"output_tokens_details":{"reasoning_tokens":17},"private":"discard"}}}\n\n',
         { headers: { 'content-type': 'text/event-stream' } },
       )
     })
@@ -44,6 +44,13 @@ test(
         signal,
       )
       assert.equal(result.text, 'done')
+      assert.deepEqual(result.usage, {
+        input: 120,
+        output: 30,
+        total: 150,
+        reasoning: 17,
+        contextWindow: 8000,
+      })
     }
     assert.deepEqual(sent[0].reasoning, { effort: 'light' })
     assert.equal(Object.hasOwn(sent[1], 'reasoning'), false)

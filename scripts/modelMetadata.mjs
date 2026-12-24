@@ -1,3 +1,5 @@
+import { tokenLimits } from './tokenUsage.mjs'
+
 const isEffort = (value) => typeof value === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(value)
 
 function reasoning(values, preferred, supported) {
@@ -18,7 +20,7 @@ function ollamaLevel(value) {
 export function modelMetadata(provider, model) {
   const name = provider === 'Gemini' ? model.displayName : (model.display_name ?? model.name)
   const displayName = typeof name === 'string' ? name.trim().slice(0, 200) : ''
-  const details = displayName ? { displayName } : {}
+  const details = { ...tokenLimits(model), ...(displayName && { displayName }) }
   if (provider === 'ChatGPT' || provider === 'OpenAI' || provider === 'Compatible') {
     const levels = model.supported_reasoning_levels
     const values = Array.isArray(levels)
