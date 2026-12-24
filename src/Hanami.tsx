@@ -149,6 +149,7 @@ export const Spray = memo(function Spray({
       aria-hidden="true"
       className={'spray spray-' + variant}
       viewBox={small ? '0 0 124 124' : '0 0 480 350'}
+      preserveAspectRatio={variant === 'library' ? 'xMinYMax meet' : undefined}
       fill="none"
     >
       <Artwork id={id} />

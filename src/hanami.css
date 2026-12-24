@@ -56,8 +56,19 @@ svg.spray {
   opacity: 0.84;
   z-index: -1;
 }
-.shelf:has(.project:nth-child(n + 7), .templateGrid) .spray-library {
+.shelf:has(.project:nth-child(n + 7)) .spray-library {
   opacity: 0.2;
+}
+/* Fit the branch into the space left below the templates and their drop target. */
+.shelf.fresh .spray-library {
+  position: static;
+  order: 1;
+  flex: 1 1 0;
+  min-height: 0;
+  align-self: flex-end;
+  margin-right: calc(-1 * var(--shelf-inset));
+  margin-bottom: calc(-1 * var(--shelf-bottom));
+  opacity: 0.68;
 }
 .policy .spray-policy {
   position: fixed;
