@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ArrowLeft, Star } from 'lucide-react'
+import { moonGarden } from './moonGarden'
 import { Brand } from './brand/Brand'
 import './support.css'
 const repo = import.meta.env.VITE_LEAFSET_REPOSITORY
@@ -63,8 +64,25 @@ function Repository() {
   )
 }
 export function Donate({ compact = false }: { compact?: boolean }) {
+  const link = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    if (compact) return
+    const desktop = matchMedia('(min-width: 640px)')
+    let stop: (() => void) | undefined
+    function layout() {
+      stop?.()
+      stop = desktop.matches ? moonGarden(link.current!) : undefined
+    }
+    layout()
+    desktop.addEventListener('change', layout)
+    return () => {
+      stop?.()
+      desktop.removeEventListener('change', layout)
+    }
+  }, [compact])
   return (
     <a
+      ref={link}
       className={'donate' + (compact ? ' compact' : '')}
       aria-label="Donate"
       title="Support Leafset on Buy Me a Coffee"
@@ -72,24 +90,40 @@ export function Donate({ compact = false }: { compact?: boolean }) {
       target="_blank"
       rel="noreferrer"
     >
+      {!compact && (
+        <span className="moonGarden" aria-hidden="true">
+          <canvas width="400" height="88" />
+          <canvas width="320" height="154" />
+        </span>
+      )}
       <svg
-        className="steamCup"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.6"
+        className="blossom"
+        width="22"
+        height="22"
         aria-hidden="true"
+        viewBox="0 0 13 13"
+        shapeRendering="crispEdges"
       >
-        <path d="M3.5 10.5h13v4A5.5 5.5 0 0111 20H9a5.5 5.5 0 01-5.5-5.5zM16.5 11h2a2.8 2.8 0 010 5.6h-2.3M2.5 21h15" />
-        <g>
-          <path d="M7 7.5C9 5.5 5.5 5 7.5 3" />
-          <path d="M11 7C13.5 4.5 9 4 11.5 1.5" />
-          <path d="M14.5 7.5C16.5 5 13 5 15 3" />
-        </g>
+        <path
+          fill="#cc386c"
+          d="M4 0h2v1H4zM7 0h2v1H7zM3 1h1v1H3zM6 1h1v1H6zM9 1h1v1H9zM3 2h1v1H3zM9 2h1v1H9zM1 3h3v1H1zM9 3h3v1H9zM0 4h1v1H0zM12 4h1v1H12zM0 5h1v1H0zM12 5h1v1H12zM1 6h1v1H1zM11 6h1v1H11zM2 7h1v1H2zM10 7h1v1H10zM2 8h1v1H2zM10 8h1v1H10zM1 9h1v1H1zM6 9h1v1H6zM11 9h1v1H11zM1 10h1v1H1zM5 10h1v1H5zM7 10h1v1H7zM11 10h1v1H11zM2 11h1v1H2zM4 11h1v1H4zM8 11h1v1H8zM10 11h1v1H10zM3 12h1v1H3zM9 12h1v1H9z"
+        />
+        <path
+          fill="#ff8aae"
+          d="M4 1h2v1H4zM7 1h2v1H7zM4 2h1v1H4zM4 3h1v1H4zM8 3h1v1H8zM1 4h2v1H1zM5 4h1v1H5zM7 4h1v1H7zM10 4h2v1H10zM1 5h1v1H1zM11 5h1v1H11zM2 6h2v1H2zM9 6h2v1H9zM3 7h1v1H3zM9 7h1v1H9zM3 8h1v1H3zM9 8h1v1H9zM2 9h1v1H2zM5 9h1v1H5zM7 9h1v1H7zM10 9h1v1H10zM2 10h1v1H2zM4 10h1v1H4zM8 10h1v1H8zM10 10h1v1H10zM3 11h1v1H3zM9 11h1v1H9z"
+        />
+        <path
+          fill="#ffc1d8"
+          d="M5 2h4v1H5zM5 3h3v1H5zM3 4h2v1H3zM6 4h1v1H6zM8 4h2v1H8zM2 5h3v1H2zM8 5h3v1H8zM4 7h1v1H4zM8 7h1v1H8zM4 8h1v1H4zM8 8h1v1H8zM3 9h2v1H3zM8 9h2v1H8zM3 10h1v1H3zM9 10h1v1H9z"
+        />
+        <path
+          fill="#ea4a79"
+          d="M5 5h3v1H5zM4 6h1v1H4zM6 6h1v1H6zM8 6h1v1H8zM5 7h1v1H5zM7 7h1v1H7zM5 8h1v1H5zM7 8h1v1H7z"
+        />
+        <path fill="#fff0cd" d="M5 6h1v1H5zM7 6h1v1H7zM6 8h1v1H6z" />
+        <path fill="#ffbd45" d="M6 7h1v1H6z" />
       </svg>
-      {!compact && <span>Donate</span>}
+      {!compact && <span className="donationLabel">Donate</span>}
     </a>
   )
 }
