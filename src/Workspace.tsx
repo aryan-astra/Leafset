@@ -390,6 +390,7 @@ export default function Workspace({
     show('')
   }
   const out = engine.output
+  const editPreview = ref ? undefined : engine.candidate
   const attachButton = (
     <button onClick={add} title="Add files" aria-label="Add files">
       <ArrowUpFromLine />
@@ -741,7 +742,7 @@ export default function Workspace({
             selection={selection}
             attach={add}
             validate={engine.validate}
-            previewing={!!engine.candidate && !ref}
+            previewing={!!editPreview}
             preview={(out) => {
               if (out) reference('')
               engine.preview(out)
@@ -817,9 +818,13 @@ export default function Workspace({
             </button>
             <button
               className="export"
-              title="Export PDF"
+              title={editPreview ? 'Export preview PDF without applying edits' : 'Export PDF'}
               disabled={engine.busy}
-              onClick={() => build(true)}
+              onClick={() =>
+                editPreview
+                  ? download(p.name + ' - preview.pdf', editPreview.pdf, 'application/pdf')
+                  : build(true)
+              }
               aria-label="Export PDF"
             >
               <Download />
