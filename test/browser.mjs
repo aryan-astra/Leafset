@@ -34,10 +34,20 @@ try {
     }
     if (u.pathname === '/api/session')
       return route.fulfill({ json: { sharing: true, status: 'connected' } })
+    if (u.pathname === '/api/models')
+      return route.fulfill({
+        json: {
+          models: [
+            { slug: 'first', displayName: 'Default test model' },
+            { slug: 'second', displayName: 'Selected test model' },
+          ],
+        },
+      })
     if (u.pathname === '/api/edit') {
       calls++
       const q = route.request().postDataJSON()
       assert.equal(q.confirm, true)
+      assert.equal(q.model, 'second')
       assert.equal(q.file, 'main.tex')
       assert.equal(q.target, 'Summer')
       const response = { note: 'Changed one word', edits: [{ before: 'Summer', after: 'Winter' }] }
@@ -114,6 +124,7 @@ try {
     true,
   )
   await page.getByLabel('Message Leafset').fill('Change the season')
+  await page.getByLabel('ChatGPT model').selectOption('second')
   await click('Send message')
   await page.getByRole('checkbox').check()
   await click('Send to ChatGPT')

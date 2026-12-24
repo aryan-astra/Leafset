@@ -855,3 +855,17 @@ kbd {
     gap: 4px;
   }
 }
+.usage {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.composer .modelPicker {
+  max-width: 40%;
+  text-overflow: ellipsis;
+}
+.composer .modelPicker option {
+  display: flex;
+}

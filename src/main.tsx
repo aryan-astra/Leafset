@@ -11,7 +11,16 @@ import { Brand } from './brand/Brand'
 
 const Workspace = lazy(() => import('./Workspace'))
 export type Session = { status: string; sharing: boolean }
-export type Account = { session: Session; connect: () => void; settings: () => void }
+type Model = { slug: string; displayName: string }
+export type Account = {
+  models: Model[]
+  model?: Model
+  select: (slug: string) => void
+  loading: boolean
+  session: Session
+  connect: () => void
+  settings: () => void
+}
 function App() {
   const [screen, set] = useState(sessionStorage.inside ? 'library' : 'welcome')
   const [projects, list] = useState<Project[]>([])
@@ -19,6 +28,37 @@ function App() {
   const [dialog, show] = useState('')
   const [error, fail] = useState('')
   const [session, auth] = useState<Session>({ status: 'disconnected', sharing: false })
+  const [models, catalog] = useState<Model[]>([])
+  const [slug, select] = useState('')
+  const [reloadId, refresh] = useState(0)
+  const [loading, loadingModels] = useState(false)
+  const [catalogError, modelError] = useState('')
+  useEffect(() => {
+    catalog([])
+    modelError('')
+    if (!session.sharing) {
+      select('')
+      loadingModels(false)
+      return
+    }
+    const controller = new AbortController()
+    loadingModels(true)
+    api('models', {}, controller.signal)
+      .then(({ models }) => {
+        if (controller.signal.aborted) return
+        if (!models?.length) throw Error('This account has no available models.')
+        catalog(models)
+        select((old) => (models.some((m: Model) => m.slug === old) ? old : models[0].slug))
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) modelError(e.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) loadingModels(false)
+      })
+    return () => controller.abort()
+  }, [session, reloadId])
+  const model = models.find((m) => m.slug === slug)
   const [waiting, wait] = useState(false)
   const [size, font] = useState(Number(localStorage.fontSize) || 13.5)
   async function reload() {
@@ -58,7 +98,15 @@ function App() {
     }
   }
   const settings = () => show('Settings')
-  const account = { session, settings, connect: () => show('Connect ChatGPT') }
+  const account = {
+    models,
+    model,
+    select,
+    loading,
+    session,
+    settings,
+    connect: () => show('Connect ChatGPT'),
+  }
   const connected = session.status === 'connected'
   return (
     <div className="app" style={{ '--code-size': size + 'px' } as React.CSSProperties}>
@@ -160,6 +208,36 @@ function App() {
                     : 'Signed in without plan access'
                   : 'Working locally on this device'}
               </p>
+              {session.sharing && (
+                <>
+                  <label>
+                    ChatGPT model
+                    <select
+                      aria-label="ChatGPT model"
+                      value={slug}
+                      disabled={!models.length}
+                      onChange={(e) => select(e.target.value)}
+                    >
+                      {!models.length && (
+                        <option>{loading ? 'Loading models…' : 'Models unavailable'}</option>
+                      )}
+                      {models.map((m) => (
+                        <option key={m.slug} value={m.slug}>
+                          {m.displayName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {catalogError && <small role="alert">{catalogError}</small>}
+                  <button className="outline" disabled={loading} onClick={() => refresh((n) => n + 1)}>
+                    Refresh models
+                  </button>
+                  <small>
+                    Check your plan and Leafset limits in ChatGPT. Exact totals aren’t shared with
+                    Leafset.
+                  </small>
+                </>
+              )}
               {!session.sharing && (
                 <button className="outline" onClick={account.connect}>
                   Connect ChatGPT

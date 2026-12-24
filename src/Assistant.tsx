@@ -8,6 +8,8 @@ import type { EditorView } from '@codemirror/view'
 import { diagnostic, type Output } from './compile'
 
 type Request = {
+  model: string
+  display: string
   source: string
   from: number
   to: number
@@ -77,6 +79,10 @@ export function Assistant({
       account.connect()
       return
     }
+    if (!account.model) {
+      account.settings()
+      return
+    }
     const src = textOf(p.files, file)
     const selection = view.current?.state.selection.main
     // CodeMirror counts one character per line break, even in Windows source files.
@@ -98,6 +104,8 @@ export function Assistant({
       return
     }
     confirm({
+      model: account.model.slug,
+      display: account.model.displayName,
       base: p,
       source: src,
       file,
@@ -162,7 +170,7 @@ export function Assistant({
         status(round ? 'Repairing the proposal…' : 'Reviewing your request…')
         const { text } = await api(
           'edit',
-          { file: j.file, request, target: j.target, context: j.context, confirm: true },
+          { model: j.model, file: j.file, request, target: j.target, context: j.context, confirm: true },
           signal,
         )
         ensure(j, signal)
@@ -323,13 +331,33 @@ export function Assistant({
             </>
           ) : (
             <>
-              <button
-                className="provider"
-                title={account.session.sharing ? 'ChatGPT settings' : 'Connect ChatGPT'}
-                onClick={account.session.sharing ? account.settings : account.connect}
-              >
-                {account.session.sharing ? 'ChatGPT' : 'Connect ChatGPT'}
-              </button>
+              {account.session.sharing && account.model ? (
+                <select
+                  className="modelPicker"
+                  aria-label="ChatGPT model"
+                  value={account.model.slug}
+                  disabled={!!working}
+                  onChange={(e) => account.select(e.target.value)}
+                >
+                  {account.models.map((m) => (
+                    <option key={m.slug} value={m.slug}>
+                      {m.displayName}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <button
+                  className="provider"
+                  disabled={account.loading}
+                  onClick={account.session.sharing ? account.settings : account.connect}
+                >
+                  {account.loading
+                    ? 'Loading…'
+                    : account.session.sharing
+                      ? 'Choose model'
+                      : 'Connect ChatGPT'}
+                </button>
+              )}
               <button
                 className="send primary"
                 aria-label="Send message"
@@ -342,10 +370,18 @@ export function Assistant({
           )}
         </div>
       </div>
+      {account.session.sharing && (
+        <div className="usage">
+          Using ChatGPT plan{' '}
+          <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
+            Manage usage ↗
+          </a>
+        </div>
+      )}
       {job && (
         <Modal title="Review what you share" close={() => confirm(undefined)}>
           <p>
-            {mode} · {job.file} · {job.target.length.toLocaleString()} characters
+            {job.display} · {mode} · {job.file} · {job.target.length.toLocaleString()} characters
           </p>
           <p>
             {mode === 'Autopilot'

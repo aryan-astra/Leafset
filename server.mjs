@@ -89,6 +89,16 @@ async function api(route, data, signal) {
         : await client.getSession()
     return { status: state.status, sharing: state.sharing }
   }
+  if (route === 'models') {
+    const state = await client.getSession()
+    if (!state.sharing || state.status !== 'connected') return { models: [] }
+    return {
+      models: (await client.listModels({ signal })).map(({ slug, displayName }) => ({
+        slug,
+        displayName,
+      })),
+    }
+  }
   if (route !== 'edit' || !data?.target || !data?.request || data.confirm !== true)
     throw Error('Invalid request')
   if (busy) return { error: 'Finish the current edit before starting another.' }
@@ -96,7 +106,11 @@ async function api(route, data, signal) {
   try {
     const models = await client.listModels({ signal })
     if (!models.length) return { error: 'No models were offered for this ChatGPT plan.' }
-    const model = models.find((m) => m.slug.includes('mini')) || models[0]
+    const model = models.find((m) => m.slug === data.model)
+    if (!model)
+      return {
+        error: 'This model is no longer available. Refresh models in Settings and choose another.',
+      }
     const response = await client.streamResponse({
       model: model.slug,
       signal,
