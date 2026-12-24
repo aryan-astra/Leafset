@@ -1,3 +1,21 @@
+// Bound both incoming queries and catalog responses, including chunked transfers.
+export async function readLimitedText(message, limit) {
+  if (!message.body || Number(message.headers.get('content-length')) > limit) throw Error()
+  const reader = message.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    limit -= value.byteLength
+    if (limit < 0) {
+      await reader.cancel()
+      throw Error()
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
 let nextSearch = 0
 export async function literature({ query, provider }, signal) {
   if (
@@ -6,8 +24,9 @@ export async function literature({ query, provider }, signal) {
     query.length > 180 ||
     !['arXiv', 'Crossref'].includes(provider)
   )
-    return { error: 'Check the search terms.' }
-  if (Date.now() < nextSearch) return { error: 'Wait a few seconds before searching again.' }
+    return { status: 400, error: 'Check the search terms.' }
+  if (Date.now() < nextSearch)
+    return { status: 429, error: 'Wait a few seconds before searching again.' }
   nextSearch = Date.now() + 3100
   const isArxiv = provider === 'arXiv'
   const url = new URL(isArxiv ? 'https://export.arxiv.org/api/query' : 'https://api.crossref.org/works')
@@ -18,26 +37,28 @@ export async function literature({ query, provider }, signal) {
   url.searchParams.set(isArxiv ? 'max_results' : 'rows', '6')
   if (!isArxiv) url.searchParams.set('select', 'title,author,issued,DOI')
   try {
+    const timeout = AbortSignal.timeout(15000)
     const response = await fetch(url, {
       redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-      headers: { 'User-Agent': 'Leafset/0.1 (local bibliography search)' },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      headers: { 'User-Agent': 'Leafset/0.1 (bibliography search)' },
     })
     if (!response.ok) throw Error()
-    const body = await response.text()
-    if (body.length > 1500000) throw Error()
+    const body = await readLimitedText(response, 1500000)
     if (isArxiv) return { xml: body }
     return {
-      articles: JSON.parse(body).message.items.map((a) => ({
-        title: a.title?.[0] || '',
-        id: a.DOI || '',
-        year: String(a.issued?.['date-parts']?.[0]?.[0] || ''),
-        authors: (a.author || [])
-          .map((n) => n.name || [n.given, n.family].filter(Boolean).join(' '))
-          .filter(Boolean),
-      })),
+      articles: JSON.parse(body)
+        .message.items.slice(0, 6)
+        .map((a) => ({
+          title: a.title?.[0] || '',
+          id: a.DOI || '',
+          year: String(a.issued?.['date-parts']?.[0]?.[0] || ''),
+          authors: (a.author || [])
+            .map((n) => n.name || [n.given, n.family].filter(Boolean).join(' '))
+            .filter(Boolean),
+        })),
     }
   } catch {
-    return { error: provider + ' is unavailable or rate limited. Try the other catalog.' }
+    return { status: 502, error: provider + ' is unavailable or rate limited. Try the other catalog.' }
   }
 }

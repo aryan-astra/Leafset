@@ -7,15 +7,19 @@ import { indexFiles, type Files } from './project'
 
 type Article = { title: string; authors: string[]; year: string; id: string; arxiv?: boolean }
 function arxiv(text: string) {
+  if (/<!DOCTYPE/i.test(text)) throw Error('Invalid arXiv response.')
   const doc = new DOMParser().parseFromString(text, 'application/xml')
-  if (doc.querySelector('parsererror')) throw Error('Invalid arXiv response.')
-  return Array.from(doc.querySelectorAll('entry')).map((entry) => ({
-    title: entry.querySelector('title')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-    authors: Array.from(entry.querySelectorAll('author name'), (n) => n.textContent || ''),
-    year: entry.querySelector('published')?.textContent?.slice(0, 4) || '',
-    id: entry.querySelector('id')?.textContent?.split('/abs/')[1] || '',
-    arxiv: true,
-  }))
+  if (doc.documentElement.localName !== 'feed' || doc.querySelector('parsererror'))
+    throw Error('Invalid arXiv response.')
+  return Array.from(doc.querySelectorAll('entry'))
+    .slice(0, 6)
+    .map((entry) => ({
+      title: entry.querySelector('title')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      authors: Array.from(entry.querySelectorAll('author name'), (n) => n.textContent || ''),
+      year: entry.querySelector('published')?.textContent?.slice(0, 4) || '',
+      id: entry.querySelector('id')?.textContent?.split('/abs/')[1] || '',
+      arxiv: true,
+    }))
 }
 const example: Article = {
   title: 'Attention Is All You Need',
@@ -63,25 +67,7 @@ type SearchProps = {
   seed: string
   save: (path: string, bib: string) => void
 }
-export function Literature(props: SearchProps) {
-  if (hosted)
-    return (
-      <div className="connectStack">
-        <p>Find references in a catalog, then add the BibTeX to a .bib file in your project.</p>
-        <div className="row">
-          <a href="https://search.crossref.org/" target="_blank" rel="noreferrer">
-            Search Crossref <ExternalLink />
-          </a>
-          <a href="https://arxiv.org/search/" target="_blank" rel="noreferrer">
-            Search arXiv <ExternalLink />
-          </a>
-        </div>
-      </div>
-    )
-  return <CatalogSearch {...props} />
-}
-
-function CatalogSearch({ files, seed, save }: SearchProps) {
+export function Literature({ files, seed, save }: SearchProps) {
   const [query, set] = useState(seed.slice(0, 180))
   const [provider, choose] = useState('Crossref')
   const [articles, list] = useState<Article[]>(demo ? [example] : [])
@@ -104,9 +90,13 @@ function CatalogSearch({ files, seed, save }: SearchProps) {
       const rows: Article[] = result.xml ? arxiv(result.xml) : result.articles
       const valid = rows.filter(
         (a) =>
-          a.title &&
+          typeof a.title === 'string' &&
+          a.title.trim() &&
+          Array.isArray(a.authors) &&
           a.authors.length &&
+          a.authors.every((name) => typeof name === 'string' && name.trim()) &&
           /^\d{4}$/.test(a.year) &&
+          typeof a.id === 'string' &&
           (a.arxiv ? /^[\w.-]+(?:\/\d+)?$/ : /^10\.\d+\/[-A-Z0-9._();:/]+$/i).test(a.id),
       )
       list(valid)
@@ -144,6 +134,7 @@ function CatalogSearch({ files, seed, save }: SearchProps) {
             onChange={(e) => {
               choose(e.target.value)
               list([])
+              say('')
             }}
           >
             {demo ? (
@@ -163,10 +154,22 @@ function CatalogSearch({ files, seed, save }: SearchProps) {
         <small>
           {demo
             ? 'Preview uses one offline example.'
-            : 'Only your search terms go to ' + provider + ' when you press Search.'}
+            : hosted
+              ? 'Search sends your query through Leafset to ' + provider + '.'
+              : 'Only your search terms go to ' + provider + ' when you press Search.'}
         </small>
       </form>
       {message && <p role="status">{message}</p>}
+      {message && !articles.length && (
+        <div className="row">
+          <a href="https://search.crossref.org/" target="_blank" rel="noreferrer">
+            Search Crossref <ExternalLink />
+          </a>
+          <a href="https://arxiv.org/search/" target="_blank" rel="noreferrer">
+            Search arXiv <ExternalLink />
+          </a>
+        </div>
+      )}
       {!!articles.length && (
         <label>
           Save bibliography entries to
