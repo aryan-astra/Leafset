@@ -119,13 +119,21 @@ export function displaceGas(
   radius: number,
   weight: number,
   center: { x: number; y: number },
-  orbit: { x: number; y: number; cos: number; sinX: number; sinY: number },
+  orbit?: { x: number; y: number; cos: number; sinX: number; sinY: number },
 ) {
   const { width, height, data } = source
+  // Nova plumes expand in their own frame with a transparent margin for bent filaments.
+  const transform = orbit ?? {
+    x: center.x - (patch.width - width) / 2,
+    y: center.y - (patch.height - height) / 2,
+    cos: 1,
+    sinX: 0,
+    sinY: 0,
+  }
   const stride = width * 4
   const pixels = patch.data
   const invRadius2 = 1 / (radius * radius)
-  const border = (radius + 1) ** 2 * invRadius2
+  const border = orbit ? (radius + 1) ** 2 * invRadius2 : Infinity
   for (let j = 0; j < patch.height; j++) {
     const dy = j + 0.5 - center.y
     for (let i = 0; i < patch.width; i++) {
@@ -136,8 +144,8 @@ export function displaceGas(
       const f = Math.max(0, 1 - t)
       const bend = 0.68 * weight * f * f * f
       const scale = 1 - bend * f
-      const x = orbit.x + (dx * orbit.cos + dy * orbit.sinX) * scale - 0.5
-      const y = orbit.y + (dy * orbit.cos - dx * orbit.sinY) * scale - 0.5
+      const x = transform.x + (dx * transform.cos + dy * transform.sinX) * scale - 0.5
+      const y = transform.y + (dy * transform.cos - dx * transform.sinY) * scale - 0.5
       const out = 4 * (j * patch.width + i)
       if (x < 0 || x >= width - 1 || y < 0 || y >= height - 1) {
         pixels[out + 3] = 0
@@ -152,13 +160,12 @@ export function displaceGas(
       const u = x - a,
         v = y - b
       const base = b * stride + a * 4
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 4; k++) {
         const p = base + k
         const top = mix(data[p], data[p + 4], u)
         const bottom = mix(data[p + stride], data[p + stride + 4], u)
-        pixels[out + k] = light * mix(top, bottom, v)
+        pixels[out + k] = (k === 3 ? 1 : light) * mix(top, bottom, v)
       }
-      pixels[out + 3] = 255
     }
   }
 }

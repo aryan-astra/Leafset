@@ -209,12 +209,12 @@ function render(
       next = seconds + 3.9 + embers() * 2.1
     }
     for (let i = bursts.length - 1; i >= 0; i--) {
-      if (!bursts[i].paint(dust, seconds)) bursts.splice(i, 1)
+      if (!bursts[i].paint(dust, seconds, pointer)) bursts.splice(i, 1)
     }
     if (seconds) {
       const now = performance.now() / 1000
       for (let i = clicks.length - 1; i >= 0; i--) {
-        if (!clicks[i].paint(dust, now)) clicks.splice(i, 1)
+        if (!clicks[i].paint(dust, now, pointer)) clicks.splice(i, 1)
       }
     }
   }
@@ -231,7 +231,10 @@ function push(x: number, y: number, radius: number, weight: number) {
 // A short blue-white peak and a much slower, asymmetric envelope of cooling dust.
 // The plume is synthesized once per event. Its fragments expand and fade together.
 class Nova {
-  plume = document.createElement('canvas')
+  private plume = document.createElement('canvas')
+  private pixels: ImageData
+  private bent?: { surface: CanvasRenderingContext2D; patch: ImageData }
+  private movedAt?: number
   private lifetime: number
   private tilt: number
   private asymmetry: number
@@ -271,9 +274,34 @@ class Nova {
       pixels.data[i * 4 + 2] = 255 - warm * 127
       pixels.data[i * 4 + 3] = Math.min(175, (edge * 140 + 35) * brightness)
     }
+    this.pixels = pixels
     ctx.putImageData(pixels, 0, 0)
   }
-  paint(ctx: CanvasRenderingContext2D, seconds: number) {
+  move(x: number, y: number, now: number) {
+    if (this.movedAt === undefined && Math.hypot(x - this.x, y - this.y) > 2) this.movedAt = now
+  }
+  private bend(dx: number, dy: number, reach: number, width: number, strength: number) {
+    if (!this.bent) {
+      const canvas = document.createElement('canvas')
+      const size = this.pixels.width + 2 * Math.ceil(this.pixels.width * 0.24)
+      canvas.width = canvas.height = size
+      const surface = canvas.getContext('2d')!
+      this.bent = { surface, patch: surface.createImageData(size, size) }
+    }
+    const { surface, patch } = this.bent
+    // Map the cursor into the rotating, flattened shell before displacing its gas.
+    const cos = Math.cos(this.tilt),
+      sin = Math.sin(this.tilt)
+    const unit = this.pixels.width / (2 * width)
+    const center = {
+      x: patch.width / 2 + (dx * cos + dy * sin) * unit,
+      y: patch.height / 2 + ((dy * cos - dx * sin) * unit) / (1 - this.asymmetry),
+    }
+    displaceGas(this.pixels, patch, reach * unit, strength, center)
+    surface.putImageData(patch, 0, 0)
+    return surface.canvas
+  }
+  paint(ctx: CanvasRenderingContext2D, seconds: number, pointer: Pointer) {
     const age = seconds - this.born
     const click = this.kind === 'click'
     const big = this.kind === 'major'
@@ -291,16 +319,27 @@ class Nova {
       fade(age / (click ? 0.27 : 0.58)) *
       (1 - fade((t - 0.12) / 0.88)) *
       (click ? 0.84 : big ? 0.74 : 0.5)
-    if (click) {
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.rotate(this.tilt)
-      ctx.scale(1, 1 - this.asymmetry)
-      ctx.drawImage(this.plume, -width, -width, width * 2, width * 2)
-      ctx.restore()
-    } else {
-      ctx.drawImage(this.plume, x - width, y - width, width * 2, width * 2)
+    // Keep ignition anchored. A click at rest should never repel its own flash.
+    const dx = pointer.x - x,
+      dy = pointer.y - y
+    const reach = Math.min(112, width * 2.6)
+    const moved = click ? (this.movedAt === undefined ? 0 : fade((seconds - this.movedAt) / 0.14)) : 1
+    const strength = pointer.weight * moved * fade((age - ignition) / (click ? 0.32 : 0.56))
+    let shell = this.plume
+    let glowShift = 0
+    if (strength > 0.004 && dx * dx + dy * dy < (reach + width) ** 2) {
+      shell = this.bend(dx, dy, reach, width, strength)
+      const falloff = Math.max(0, 1 - (dx * dx + dy * dy) / (reach * reach))
+      glowShift = 0.68 * strength * falloff ** 4
     }
+    const extent = (width * shell.width) / this.pixels.width
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(this.tilt)
+    ctx.scale(1, 1 - this.asymmetry)
+    ctx.drawImage(shell, -extent, -extent, extent * 2, extent * 2)
+    ctx.restore()
+    ctx.translate(-dx * glowShift, -dy * glowShift)
     const glowSize = this.radius * (0.26 + 0.72 * peak)
     const glow = ctx.createRadialGradient(x, y, 0, x, y, glowSize)
     glow.addColorStop(0, '#fff')
@@ -396,6 +435,8 @@ export function Sky() {
       const box = root.getBoundingClientRect()
       target.x = e.clientX - box.left
       target.y = e.clientY - box.top
+      const now = performance.now() / 1000
+      for (const nova of clicks) nova.move(target.x, target.y, now)
       if (!pointer.weight) {
         pointer.x = target.x
         pointer.y = target.y
