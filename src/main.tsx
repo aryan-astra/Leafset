@@ -168,7 +168,6 @@ function App() {
   const [preferred, prefer] = useState('')
   const connections = (provider = '', current?: Project) => {
     if (current) capture(current)
-    update((items) => items.filter((item) => item.expires > Date.now()))
     prefer(provider)
     show('AI connections')
   }
