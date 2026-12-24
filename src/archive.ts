@@ -13,6 +13,17 @@ export function pack(files: Files) {
     { level: 5 },
   )
 }
+// One ordinary source ZIP per project. A numbered prefix disambiguates
+// same-name projects even on case-insensitive filesystems.
+export function packProjects(projects: { name: string; files: Files }[]) {
+  const entries = projects.map(({ name, files }, i) => {
+    const label = Array.from(name.replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '-'))
+      .slice(0, 56)
+      .join('')
+    return [String(i + 1).padStart(2, '0') + ' - ' + label + '.zip', pack(files)]
+  })
+  return zipSync(Object.fromEntries(entries), { level: 0 })
+}
 export function unpack(bytes: Uint8Array) {
   let count = 0,
     total = 0

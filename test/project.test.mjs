@@ -2,8 +2,8 @@ import { checkProse } from '../src/changes.ts'
 import { classify, writingRequest, packagePrompt } from '../src/routing.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { strToU8, zipSync } from 'fflate'
-import { decode, pack, unpack, flattenRoot } from '../src/archive.ts'
+import { strToU8, zipSync, unzipSync } from 'fflate'
+import { decode, pack, packProjects, unpack, flattenRoot } from '../src/archive.ts'
 import { sameSources, indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
 import { passages, parseReview, apply, caution, checkReferences, contextFor } from '../src/changes.ts'
 
@@ -192,4 +192,15 @@ test('voice revisions protect equations, numbers, paragraphs and citations', () 
     ['\n\n', ' '],
   ])
     assert.throws(() => checkProse(original, original.replace(from, to)))
+})
+test('batch ZIP contains separate importable archives for identically named projects', () => {
+  const files = { 'main.tex': 'Δ', 'figures/view.png': new Uint8Array([0, 255]) }
+  const a = { name: '../draft:31', files }
+  const b = { name: a.name, files: { 'resume.tex': 'resume' } }
+  const entries = unzipSync(packProjects([a, b]))
+  const names = Object.keys(entries)
+  assert.equal(names.length, 2)
+  assert.ok(names.every((name) => !/[\\/:]/.test(name) && name.endsWith('.zip')))
+  assert.deepEqual(unpack(entries[names[0]]), a.files)
+  assert.deepEqual(unpack(entries[names[1]]), b.files)
 })
