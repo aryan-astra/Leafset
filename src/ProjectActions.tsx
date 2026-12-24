@@ -218,7 +218,7 @@ export function useProjectActions(options: Options) {
     if (plan && !job.current) finish(plan, 'Discarded · ' + actionLabel(plan.action))
   }
   const review = plan && (
-    <Modal title="Review workspace action" close={discard}>
+    <Modal title="Review action" close={discard}>
       <div className="actionReview">
         <small>
           {plan.origin === 'mcp'

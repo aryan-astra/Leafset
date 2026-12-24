@@ -15,7 +15,7 @@ const send = async (input) => {
   await page.getByLabel('Message Leafset').fill(input)
   await click('Send message')
 }
-const review = page.getByRole('dialog', { name: 'Review workspace action' })
+const review = page.getByRole('dialog', { name: 'Review action' })
 const closed = () => review.waitFor({ state: 'hidden', timeout: 85000 })
 let proposal
 async function request(q, action) {
@@ -129,6 +129,11 @@ try {
   await send('Create 10 PDFs')
   await review.waitFor()
   assert.ok(await review.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  assert.ok(
+    await review
+      .locator('h2')
+      .evaluate((el) => el.clientHeight <= parseFloat(getComputedStyle(el).fontSize) * 1.6),
+  )
   if (process.env.LEAFSET_SHOTS) await page.screenshot({ path: '.cache/action-phone.png' })
   await click('Discard')
   await send('Zoom to 140%')
