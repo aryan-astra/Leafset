@@ -122,6 +122,13 @@ export function classify(question: string, chat: boolean): Task {
     return 'Illustration'
   return chat ? 'Chat' : 'Edit'
 }
+// In document chat, only a direct editing instruction should replace a PDF
+// excerpt with the editable source in the outgoing review. Questions stay Q&A.
+export function requestsEdit(question: string) {
+  return /^(?:(?:please|(?:can|could|would) you)\s+)*(?:edit|revise|rewrite|replace|reword|shorten|expand|tighten|update|fix|correct|proofread|improve|polish|insert|append|remove|change|format|reformat|humanize|humanise|add|write|translate|rephrase|make (?:this|it|the))\b/i.test(
+    question.trim(),
+  )
+}
 export function writingRequest(question: string) {
   if (!/\b(humani[sz]e|sound more natural|natural voice|more naturally)\b/i.test(question))
     return question

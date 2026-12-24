@@ -49,6 +49,16 @@ try {
       sent.push(route.request().postDataJSON())
       return json({ text: JSON.stringify({ note: 'Proposal', edits: [], action: proposal }) })
     }
+    if (url.pathname === '/api/edit') {
+      const body = route.request().postDataJSON()
+      sent.push(body)
+      return json({
+        text: JSON.stringify({
+          note: 'Revised the opening.',
+          edits: [{ before: 'Start writing here.', after: 'A revised introduction.' }],
+        }),
+      })
+    }
     if (url.pathname.startsWith('/api/')) {
       errors.push(url.pathname)
       return route.abort()
@@ -85,6 +95,16 @@ try {
   assert.equal(copies.length, 10)
   assert.ok(copies.every((pdf) => Buffer.compare(pdf, copies[0]) === 0))
   assert.equal(sent.length, 0)
+  await send('Rewrite the opening sentence.')
+  await page.locator('dialog input[type=checkbox]').check()
+  await click('Send to ChatGPT')
+  await page.locator('.proposal ins', { hasText: 'A revised introduction.' }).waitFor({ timeout: 85000 })
+  const edit = sent.pop()
+  assert.equal(edit.file, 'main.tex')
+  assert.match(edit.target, /\\begin\{document\}/)
+  assert.match(edit.target, /Start writing here/)
+  await click('Reject')
+  await click('Toggle conversation')
   await page.getByLabel('Chat context').selectOption('Project')
   const file = 'main.tex',
     before = 'Start writing here.'

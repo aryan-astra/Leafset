@@ -727,6 +727,7 @@ export default function Workspace({
               switchPanel('Source')
             }}
             pdf={bytes instanceof Uint8Array ? bytes : undefined}
+            referencePdf={!!ref}
             pdfName={ref || p.main.replace(/\.tex$/i, '.pdf')}
             insert={(s) => {
               chat.expand(false)

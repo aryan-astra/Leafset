@@ -14,6 +14,7 @@ import {
 import { AlignLeft, Radical, Feather, ArrowUpRight, MessagesSquare } from 'lucide-react'
 import {
   classify,
+  requestsEdit,
   connectionLabel,
   linkModelName,
   isLocalProvider,
@@ -78,6 +79,7 @@ type Props = {
   controls: ProjectActions
   editSource: () => void
   pdf?: Uint8Array
+  referencePdf: boolean
   pdfName: string
   chatting: boolean
   insert: (s: string) => void
@@ -98,6 +100,7 @@ export function Assistant({
   controls,
   editSource,
   pdf,
+  referencePdf,
   pdfName,
   chatting,
   chat,
@@ -118,20 +121,25 @@ export function Assistant({
   const [scope, setScope] = useState('Document')
   const [reading, preparing] = useState(false)
   const pending = chat.current.pending
-  const pdfMode = chatting && !!pdf && scope === 'Document'
-  const projectMode = chatting && scope === 'Project'
-  const sourceMode = !chatting || projectMode || scope === 'Source' || (scope === 'Document' && !pdf)
-  const [mode, choose] = useState('Assisted')
+  const [sourceModeChoice, choose] = useState('Assisted')
+  const mode = chatting ? 'Assisted' : sourceModeChoice
   const {
     ask,
     current: { draft: question },
   } = chat
   const task = classify(question, chatting),
     route = account.rules[task]
+  const editing =
+    !chatting ||
+    scope === 'Edit' ||
+    ((scope === 'Source' || (scope === 'Document' && !referencePdf)) && requestsEdit(question))
+  const pdfMode = !editing && !!pdf && scope === 'Document'
+  const projectMode = chatting && scope === 'Project'
+  const sourceMode = editing || projectMode || scope === 'Source' || (scope === 'Document' && !pdf)
   const link = account.links.find((l) => route === 'Key:' + l.provider)
   const keyed = route.startsWith('Key:')
   const command = localCommand(question)
-  const workspace = chatting && scope !== 'General'
+  const workspace = !editing && scope !== 'General'
   const effort = link?.effort ?? (route === 'Connected' ? account.effort : undefined)
   const [note, reply] = useState('')
   const [proposal, review] = useState<Proposal>()
@@ -244,7 +252,7 @@ export function Assistant({
           from: 0,
           to: 0,
           target: passages(result.text, question),
-          request: chatting ? question : writingRequest(question),
+          request: question,
           context: { conversation: chat.recent, workspace: workspace ? controls.state() : undefined },
         })
       } catch (e) {
@@ -267,8 +275,8 @@ export function Assistant({
     const from = selection && !selection.empty ? offset(selection.from) : 0,
       to = selection && !selection.empty ? offset(selection.to) : src.length
     const original = src.slice(from, to)
-    const target = chatting ? passages(original, question) : original
-    if (!chatting && !target.trim()) {
+    const target = editing ? original : passages(original, question)
+    if (editing && !target.trim()) {
       reply('Open a non-empty text file and describe your edit.')
       return
     }
@@ -285,8 +293,8 @@ export function Assistant({
       delete context.outline
     }
     confirm({
-      readOnly: chatting,
-      proseOnly: !chatting && writingRequest(question) !== question,
+      readOnly: !editing,
+      proseOnly: editing && writingRequest(question) !== question,
       partial: target !== original,
       route,
       credential: link?.credential,
@@ -306,7 +314,7 @@ export function Assistant({
       from,
       to,
       target,
-      request: chatting ? question : writingRequest(question),
+      request: editing ? writingRequest(question) : question,
       context,
     })
     allow(false)
@@ -461,7 +469,8 @@ export function Assistant({
           reply(protectedEdit ? 'Check numbers, math, commands or citations before applying.' : '')
         }
         chat.append({ file: j.file, request: j.request, answer: result.note })
-        chat.expand(false)
+        if (chatting) editSource()
+        else chat.expand(false)
         break
       }
     })
@@ -631,6 +640,7 @@ export function Assistant({
         </Modal>
       )}
       <div className="composer">
+        {chatting && editing && !command && <small>Review changes to {file}</small>}
         {sourceMode && !projectMode && selection > 0 && <small>{selection} characters selected</small>}
         <textarea
           ref={prompt}
@@ -661,7 +671,7 @@ export function Assistant({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              if (!working && !proposal && (!busy || chatting)) void start()
+              if (!working && !proposal && (!busy || !editing)) void start()
             }
           }}
         />
@@ -687,11 +697,12 @@ export function Assistant({
               aria-label="Chat context"
               title="Choose what to ask about"
               value={scope}
-              disabled={reading || !!pending}
+              disabled={reading || !!pending || !!working || !!proposal}
               onChange={(e) => setScope(e.target.value)}
             >
               <option value="Document">{pdf ? 'PDF' : 'Document'}</option>
               {pdf && <option value="Source">Source</option>}
+              <option value="Edit">Edit source</option>
               <option value="Project">Project</option>
               <option value="General">General</option>
             </select>
@@ -748,7 +759,7 @@ export function Assistant({
                 className="send primary"
                 aria-label="Send message"
                 onClick={start}
-                disabled={reading || (!chatting && busy) || !!proposal || !question.trim()}
+                disabled={reading || (editing && busy) || !!proposal || !question.trim()}
               >
                 <ArrowUp />
               </button>
