@@ -154,7 +154,7 @@ function App() {
         <Library projects={projects} reload={reload} account={account} open={open} home={home} />
       ) : (
         <main className="welcome screen">
-          <Sky busy={waiting} />
+          <Sky />
           <Brand write />
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>

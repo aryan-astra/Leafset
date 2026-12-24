@@ -145,9 +145,6 @@
   overflow: hidden;
   margin-bottom: 16px;
 }
-.vista .sky {
-  mask-image: linear-gradient(90deg, transparent 18%, #000 60%);
-}
 .vista p {
   margin-top: 6px;
   font-size: 13px;
@@ -538,9 +535,6 @@ dialog .specimen {
     font-size: 12px;
     margin-top: 7px;
   }
-  .vista .sky {
-    mask-image: linear-gradient(to right, transparent 45%, black);
-  }
   .shelf,
   .shelf.fresh {
     padding: 16px 20px 0;
@@ -652,10 +646,6 @@ dialog .specimen {
   }
   .switch button {
     padding: 6px;
-  }
-  .vista .sky {
-    opacity: 0.6;
-    mask-image: linear-gradient(to right, transparent 60%, black);
   }
   .vista {
     min-height: 96px;

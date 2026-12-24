@@ -1,6 +1,5 @@
 import { AccountButton, RailHandle } from './Navigation'
 import type { Account } from './main'
-import { Sky } from './Sky'
 import { Paper } from './Paper'
 import { Actions } from './Actions'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
@@ -307,7 +306,6 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
         {showcase ? (
           <div className="empty">
             <div className="shelfTitle vista">
-              <Sky banner />
               <h1>{first ? 'Start your first project' : 'Templates'}</h1>
               <p>Choose a starting point or import your own files.</p>
             </div>
