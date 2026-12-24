@@ -65,106 +65,76 @@
 }
 .donate,
 .welcomeLinks nav .donate {
+  display: inline-flex;
   position: relative;
   isolation: isolate;
-  color: #60213f;
-  border-radius: 14px;
-  min-height: 36px;
-  padding: 0 12px;
-  background: linear-gradient(#ffe4ef, #ffedf4 55%, #ffcade);
-  box-shadow:
-    inset 0 0 0 1px #ffcbdf45,
-    0 2px 14px #fa639926;
-  font-weight: 650;
-  font-size: 13px;
+  align-items: center;
   justify-content: center;
+  width: 158px;
+  height: 38px;
+  border-radius: 100px;
+  background: #0b0c16;
+  color: #fcfaff;
+  letter-spacing: -0.02em;
+  font-weight: 590;
+  font-size: 14px;
+  box-shadow: 0 2px 17px #525aa423;
   transition:
     transform 0.25s var(--ease),
     box-shadow 0.3s;
-}
-.moonGarden {
-  display: none;
-}
-.donate .blossom,
-.panes aside .donate .blossom {
-  width: 19px;
-  height: 19px;
-  transition: transform 0.42s var(--ease);
 }
 .donate::before {
   content: '';
   position: absolute;
   inset: -4px 0;
 }
-.donate:is(:hover, :focus-visible) {
-  box-shadow: 0 3px 21px #c474db60;
+.donate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px #d1d9ff42,
+    inset 0 1px #fff2;
+  pointer-events: none;
 }
-@media (min-width: 640px) {
+.donate:is(:hover, :focus-visible) {
+  box-shadow: 0 2px 21px #8eabff47;
+}
+.donationSky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.donationLabel {
+  position: relative;
+  text-shadow: 0 1px 4px #010217;
+}
+@media (max-width: 639px) {
   .welcomeLinks nav .donate {
-    width: 184px;
-    height: 38px;
-    border-radius: 99px;
-    background: linear-gradient(#211a3b, #503055);
-    color: #fff6fc;
-    font-size: 14px;
-    font-weight: 585;
-    letter-spacing: -0.02em;
-    text-shadow: 0 1px 4px #1a0a39;
+    width: auto;
+    height: 34px;
+    min-width: 90px;
+    gap: 4px;
+    padding: 0 11px 0 4px;
+    background: #131321;
   }
-  .moonGarden {
-    position: absolute;
-    inset: 0;
-    display: block;
-    pointer-events: none;
-  }
-  .moonGarden canvas:first-child {
-    width: 100%;
-    height: 100%;
-    border-radius: 99px;
-  }
-  .moonGarden canvas:last-child {
-    position: absolute;
-    width: 160%;
-    height: 350%;
-    left: -30%;
-    top: -125%;
-  }
-  .welcomeLinks nav .donate::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow:
-      inset 0 0 0 1px #ffc3e554,
-      inset 0 2px #fff2;
-  }
-  .welcomeLinks .blossom {
-    display: none;
-  }
-  .donationLabel {
+  .welcomeLinks .donationSky {
     position: relative;
+    width: 27px;
+    height: 27px;
+    mix-blend-mode: screen;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .donate:is(:hover, :focus-visible) {
     transform: translateY(-1px);
   }
-  .donate:is(:hover, :focus-visible) .blossom {
-    transform: rotate(26deg) scale(1.13);
-  }
   .donate:active {
     transform: scale(0.96);
-  }
-  .compact .blossom {
-    animation: blossomHello 1.1s var(--ease);
-  }
-}
-@keyframes blossomHello {
-  from {
-    transform: rotate(-40deg) scale(0.42);
-  }
-  60% {
-    transform: rotate(8deg) scale(1.12);
   }
 }
 .profileLine {
@@ -177,7 +147,7 @@
 .profileLine .donate.compact {
   width: 33px;
   border-radius: 50%;
-  min-height: 33px;
+  height: 33px;
   flex: none;
   justify-content: center;
   padding: 0;
@@ -200,8 +170,6 @@
 }
 @media (max-width: 520px) {
   .welcomeLinks nav .donate {
-    padding-inline: 10px;
-    min-height: 34px;
     font-size: 12px;
     gap: 5px;
   }

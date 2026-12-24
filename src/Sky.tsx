@@ -230,7 +230,7 @@ function push(x: number, y: number, radius: number, weight: number) {
 
 // A short blue-white peak and a much slower, asymmetric envelope of cooling dust.
 // The plume is synthesized once per event. Its fragments expand and fade together.
-class Nova {
+export class Nova {
   private plume = document.createElement('canvas')
   private pixels: ImageData
   private bent?: { surface: CanvasRenderingContext2D; patch: ImageData }
