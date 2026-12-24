@@ -30,7 +30,7 @@ import { InputTools } from './InputTools'
 import { present } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
-import { useState, useRef, useEffect } from 'react'
+import { lazy, Suspense, useState, useRef, useEffect } from 'react'
 import { ArrowUp, Square, Check, X, LoaderCircle } from 'lucide-react'
 import {
   passages,
@@ -49,6 +49,8 @@ import type { Account } from './main'
 import { Modal } from './Library'
 import type { EditorView } from '@codemirror/view'
 import { diagnostic, type Output } from './compile'
+
+const TokenUsage = lazy(() => import('./TokenUsage'))
 
 type Request = {
   credential?: string
@@ -373,21 +375,26 @@ export function Assistant({
   }
   async function sendRequest(type: 'ask' | 'edit', j: Request, request: string, signal: AbortSignal) {
     try {
-      return await api(
-        type,
-        {
-          model: j.model,
-          credential: j.credential,
-          effort: j.effort,
-          workspace: j.workspace,
-          file: j.file,
-          request,
-          target: j.target,
-          context: j.context,
-          confirm: true,
-        },
-        signal,
-      )
+      const result =
+        j.route === 'Browser'
+          ? await onDevice(j, signal)
+          : await api(
+              type,
+              {
+                model: j.model,
+                credential: j.credential,
+                effort: j.effort,
+                workspace: j.workspace,
+                file: j.file,
+                request,
+                target: j.target,
+                context: j.context,
+                confirm: true,
+              },
+              signal,
+            )
+      if (!demo) chat.reportUsage(j.display, result.usage)
+      return result
     } finally {
       if (j.credential) refreshConnectionStatus()
     }
@@ -403,9 +410,7 @@ export function Assistant({
                   ? manual
                   : JSON.stringify({ note: manual, edits: [] }),
             }
-          : j.route === 'Browser'
-            ? await onDevice(j, signal)
-            : await sendRequest('ask', j, j.request, signal)
+          : await sendRequest('ask', j, j.request, signal)
         signal.throwIfAborted()
         const result = parseAnswer(text, j.target)
         if (j.workspace && result.action !== undefined) {
@@ -424,11 +429,7 @@ export function Assistant({
       for (let round = 0; round < 2; round++) {
         ensure(j, signal)
         status(round ? 'Repairing the proposal…' : 'Reviewing your request…')
-        const { text } = manual
-          ? { text: manual }
-          : j.route === 'Browser'
-            ? await onDevice(j, signal)
-            : await sendRequest('edit', j, request, signal)
+        const { text } = manual ? { text: manual } : await sendRequest('edit', j, request, signal)
         ensure(j, signal)
         let result
         try {
@@ -775,12 +776,17 @@ export function Assistant({
           )}
         </div>
       </div>
-      {direct && (
+      {(direct || chat.current.usage) && (
         <div className="usage">
           {command ? (
             'Runs on this device'
           ) : (
             <>
+              {chat.current.usage && (
+                <Suspense fallback={null}>
+                  <TokenUsage usage={chat.current.usage} />
+                </Suspense>
+              )}
               {canPreview && (
                 <button
                   type="button"

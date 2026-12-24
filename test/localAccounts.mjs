@@ -22,10 +22,12 @@ globalThis.fetch = async (url, o) => {
     return Response.json({ stargazers_count: 1 })
   if (u.host === 'api.anthropic.com') {
     assert.equal(o.headers['x-api-key'], sample)
-    if (u.pathname.endsWith('/models')) return Response.json({ data: [{ id: model }] })
+    if (u.pathname.endsWith('/models'))
+      return Response.json({ data: [{ id: model, max_input_tokens: 2000 }] })
     assert.equal(JSON.parse(o.body).model, model)
     asks++
     return Response.json({
+      usage: { input_tokens: 50, cache_read_input_tokens: 150, output_tokens: 27 },
       content: [{ type: 'text', text: JSON.stringify({ note: 'Synthetic reply', edits: [] }) }],
     })
   }
@@ -74,6 +76,10 @@ try {
   assert.equal(await p.locator('dialog[open]').count(), 0)
   await p.getByText('Synthetic reply', { exact: true }).waitFor()
   assert.equal(asks, 1)
+  await click('Token usage')
+  await p.getByText('Input limit · 10%', { exact: true }).waitFor()
+  await p.getByText('227 tokens', { exact: true }).waitFor()
+  await p.keyboard.press('Escape')
   await click('Settings')
   await p.locator('button.setting').filter({ hasText: 'Storage' }).click()
   await p.getByText('Google Drive', { exact: true }).click()

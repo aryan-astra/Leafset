@@ -1,8 +1,16 @@
 import { record } from './diagnostics'
+import { addUsage, type TokenCounts, type Usage } from './usage'
 import { useState, useRef, useEffect } from 'react'
 import { MessagesSquare, Plus, ChevronDown, Maximize2, Minimize2, Trash2 } from 'lucide-react'
 type Turn = { request: string; answer: string; file: string }
-type Thread = { pending?: AbortController; error?: string; id: string; turns: Turn[]; draft: string }
+type Thread = {
+  pending?: AbortController
+  error?: string
+  id: string
+  turns: Turn[]
+  draft: string
+  usage?: Usage
+}
 const empty = (): Thread => ({ id: crypto.randomUUID(), turns: [], draft: '' })
 export function useThreads() {
   const [threads, set] = useState(() => [empty()])
@@ -14,6 +22,8 @@ export function useThreads() {
     set((list) => list.map((t) => (t.id === id ? fn(t) : t)))
   }
   const ask = (draft: string) => update(id, (t) => ({ ...t, draft }))
+  const reportUsage = (model: string, usage?: TokenCounts) =>
+    update(id, (t) => ({ ...t, usage: addUsage(t.usage, model, usage) }))
   const append = (turn: Turn) => {
     update(id, (t) => ({ ...t, draft: '', turns: [...t.turns, turn] }))
     show(true)
@@ -70,6 +80,7 @@ export function useThreads() {
     change(rest[0].id)
   }
   return {
+    reportUsage,
     askQuestion,
     threads,
     current,

@@ -162,6 +162,8 @@ export function packagePrompt(job: Job) {
 type LanguageModel = {
   availability: () => Promise<string>
   create: (o: { signal: AbortSignal }) => Promise<{
+    contextUsage?: number
+    contextWindow?: number
     prompt: (text: string, options: { signal: AbortSignal }) => Promise<string>
     destroy: () => void
   }>
@@ -174,7 +176,20 @@ export async function onDevice(job: Job, signal: AbortSignal) {
   const session = await model.create({ signal })
   try {
     const reply = await session.prompt(packagePrompt(job), { signal })
-    return { text: job.readOnly && !job.workspace ? JSON.stringify({ note: reply, edits: [] }) : reply }
+    const { contextUsage, contextWindow } = session
+    const usage =
+      typeof contextUsage === 'number' &&
+      Number.isSafeInteger(contextUsage) &&
+      contextUsage >= 0 &&
+      typeof contextWindow === 'number' &&
+      Number.isSafeInteger(contextWindow) &&
+      contextWindow > 0
+        ? { contextUsed: contextUsage, contextWindow }
+        : undefined
+    return {
+      text: job.readOnly && !job.workspace ? JSON.stringify({ note: reply, edits: [] }) : reply,
+      usage,
+    }
   } finally {
     session.destroy()
   }

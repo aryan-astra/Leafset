@@ -44,7 +44,13 @@ try {
       if (url.pathname === '/api/models') return respond({ models: planModels })
       if (url.pathname === '/api/edit') {
         requests.push(route.request().postDataJSON())
-        return respond({ text: JSON.stringify({ note: 'Synthetic editor response.', edits: [] }) })
+        return respond({
+          text: JSON.stringify({ note: 'Synthetic editor response.', edits: [] }),
+          usage:
+            requests.length === 1
+              ? { input: 700, output: 100, total: 800, cached: 20, reasoning: 13, contextWindow: 8000 }
+              : { input: 40, output: 10, total: 50, contextWindow: 1000 },
+        })
       }
       if (url.pathname === '/api/restore-links')
         return respond({
@@ -144,6 +150,11 @@ try {
   assert.equal(requests[0].credential, credential)
   assert.equal(requests[0].model, 'api-reason')
   assert.equal(requests[0].effort, 'low')
+  const stats = page.getByRole('group', { name: 'Token details' })
+  await click('Token usage')
+  await stats.getByText('Context · 10%', { exact: true }).waitFor()
+  assert.match(await stats.innerText(), /Reasoning\s+13/)
+  await page.keyboard.press('Escape')
   effort = ['high']
   await refresh()
   await page.getByRole('button', { name: 'Model and provider · OpenAI · API reasoning' }).waitFor()
@@ -172,6 +183,11 @@ try {
   assert.equal(await page.locator('dialog[open]').count(), 0)
   assert.equal(requests[1].model, 'plan-second')
   assert.equal(requests[1].effort, 'light')
+  assert.ok(!JSON.stringify(requests[1].context).includes('contextWindow'))
+  await click('Token usage')
+  await stats.getByText('Context · 5%', { exact: true }).waitFor()
+  await stats.getByText('850 tokens', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
 
   for (const width of [1440, 1024, 768, 320]) {
     await page.setViewportSize({ width, height: 900 })
@@ -179,7 +195,18 @@ try {
     await picker.waitFor()
     const bounds = await picker.boundingBox()
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, `Picker overflow at ${width}px`)
+    await page.keyboard.press('Escape')
+    await click('Token usage')
+    const usageBounds = await stats.boundingBox()
+    assert.ok(
+      usageBounds.x >= 0 && usageBounds.x + usageBounds.width <= width + 1,
+      `Usage overflow at ${width}px`,
+    )
+    await page.keyboard.press('Escape')
   }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await click('New conversation')
+  assert.equal(await page.getByRole('button', { name: 'Token usage' }).count(), 0)
   assert.deepEqual(errors, [])
   console.log('Provider routing, model and effort persistence, refresh and responsive picker passed')
 } finally {
