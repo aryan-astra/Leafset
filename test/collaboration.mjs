@@ -53,6 +53,27 @@ try {
     await p.goto(host + '/?demo=' + (p === a ? 'editor' : 'projects'))
   }
   await a.locator('.cm-content').waitFor()
+  const recovered = await a.evaluate(async () => {
+    const { LiveRoom } = await import('/src/LiveRoom.ts')
+    const room = new LiveRoom(crypto.randomUUID())
+    const original = {
+      name: 'Safe',
+      main: 'main.tex',
+      engine: 'pdfLaTeX',
+      files: { 'main.tex': 'valid' },
+    }
+    room.put(original)
+    const other = new LiveRoom(room.data.id, room.data.state)
+    const patch = other.data.put({ ...original, files: { ...original.files, '../invalid': '' } }, 'Peer')
+    try {
+      await room.receive({}, patch)
+      return null
+    } catch {
+      room.put({ ...original, files: { 'main.tex': 'still editable' } })
+      return new LiveRoom(room.data.id, room.data.state).data.read().files
+    }
+  })
+  assert.deepEqual(recovered, { 'main.tex': 'still editable' })
   await pair(a, z)
   await edit(z, 'Shared test')
   await verify(a, 'Shared test')

@@ -189,7 +189,7 @@ class Link extends PeerSession {
 }
 export class LiveRoom {
   readonly me = crypto.randomUUID()
-  readonly data: SharedDocument
+  data: SharedDocument
   private peers = new Set<Link>()
   private pending?: Link
   private mesh = new Map<string, Link>()
@@ -294,12 +294,15 @@ export class LiveRoom {
     return !!bytes
   }
   async receive(peer: Link, bytes: Uint8Array) {
+    const checkpoint = this.data.state
     let next: SharedFields | undefined
     try {
       next = this.data.merge(bytes)
     } catch {
       this.close()
-      this.warning('An invalid update stopped this session. Reopen the last local version.')
+      // Yjs can commit a transaction before the project schema check rejects it.
+      this.data = new SharedDocument(checkpoint.id, checkpoint.updates.length ? checkpoint : undefined)
+      this.warning('An invalid update stopped sharing. Your last valid local version is intact.')
       throw Error()
     }
     if (next) for (const other of this.online) if (other !== peer) other.update(bytes)
