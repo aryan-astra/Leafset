@@ -246,3 +246,29 @@ export default function Pdf({
     </>
   )
 }
+/** Material for a read-only question. No page pixels or PDF bytes leave the browser. */
+export async function readPdf(bytes: Uint8Array) {
+  const task = getDocument({ data: bytes.slice(), enableXfa: false, maxImageSize: 30000000 })
+  try {
+    const doc = await task.promise
+    let text = '',
+      read = 0
+    const limit = 48000
+    for (let n = 1; n <= Math.min(doc.numPages, 32) && text.length < limit; n++) {
+      const page = await doc.getPage(n)
+      const content = await page.getTextContent()
+      const line = content.items
+        .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
+        .join('')
+        .trim()
+      page.cleanup()
+      if (line) text += '\n[Page ' + n + ']\n' + line + '\n'
+      read = n
+    }
+    if (!text.trim())
+      throw Error('No selectable text found in this PDF. Choose Source or General instead.')
+    return { text: text.slice(0, limit), partial: read < doc.numPages || text.length > limit }
+  } finally {
+    await task.destroy()
+  }
+}

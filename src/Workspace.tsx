@@ -556,6 +556,13 @@ export default function Workspace({
           <Assistant
             key={'chat:' + active}
             chat={chat}
+            chatting={mobile() ? panel === 'Chat' : chat.wide}
+            editSource={() => {
+              chat.expand(false)
+              switchPanel('Source')
+            }}
+            pdf={bytes instanceof Uint8Array ? bytes : undefined}
+            pdfName={ref || p.main.replace(/\.tex$/i, '.pdf')}
             insert={(s) => {
               chat.expand(false)
               insert(s)

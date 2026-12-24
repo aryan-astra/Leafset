@@ -32,7 +32,7 @@ export async function simulate(route: string, data: unknown) {
         { slug: 'demo-reason', displayName: 'Demo · Reasoning' },
       ],
     }
-  if (route === 'edit') {
+  if (route === 'edit' || route === 'ask') {
     const { target, request } = data as { target: string; request: string }
     const examples = [
       ['This example paper introduces a method for', 'We present a method for'],
@@ -43,7 +43,10 @@ export async function simulate(route: string, data: unknown) {
       ['Your Name', 'Your full name'],
     ]
     const match = examples.find(([before]) => target.includes(before))
-    const change = match && !/explain|derive|summari|what|why|check|\?/.test(request.toLowerCase())
+    const change =
+      route === 'edit' &&
+      match &&
+      !/explain|derive|summari|what|why|check|\?/.test(request.toLowerCase())
     return {
       text: JSON.stringify(
         change

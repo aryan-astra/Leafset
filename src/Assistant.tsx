@@ -12,6 +12,8 @@ import type { EditorView } from '@codemirror/view'
 import { diagnostic, type Output } from './compile'
 
 type Request = {
+  readOnly?: boolean
+  partial?: boolean
   model: string
   display: string
   source: string
@@ -20,11 +22,15 @@ type Request = {
   file: string
   request: string
   target: string
-  context: ReturnType<typeof contextFor> & { conversation: Threads['recent'] }
+  context: Partial<ReturnType<typeof contextFor>> & { conversation: Threads['recent'] }
   base: Project
 }
 type Proposal = Review & { job: Request }
 type Props = {
+  editSource: () => void
+  pdf?: Uint8Array
+  pdfName: string
+  chatting: boolean
   insert: (s: string) => void
   chat: Threads
   p: Project
@@ -40,6 +46,10 @@ type Props = {
   busy: boolean
 }
 export function Assistant({
+  editSource,
+  pdf,
+  pdfName,
+  chatting,
   chat,
   insert,
   p,
@@ -54,6 +64,11 @@ export function Assistant({
   current,
   busy,
 }: Props) {
+  const [scope, setScope] = useState('Document')
+  const [reading, preparing] = useState(false)
+  const pending = chat.current.pending
+  const pdfMode = chatting && !!pdf && scope === 'Document'
+  const sourceMode = !chatting || scope === 'Source' || (scope === 'Document' && !pdf)
   const [mode, choose] = useState('Assisted')
   const {
     ask,
@@ -97,13 +112,43 @@ export function Assistant({
       reply('The source changed. Ask again using the current version.')
     }
   }, [p.files])
-  function start() {
+  async function start() {
+    if (reading || pending || !question.trim()) return
     if (!account.session.sharing) {
       account.connect()
       return
     }
     if (!account.model) {
       account.settings()
+      return
+    }
+    if (chatting && !sourceMode) {
+      allow(false)
+      reply('')
+      preparing(true)
+      try {
+        const result = pdfMode
+          ? await (await import('./Pdf')).readPdf(pdf!)
+          : { text: '', partial: false }
+        confirm({
+          model: account.model.slug,
+          display: account.model.displayName,
+          base: p,
+          readOnly: true,
+          partial: result.partial,
+          source: '',
+          file: pdfMode ? pdfName : 'General',
+          from: 0,
+          to: 0,
+          target: result.text,
+          request: question,
+          context: { conversation: chat.recent },
+        })
+      } catch (e) {
+        reply((e as Error).message)
+      } finally {
+        preparing(false)
+      }
       return
     }
     const src = textOf(p.files, file)
@@ -127,6 +172,7 @@ export function Assistant({
       return
     }
     confirm({
+      readOnly: chatting,
       model: account.model.slug,
       display: account.model.displayName,
       base: p,
@@ -186,6 +232,27 @@ export function Assistant({
   }
   function send(j: Request) {
     confirm(undefined)
+    if (j.readOnly) {
+      chat.askQuestion(j.file, j.request, async (signal) => {
+        const { text } = await api(
+          'ask',
+          {
+            model: j.model,
+            file: j.file,
+            request: j.request,
+            target: j.target,
+            context: j.context,
+            confirm: true,
+          },
+          signal,
+        )
+        const result = parseReview(text, j.target)
+        if (result.edits.length)
+          throw Error('This response suggested edits. Open the source tab to request changes.')
+        return result.note
+      })
+      return
+    }
     void run(async (signal) => {
       let request = j.request
       for (let round = 0; round < 3; round++) {
@@ -234,7 +301,8 @@ export function Assistant({
   }
   return (
     <div className="assistant">
-      <ThreadBar chat={chat} locked={!!working || !!proposal} onSwitch={() => reply('')} />
+      <ThreadBar chat={chat} locked={!!working || !!proposal || reading} onSwitch={() => reply('')} />
+      {chat.current.error && <small role="alert">{chat.current.error}</small>}
       {note && (
         <div role="status" className="reply row">
           <div className="fill">{note}</div>
@@ -295,43 +363,73 @@ export function Assistant({
           </div>
         </div>
       )}
-      {!proposal && !working && !note && !question && !chat.current.turns.length && (
-        <div className="chatIntro">
-          <h2>What would you like to edit?</h2>
-          <p>{selection ? selection + ' characters selected' : file}</p>
-          {[
-            'Tighten the writing',
-            'Check LaTeX syntax',
-            'Summarize this paper',
-            'Verify this equation',
-          ].map((label) => (
-            <button
-              key={label}
-              className="outline"
-              onClick={() => {
-                ask(label)
-                prompt.current?.focus()
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      {!proposal &&
+        !working &&
+        !note &&
+        !pending &&
+        !chat.current.turns.length &&
+        !chat.current.error && (
+          <div className="chatIntro">
+            <h2>
+              {pdfMode ? 'Ask about the PDF' : sourceMode ? 'Ask about your document' : 'Ask a question'}
+            </h2>
+            <p>
+              {pdfMode
+                ? pdfName
+                : sourceMode
+                  ? selection
+                    ? selection + ' characters selected'
+                    : file
+                  : 'Chat history only'}
+            </p>
+            {(scope === 'General'
+              ? ['Explain a concept', 'Help me with LaTeX']
+              : ['Summarize this paper', 'Verify this equation', 'Tighten the writing']
+            ).map((label) => (
+              <button
+                key={label}
+                className="outline"
+                onClick={() => {
+                  if (label === 'Tighten the writing') editSource()
+                  ask(label)
+                  prompt.current?.focus()
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       <div className="composer">
-        {selection > 0 && <small>{selection} characters selected</small>}
+        {sourceMode && selection > 0 && <small>{selection} characters selected</small>}
         <textarea
           ref={prompt}
+          disabled={!!pending || reading}
           rows={1}
           maxLength={15000}
           aria-label="Message Leafset"
-          placeholder={working || (selection ? 'Ask about the selection…' : 'Ask about this document…')}
+          placeholder={
+            reading
+              ? 'Reading PDF…'
+              : pending
+                ? 'Thinking…'
+                : working ||
+                  (pdfMode
+                    ? 'Ask about this PDF…'
+                    : !sourceMode
+                      ? 'Ask a question…'
+                      : selection
+                        ? 'Ask about the selection…'
+                        : chatting
+                          ? 'Ask about this document…'
+                          : 'Describe an edit or ask a question…')
+          }
           value={question}
           onChange={(e) => ask(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              if (!working && !proposal && !busy) start()
+              if (!working && !proposal && (!busy || chatting)) void start()
             }
           }}
         />
@@ -350,39 +448,56 @@ export function Assistant({
             notify={reply}
             disabled={!!proposal || !!working}
           />
-          <select
-            disabled={!!proposal || !!working}
-            value={mode}
-            onChange={(e) => choose(e.target.value)}
-            title={
-              mode === 'Manual'
-                ? 'Approve each change'
-                : mode === 'Assisted'
-                  ? 'Review a batch of edits'
-                  : 'Automatically apply validated edits'
-            }
-            aria-label="Editing mode"
-          >
-            {['Manual', 'Assisted', 'Autopilot'].map((m) => (
-              <option
-                key={m}
-                data-note={
-                  m === 'Manual'
-                    ? 'Approve each change'
-                    : m === 'Assisted'
-                      ? 'Review a batch of edits'
-                      : 'Apply validated edits automatically'
-                }
-              >
-                {m}
-              </option>
-            ))}
-          </select>
+          {chatting ? (
+            <select
+              aria-label="Chat context"
+              title="Choose what to ask about"
+              value={scope}
+              disabled={reading || !!pending}
+              onChange={(e) => setScope(e.target.value)}
+            >
+              <option value="Document">{pdf ? 'PDF' : 'Document'}</option>
+              {pdf && <option value="Source">Source</option>}
+              <option value="General">General</option>
+            </select>
+          ) : (
+            <select
+              disabled={!!proposal || !!working}
+              value={mode}
+              onChange={(e) => choose(e.target.value)}
+              title={
+                mode === 'Manual'
+                  ? 'Approve each change'
+                  : mode === 'Assisted'
+                    ? 'Review a batch of edits'
+                    : 'Automatically apply validated edits'
+              }
+              aria-label="Editing mode"
+            >
+              {['Manual', 'Assisted', 'Autopilot'].map((m) => (
+                <option
+                  key={m}
+                  data-note={
+                    m === 'Manual'
+                      ? 'Approve each change'
+                      : m === 'Assisted'
+                        ? 'Review a batch of edits'
+                        : 'Apply validated edits automatically'
+                  }
+                >
+                  {m}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="fill" />
-          {working ? (
+          {working || pending ? (
             <>
               <LoaderCircle className="spin" />
-              <button aria-label="Stop AI" onClick={() => abort.current?.abort()}>
+              <button
+                aria-label="Stop AI"
+                onClick={() => (pending ? pending.abort() : abort.current?.abort())}
+              >
                 <Square />
               </button>
             </>
@@ -419,7 +534,7 @@ export function Assistant({
                 className="send primary"
                 aria-label="Send message"
                 onClick={start}
-                disabled={busy || !!proposal || !question.trim()}
+                disabled={reading || (!chatting && busy) || !!proposal || !question.trim()}
               >
                 <ArrowUp />
               </button>
@@ -441,16 +556,26 @@ export function Assistant({
       {job && (
         <Modal title="Review what you share" close={() => confirm(undefined)}>
           <p>
-            {job.display} · {mode} · {job.file} · {job.target.length.toLocaleString()} characters
+            {job.display} · {job.readOnly ? 'Read only' : mode} · {job.file} ·{' '}
+            {job.target.length.toLocaleString()} characters
           </p>
-          <p>
-            {mode === 'Autopilot'
-              ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
-              : mode === 'Manual'
-                ? 'Approve each edit individually.'
-                : 'Review a batch and choose which edits to apply.'}{' '}
-            Leafset validates in a separate build and can make up to two repair requests.
-          </p>
+          {job.readOnly ? (
+            <p>
+              {job.partial
+                ? 'Only the first 32 pages or 48,000 characters are included, whichever comes first. '
+                : ''}
+              Chat can answer questions. Open a source tab to make changes.
+            </p>
+          ) : (
+            <p>
+              {mode === 'Autopilot'
+                ? 'Automatically apply validated edits in this target. Sensitive changes pause for review.'
+                : mode === 'Manual'
+                  ? 'Approve each edit individually.'
+                  : 'Review a batch and choose which edits to apply.'}{' '}
+              Leafset validates in a separate build and can make up to two repair requests.
+            </p>
+          )}
           <details>
             <summary>Request and exact document context</summary>
             <pre>
@@ -460,7 +585,7 @@ export function Assistant({
           <p>
             {demo
               ? 'This preview uses a sample response. No sign-in required.'
-              : 'ChatGPT receives the text above. Attached images and PDF contents stay local.'}
+              : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
           </p>
           <label className="row">
             <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />

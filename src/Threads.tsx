@@ -3,7 +3,7 @@ import { MessagesSquare, Plus, ChevronDown, Maximize2, Minimize2, Trash2 } from 
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 type Turn = { request: string; answer: string; file: string }
-type Thread = { id: string; turns: Turn[]; draft: string }
+type Thread = { pending?: AbortController; error?: string; id: string; turns: Turn[]; draft: string }
 const empty = (): Thread => ({ id: crypto.randomUUID(), turns: [], draft: '' })
 export function useThreads() {
   const [threads, set] = useState(() => [empty()])
@@ -32,13 +32,58 @@ export function useThreads() {
     change(t.id)
     expand(true)
   }
+  const active = useRef(new Map<string, AbortController>())
+  useEffect(
+    () => () => {
+      for (const task of active.current.values()) task.abort()
+    },
+    [],
+  )
+  function askQuestion(
+    file: string,
+    request: string,
+    respond: (signal: AbortSignal) => Promise<string>,
+  ) {
+    if (active.current.has(id)) return
+    const task = new AbortController()
+    active.current.set(id, task)
+    update(id, (t) => ({ ...t, pending: task, draft: '', error: undefined }))
+    show(true)
+    respond(task.signal)
+      .then((answer) => {
+        if (!task.signal.aborted)
+          update(id, (t) => ({ ...t, turns: [...t.turns, { file, request, answer }] }))
+      })
+      .catch((e) => {
+        if (!task.signal.aborted) update(id, (t) => ({ ...t, error: e.message, draft: request }))
+      })
+      .finally(() => {
+        active.current.delete(id)
+        update(id, (t) => ({ ...t, pending: undefined, draft: task.signal.aborted ? request : t.draft }))
+      })
+  }
   function remove() {
+    current.pending?.abort()
     const rest = threads.filter((t) => t.id !== id)
     if (!rest.length) rest.push(empty())
     set(rest)
     change(rest[0].id)
   }
-  return { threads, current, ask, append, recent, visible, show, wide, expand, change, create, remove }
+  return {
+    askQuestion,
+    threads,
+    current,
+    ask,
+    append,
+    recent,
+    visible,
+    show,
+    wide,
+    expand,
+    change,
+    create,
+    remove,
+  }
 }
 export type Threads = ReturnType<typeof useThreads>
 function MathText({ expression }: { expression: string }) {
@@ -101,7 +146,7 @@ export function ThreadBar({
         >
           {threads.map((t, i) => (
             <option key={t.id} value={t.id}>
-              {t.turns[0]?.request.slice(0, 52) || 'Chat ' + (i + 1)}
+              {(t.pending ? '… ' : '') + (t.turns[0]?.request.slice(0, 52) || 'Chat ' + (i + 1))}
             </option>
           ))}
         </select>
