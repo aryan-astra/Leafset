@@ -1,3 +1,4 @@
+import { useBackupStatus } from './backgroundBackup'
 import { Donate } from './Support'
 import { Settings } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -9,6 +10,19 @@ import { usePortrait } from './usePortrait'
 export function AccountButton({ account }: { account: Account }) {
   const online = account.session.status === 'connected'
   const { seed } = usePortrait(account.session)
+  const { plan, connected, error, running } = useBackupStatus()
+  const state = plan
+    ? running
+      ? 'Backing up…'
+      : error || plan.error
+        ? 'Backup failed'
+        : !connected
+          ? 'Reconnect storage'
+          : plan.lastSaved
+            ? 'Backed up ' +
+              new Date(plan.lastSaved).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : 'Backup on'
+    : ''
   return (
     <div className="profileLine">
       <button
@@ -18,7 +32,14 @@ export function AccountButton({ account }: { account: Account }) {
         onClick={account.settings}
       >
         <Portrait seed={seed} />
-        <span className="identity">{demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}</span>
+        <span className="identity">
+          {demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}
+          {state && (
+            <small role="status" title={state}>
+              {state}
+            </small>
+          )}
+        </span>
         <Settings />
       </button>
       <Donate compact />
