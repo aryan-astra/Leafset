@@ -1,3 +1,4 @@
+import { repositoryStats } from './scripts/repository.mjs'
 import { agent, mcp } from './scripts/agent.mjs'
 import { cloud } from './scripts/cloud.mjs'
 import { callback, connection } from './scripts/connections.mjs'
@@ -213,6 +214,7 @@ export const server = createServer(async (req, res) => {
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   )
+  if (req.method === 'GET' && url === '/api/repository') return json(await repositoryStats())
   if (url === '/mcp') {
     if (req.headers.origin && req.headers.origin !== 'http://' + host) return deny()
     return mcp(req, res)
