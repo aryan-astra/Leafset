@@ -2,11 +2,19 @@
 
 The welcome page uses the Leafset wordmark without an emblem. Draw the star field in Canvas 2D. A worker prepares the dust lane, which curves from upper left toward lower right. The blue fades near the headline. Foreground stars cover the screen. Drift upward along the arc and brighten individual stars on a timer. A bright core fades into irregular filaments inspired by [Cassiopeia A](https://science.nasa.gov/resource/cassiopeia-a-supernova-remnant/). The effect compresses time for visual interest. On click or tap, use the same plume and ignition as the background bursts, with a smaller radius and a shorter lifetime. Keep the initial flash centered. After ignition, let the moving pointer deflect the expanding filaments and their glow. A stationary click leaves its own burst untouched. Let stars, dust and the diffuse gas part around the pointer. Bend the gas filaments outward a little less than the stars, thinning the center and softly brightening the compressed edges. Sample the original moving gas field under the cursor so the lane settles back without a trail. Pause when hidden and show a still frame under reduced motion. Keep the heading, sign-in buttons and footer unobstructed. The [earlier ASCII studies](Leafset-ASCII.html) are archived experiments.
 
-Keep **Donate** beside the wordmark on the opposite side of the welcome screen. Repeat the steaming cup beside the account control. Respect reduced motion. Use the configured GitHub origin or a GitHub repository URL supplied through `VITE_LEAFSET_REPOSITORY` at build time. Show **GitHub · Local** without a link until one is available. Privacy and Terms have dedicated routes at `/privacy` and `/terms`.
+Keep **Donate** and the GitHub link at the top right of Welcome. Draw a small pixel landscape on the wide Donate button. Use a pixel heart on phones and beside the account. Let a small supernova appear at irregular intervals and on hover or focus. Pause in hidden tabs and respect reduced motion.
+
+Read the public repository star count through the local server, using the configured GitHub origin or the GitHub URL supplied through `VITE_LEAFSET_REPOSITORY`. The default is [aryan-astra/Leafset](https://github.com/aryan-astra/Leafset). Keep the last available count during outages. Use a dash if the count is unknown. Privacy and Terms have dedicated routes at `/privacy` and `/terms`.
+
+## Appearance
+
+Use **Settings → Theme** to switch between Cosmos, Monochrome, Hanami, Aurora, Tidal and Ember. Keep the workspace nearly black, with light text and neutral primary actions. Tint small details such as the selected navigation icon. Preserve the color of document previews. Save the preference in this browser and update other tabs on the same origin.
+
+Draw Hanami blossoms in SVG with five folded paper petals, muted leaves and a golden center. Place them in the margins, away from text and controls. Stagger the blooms and replay them when Settings closes. Under reduced motion, show open blossoms and keep them still.
 
 ## Find a project
 
-Use the list by default. Preserve the selected layout and sidebar width on this device. Keep column headings aligned with their data, and thumbnails still on hover. The library and editor share the account control. Use the lower left on desktop and the account button or file drawer on narrow screens.
+Keep Projects, Starred and Templates available before the first project is created. Use the list by default. Preserve the selected layout and sidebar width on this device. Keep column headings aligned with their data, and thumbnails still on hover. The library and editor share the account control. Use the lower left on desktop and the account button or file drawer on narrow screens.
 
 Keep the main canvas black. Dock the sidebar against the left edge and separate its profile row with a hairline. When automatic backups are enabled, put the latest delivery status under the profile name. Draw the same 28-pixel mathematical portrait in the library and editor. The initial design follows the repeatable pattern approach described in [GitHub’s identicon notes](https://github.blog/news-insights/company-news/identicons/). Leafset renders a family of curves or points as inline SVG. A seed controls the family, ink, rotation and geometry. A portrait is decorative and may resemble another user's portrait.
 
