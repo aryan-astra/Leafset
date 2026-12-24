@@ -10,6 +10,13 @@ Pages installs the locked npm dependencies with Node 24, runs `npm run build:clo
 
 The hosted browser downloads TeX on its first build. The WebAssembly and TeX package data are served in parts no larger than 24 MiB. Keep [the loader and packaging script](../scripts/prepare-core.mjs) in sync with the archive. The build ships the [compiler notices and source references](busytex-source.txt). The web edition excludes the desktop server, its credential storage and its ChatGPT SDK cache.
 
+## Icons and link previews
+
+Run `node scripts/brand-assets.mjs` with Chrome installed to regenerate the icons and sharing images from the Leafset lettering and procedural sky. Review the results before committing. Running `node test/branding.mjs` against the local server checks the icon responses and website card size.
+
+- Pages publishes the [1200 × 630 website card](../public/leafset-social.jpg) with the next release. The initial HTML includes its public URL so messaging apps can read it without running JavaScript.
+- GitHub stores its own copy of the [1280 × 640 repository card](readme/github-preview.jpg). When it changes, upload it under **Settings → General → Social preview → Edit** in the repository. Verify that the public repository page points to the new image in both `og:image` and `twitter:image`.
+
 ## Operations
 
 - Pages serves the static UI, local fonts, compiler, privacy page and terms page. Only `/api/repository` and `/api/insights` use Pages Functions. The first caches public GitHub metadata. The second only accepts same-origin JSON submissions, including a deletion request from the originating browser. There is no public diagnostics reader.
