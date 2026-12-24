@@ -2,12 +2,17 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
 const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
+const compilerGate = Promise.withResolvers()
 try {
   const p = await browser.newPage({ reducedMotion: 'reduce' })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   p.setDefaultTimeout(15000)
   await p.route('**/api/session', (r) => r.fulfill({ json: { status: 'disconnected', sharing: false } }))
+  await p.route('**/core/busytex/busytex.wasm', async (r) => {
+    await compilerGate.promise
+    await r.continue()
+  })
   await p.addInitScript(() =>
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: async (value) => (window.testCopy = value) },
@@ -55,12 +60,17 @@ try {
     after = 'An approved edit.'
   assert.ok((await call('read_text', { file })).content[0].text.includes(before))
   assert.equal((await call('propose_edit', { file, before, after })).isError, false)
-  await p.getByRole('dialog', { name: 'Review agent edit' }).waitFor()
+  const review = p.getByRole('dialog', { name: 'Review agent edit' })
+  await review.waitFor()
   assert.ok((await p.locator('.cm-content').innerText()).includes(before))
   await click('Discard proposal')
   assert.ok((await p.locator('.cm-content').innerText()).includes(before))
   assert.equal((await call('propose_edit', { file, before, after })).isError, false)
   await click('Build and apply')
+  await review.getByRole('button', { name: 'Checking LaTeX…' }).waitFor()
+  await p.keyboard.press('Escape')
+  assert.ok(await review.isVisible(), 'The review stays open while its build is running')
+  compilerGate.resolve()
   await p.waitForFunction(
     () => document.querySelector('.cm-content').innerText.includes('An approved edit.'),
     undefined,
@@ -75,5 +85,6 @@ try {
     'MCP authorization, text boundaries, rejection, approval, PDF build and access revocation passed.',
   )
 } finally {
+  compilerGate.resolve()
   await browser.close()
 }
