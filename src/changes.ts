@@ -59,8 +59,26 @@ export function checkReferences(base: Files, candidate: Files) {
     )
   }
 }
-export function contextFor(files: Files, file: string, prompt: string, target: string) {
+export function contextFor(files: Files, file: string, prompt: string, target: string, offset?: number) {
   const { outline, cites } = indexFiles(files)
+  const source = String(files[file] ?? '')
+  const start = offset ?? source.indexOf(target)
+  const surrounding =
+    start < 0
+      ? undefined
+      : {
+          before: source.slice(Math.max(0, start - 1400), start),
+          after: source.slice(start + target.length, start + target.length + 1400),
+        }
+  const structure = Object.entries(files)
+    .flatMap(([path, text]) => {
+      if (typeof text !== 'string' || !/\.tex$/i.test(path)) return []
+      const parts = text.match(
+        /\\(?:begin\{(?:equation\*?|align\*?|figure\*?)\}[\s\S]{0,900}?\\end\{(?:equation\*?|align\*?|figure\*?)\}|(?:includegraphics|caption|label|ref|input|title|bibliography)(?:\[[^\]]*\])?\{[^}]{1,220}\})/g,
+      )
+      return parts?.slice(0, 16).map((item) => ({ path, item })) || []
+    })
+    .slice(0, 18)
   const words = new Set((prompt + ' ' + target.slice(0, 400)).toLowerCase().match(/[\p{L}]{4,}/gu))
   const relevant = (s: string) => [...words].some((w) => s.toLowerCase().includes(w))
   const excerpts = Object.entries(files)
@@ -76,6 +94,8 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
     )
     .slice(0, 5)
   return {
+    surrounding,
+    structure,
     files: Object.keys(files).slice(0, 65),
     outline: outline.slice(0, 40),
     citations: cites.filter((c) => relevant(c.title + ' ' + c.key)).slice(0, 15),

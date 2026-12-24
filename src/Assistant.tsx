@@ -113,7 +113,7 @@ export function Assistant({
       to,
       target,
       request: question,
-      context: contextFor(p.files, file, question, target),
+      context: contextFor(p.files, file, question, target, from),
     })
     allow(false)
     reply('')
