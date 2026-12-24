@@ -1,5 +1,15 @@
 import { AlignLeft, Radical, Feather, ArrowUpRight, MessagesSquare } from 'lucide-react'
-import { classify, writingRequest, onDevice, packagePrompt, type Route, type App } from './routing'
+import {
+  classify,
+  connectionLabel,
+  isLocalProvider,
+  writingRequest,
+  onDevice,
+  packagePrompt,
+  type Route,
+  type App,
+} from './routing'
+import { refreshConnectionStatus } from './Connections'
 import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
 import { present } from './inline'
@@ -153,7 +163,7 @@ export function Assistant({
       })
       return
     }
-    if (keyed && (!link?.model || link.expires <= Date.now())) {
+    if (keyed && (!link?.model || connectionLabel(link) !== 'Connected')) {
       account.connections(route.slice(4), p)
       return
     }
@@ -293,6 +303,25 @@ export function Assistant({
       status('')
     }
   }
+  async function sendRequest(type: 'ask' | 'edit', j: Request, request: string, signal: AbortSignal) {
+    try {
+      return await api(
+        type,
+        {
+          model: j.model,
+          credential: j.credential,
+          file: j.file,
+          request,
+          target: j.target,
+          context: j.context,
+          confirm: true,
+        },
+        signal,
+      )
+    } finally {
+      if (j.credential) refreshConnectionStatus()
+    }
+  }
   function send(j: Request, manual?: string) {
     confirm(undefined)
     if (j.readOnly) {
@@ -301,19 +330,7 @@ export function Assistant({
           ? { text: JSON.stringify({ note: manual, edits: [] }) }
           : j.route === 'Browser'
             ? await onDevice(j, signal)
-            : await api(
-                'ask',
-                {
-                  model: j.model,
-                  credential: j.credential,
-                  file: j.file,
-                  request: j.request,
-                  target: j.target,
-                  context: j.context,
-                  confirm: true,
-                },
-                signal,
-              )
+            : await sendRequest('ask', j, j.request, signal)
         const result = parseReview(text, j.target)
         if (result.edits.length)
           throw Error('This response suggested edits. Open the source tab to request changes.')
@@ -330,19 +347,7 @@ export function Assistant({
           ? { text: manual }
           : j.route === 'Browser'
             ? await onDevice(j, signal)
-            : await api(
-                'edit',
-                {
-                  model: j.model,
-                  credential: j.credential,
-                  file: j.file,
-                  request,
-                  target: j.target,
-                  context: j.context,
-                  confirm: true,
-                },
-                signal,
-              )
+            : await sendRequest('edit', j, request, signal)
         ensure(j, signal)
         const result = parseReview(text, j.target)
         if (!result.edits.length) {
@@ -603,10 +608,16 @@ export function Assistant({
               {route !== 'Connected' ? (
                 <button
                   className="provider"
-                  title={link?.model || 'AI routing'}
+                  title={
+                    link ? [connectionLabel(link), link.model].filter(Boolean).join(' · ') : 'AI routing'
+                  }
                   onClick={keyed ? () => account.connections(route.slice(4), p) : account.settings}
                 >
-                  {keyed ? route.slice(4) : route === 'Browser' ? 'On device' : route}
+                  {keyed
+                    ? (link && connectionLabel(link) === 'Connected' ? '' : 'Connect ') + route.slice(4)
+                    : route === 'Browser'
+                      ? 'On device'
+                      : route}
                 </button>
               ) : account.session.sharing && account.model ? (
                 <select
@@ -717,11 +728,13 @@ export function Assistant({
                 ? 'Runs locally with your installed browser model.'
                 : demo
                   ? 'This preview uses a sample response. No sign-in required.'
-                  : job.credential
-                    ? 'One request goes to ' +
-                      job.route.slice(4) +
-                      '. Your provider may charge for usage.'
-                    : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
+                  : isLocalProvider(job.route.slice(4))
+                    ? 'One request goes to ' + job.route.slice(4) + ' on this computer.'
+                    : job.credential
+                      ? 'One request goes to ' +
+                        job.route.slice(4) +
+                        '. Your provider may charge for usage.'
+                      : 'Only the text shown above goes to ChatGPT. Original files stay on this device.'}
             </p>
             <label className="row">
               <input type="checkbox" checked={allowed} onChange={(e) => allow(e.target.checked)} />
@@ -729,9 +742,11 @@ export function Assistant({
                 ? 'Use the local model for this request.'
                 : demo
                   ? 'Preview this request locally. No content will be sent.'
-                  : job.credential
-                    ? 'Use my API account for this request.'
-                    : 'I checked my plan allowance and disabled extra credit use.'}
+                  : isLocalProvider(job.route.slice(4))
+                    ? 'Use my local model server for this request.'
+                    : job.credential
+                      ? 'Use my API account for this request.'
+                      : 'I checked my plan allowance and disabled extra credit use.'}
             </label>
             <button className="primary submit" disabled={!allowed} onClick={() => send(job)}>
               {job.route === 'Browser'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, Copy, Check, Paperclip, Route as Icon } from 'lucide-react'
-import { apps, type Rules, type Task, type App, type Link } from './routing'
+import { apps, connectionLabel, type Rules, type Task, type App, type Link } from './routing'
 export function RouteSettings({
   rules,
   save,
@@ -29,16 +29,19 @@ export function RouteSettings({
                 <>
                   <option value="Connected">ChatGPT · your plan</option>
                   {links
-                    .filter((l) => l.model)
+                    .filter((l) => l.model && connectionLabel(l) === 'Connected')
                     .map((l) => (
                       <option key={l.provider} value={'Key:' + l.provider}>
                         {l.provider} · {l.model}
                       </option>
                     ))}
                   {rules[task].startsWith('Key:') &&
-                    !links.some((l) => l.model && 'Key:' + l.provider === rules[task]) && (
-                      <option value={rules[task]}>{rules[task].slice(4)} · reconnect</option>
-                    )}
+                    !links.some(
+                      (l) =>
+                        l.model &&
+                        'Key:' + l.provider === rules[task] &&
+                        connectionLabel(l) === 'Connected',
+                    ) && <option value={rules[task]}>{rules[task].slice(4)} · check connection</option>}
                   <option value="Browser">On this device</option>
                 </>
               )}
@@ -55,8 +58,8 @@ export function RouteSettings({
           </label>
         ))}
         <small>
-          Add a provider under AI connections. On this device uses an installed browser model. Copy
-          prompt opens a manual handoff.
+          Add an API account or local server under AI connections. On this device uses the browser’s
+          installed model. Copy prompt opens a manual handoff.
         </small>
       </div>
     </details>

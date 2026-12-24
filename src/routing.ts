@@ -18,6 +18,8 @@ export const providers = [
   'Grok',
   'Groq',
   'Mistral',
+  'Ollama',
+  'LM Studio',
   'Compatible',
 ]
 export type Link = {
@@ -26,6 +28,16 @@ export type Link = {
   model: string
   models: string[]
   expires: number
+  state?: 'restoring' | 'unavailable' | 'reconnect'
+}
+export function isLocalProvider(provider: string) {
+  return provider === 'Ollama' || provider === 'LM Studio'
+}
+export function connectionLabel(link: Link) {
+  if (link.state === 'restoring') return 'Checking…'
+  if (link.state === 'unavailable') return 'Status unavailable'
+  if (link.state === 'reconnect' || link.expires <= Date.now()) return 'Reconnect'
+  return 'Connected'
 }
 export type Route = App | 'Connected' | 'Browser' | `Key:${string}`
 export type Rules = Record<Task, Route>
