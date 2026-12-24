@@ -1,5 +1,5 @@
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
-import { check, failure, catalog, complete, remote } from './providers.mjs'
+import { check, failure, catalog, complete, isLocal, rejectedCredential, remote } from './providers.mjs'
 const links = new Map()
 const pending = new Map()
 function purge() {
@@ -10,8 +10,15 @@ setInterval(purge, 60000).unref()
 function register(link, models = []) {
   const credential = randomUUID()
   const expires = Date.now() + Math.min(3600, link.seconds ?? 3600) * 1000
-  links.set(credential, { ...link, expires })
-  return { credential, provider: link.provider, expires, models }
+  const stored = { ...link, expires, models }
+  links.set(credential, stored)
+  return describe(credential, stored)
+}
+function describe(credential, { provider, expires, models }) {
+  return { credential, provider, expires, models }
+}
+function keepAlive(link) {
+  link.expires = Date.now() + 3600000
 }
 function start({ provider, clientId, clientSecret }, host) {
   const google = provider === 'Drive'
@@ -104,10 +111,24 @@ export async function callback(url) {
 }
 export async function connection(route, data, signal, host, prompt) {
   purge()
+  const credential = data?.credential
+  const link = links.get(credential)
   try {
     if (route === 'add-key') {
       const link = { provider: data.provider, key: data.key }
       return register(link, await catalog(link, signal))
+    }
+    if (route === 'restore-links') {
+      check(
+        Array.isArray(data.credentials) && data.credentials.length <= 20,
+        'Invalid connection handles.',
+      )
+      return {
+        links: [...new Set(data.credentials)].flatMap((id) => {
+          const saved = links.get(id)
+          return saved && saved.provider !== 'Drive' ? [describe(id, saved)] : []
+        }),
+      }
     }
     if (route === 'start-auth') return start(data, host)
     if (route === 'auth-result' || route === 'stop-auth') {
@@ -122,11 +143,18 @@ export async function connection(route, data, signal, host, prompt) {
       links.delete(data.credential)
       return {}
     }
-    const link = links.get(data.credential)
-    check(link, 'Connection expired. Reconnect in Settings.')
+    check(link, 'Connection expired or was disconnected. Reconnect in Settings.')
     if (route.startsWith('drive-')) {
       check(link.provider === 'Drive', 'Connect Google Drive first.')
       return await drive(link.key, route, data, signal)
+    }
+    if (route === 'check-key') {
+      check(link.provider !== 'Drive', 'Choose an AI connection.')
+      const models = await catalog(link, signal)
+      check(links.get(credential) === link, 'Connection was disconnected. Reconnect in Settings.')
+      link.models = models
+      keepAlive(link)
+      return describe(credential, link)
     }
     check(
       link.provider !== 'Drive' &&
@@ -135,8 +163,15 @@ export async function connection(route, data, signal, host, prompt) {
         (route === 'ask' || route === 'edit'),
       'Review this request before sending.',
     )
+    if (isLocal(link.provider))
+      check(
+        link.models.includes(data.model),
+        'Choose an installed model from the local server’s catalog.',
+      )
+    keepAlive(link)
     return await complete(link, data.model, prompt.instructions, prompt.input, signal)
   } catch (error) {
+    if (link && link.provider !== 'Drive' && rejectedCredential(error)) links.delete(credential)
     return failure(error)
   }
 }
