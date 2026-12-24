@@ -13,6 +13,12 @@ try {
     if (m.type() === 'error') failures.push(m.text().slice(0, 180))
   })
   page.setDefaultTimeout(8000)
+  let profile
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: { status: profile ? 'connected' : 'disconnected', sharing: false, avatarSeed: profile },
+    }),
+  )
   await page.goto(host)
   const mark = page.getByRole('img', { name: 'Leafset' })
   await mark.waitFor()
@@ -64,8 +70,21 @@ try {
   assert.equal(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
   await mark.evaluate((el) => (el.style.fontSize = '240px'))
   await mark.screenshot({ path: '.cache/leafset-proof.png' })
+  await page.getByText('Continue locally').click()
+  await page.locator('.library').waitFor()
+  const portrait = async (seed) => {
+    profile = seed
+    await page.reload()
+    await page.locator('.identity').filter({ hasText: 'ChatGPT' }).waitFor({ state: 'attached' })
+    return page.locator('.avatar').innerHTML()
+  }
+  const first = await portrait(42)
+  assert.notEqual(first, await portrait(99181))
+  assert.equal(first, await portrait(42))
   assert.deepEqual(failures, [])
-  console.log('Verified Claude, text-only Leafset, mobile and reduced motion.')
+  console.log(
+    'Verified Claude, text-only Leafset, mobile, reduced motion and profile-specific portraits.',
+  )
 } finally {
   await browser.close()
 }
