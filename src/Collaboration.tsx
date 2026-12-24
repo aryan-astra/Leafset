@@ -7,6 +7,8 @@ import type { Note } from './project'
 import { Modal } from './Library'
 import { type Project } from './project'
 type Props = {
+  dialog: 'Collaborate' | 'Comments' | ''
+  show: (dialog: Props['dialog']) => void
   project: Project
   live: Live
   active: string
@@ -14,8 +16,7 @@ type Props = {
   open: (name: string, line?: number) => void
   view: RefObject<EditorView | null>
 }
-export function Collaboration({ project, live, active, change, open, view }: Props) {
-  const [dialog, show] = useState<'Collaborate' | 'Comments' | ''>('')
+export function Collaboration({ project, live, active, change, open, view, dialog, show }: Props) {
   const [alias, name] = useState(''),
     [body, write] = useState('')
   const peers = live.room.online.length

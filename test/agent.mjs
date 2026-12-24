@@ -52,7 +52,27 @@ try {
     (await (await post('initialize', { protocolVersion: '2025-11-25' })).json()).result.serverInfo.name,
     'Leafset',
   )
-  assert.equal((await (await post('tools/list')).json()).result.tools.length, 3)
+  const names = (await (await post('tools/list')).json()).result.tools.map((t) => t.name)
+  assert.deepEqual(names.sort(), [
+    'list_files',
+    'propose_edit',
+    'read_text',
+    'workspace_action',
+    'workspace_state',
+  ])
+  const state = async () => JSON.parse((await call('workspace_state')).content[0].text)
+  const control = (args) => call('workspace_action', args)
+  assert.equal((await state()).active, 'main.tex')
+  assert.equal((await control({ type: 'eval' })).isError, true)
+  assert.equal((await control({ type: 'new_file', file: '../test.tex' })).isError, true)
+  assert.equal((await control({ type: 'zoom', value: 135 })).isError, false)
+  assert.equal((await state()).pdf.zoom, 135)
+  assert.equal((await control({ type: 'pdf_batch', count: 10 })).isError, false)
+  await p.getByText('Export 10 numbered PDF copies').waitFor()
+  assert.equal((await state()).reviewPending, true)
+  await click('Discard')
+  assert.match((await state()).lastAction, /Discarded/)
+
   assert.match((await call('list_files')).content[0].text, /main.tex/)
   assert.equal((await call('read_text', { file: '../forbidden' })).isError, true)
   const file = 'main.tex',
@@ -77,6 +97,19 @@ try {
     { timeout: 90000 },
   )
   await p.locator('.page canvas').first().waitFor()
+  await p.locator('button[title="Fit width"]', { hasText: '135%' }).waitFor()
+  assert.equal((await control({ type: 'zoom', value: 'out' })).isError, false)
+  await p.locator('button[title="Fit width"]', { hasText: '120%' }).waitFor()
+  assert.equal(
+    (await control({ type: 'comment', file, line: 1, text: 'Review the title' })).isError,
+    false,
+  )
+  await click('Confirm')
+  await p.locator('dialog[open]').waitFor({ state: 'hidden' })
+  assert.equal((await state()).comments, 1)
+  assert.equal((await control({ type: 'panel', value: 'comments' })).isError, false)
+  await p.getByText('Review the title', { exact: true }).waitFor()
+  await click('Close')
   await click('Back to projects')
   await p.locator('.library').waitFor()
   assert.equal((await post('tools/list')).status, 401)

@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, type RefObject } from 'react'
+import type { ProjectActions } from './ProjectActions'
+import { useState, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { Cable, Copy, Check, Unplug } from 'lucide-react'
 import { api, parseReview, apply, checkReferences, type Edit } from './changes'
 import type { Project } from './project'
@@ -53,7 +54,12 @@ export function useLocalAgent(
   latest: RefObject<Project>,
   validate: (p: Project, s: AbortSignal) => Promise<Output>,
   accept: (p: Project, out: Output) => void,
+  bridge: ProjectActions,
 ) {
+  const actions = useRef(bridge)
+  useLayoutEffect(() => {
+    actions.current = bridge
+  })
   const [link, connect] = useState<Link>(),
     [error, warn] = useState(''),
     [busy, wait] = useState(false),
@@ -79,11 +85,20 @@ export function useLocalAgent(
         if (!id || signal.aborted) continue
         let result
         try {
-          result = request(latest.current, name, args, (d) => {
-            if (pending.current) throw Error('Finish reviewing the current edit first.')
-            pending.current = d
-            show(d)
-          })
+          const workspace = actions.current
+          if (name === 'workspace_state')
+            result = { ...workspace.state(), reviewPending: workspace.pending() || !!pending.current }
+          else if (name === 'workspace_action') {
+            if (pending.current || document.querySelector('dialog[open]'))
+              throw Error('Finish the open dialog in Leafset first.')
+            result = { status: workspace.request(args, 'mcp', latest.current, signal) }
+          } else
+            result = request(latest.current, name, args, (d) => {
+              if (workspace.pending()) throw Error('Finish the current workspace action first.')
+              if (pending.current) throw Error('Finish reviewing the current edit first.')
+              pending.current = d
+              show(d)
+            })
           note('Last request · ' + name.replaceAll('_', ' '))
         } catch (e) {
           result = { error: (e as Error).message }
@@ -131,8 +146,8 @@ export function useLocalAgent(
   const controls = (
     <div className="connectStack">
       <p>
-        Let a trusted local MCP client list project files, read text and propose edits. You review each
-        change before Leafset builds and applies it. Your agent may share text with its model provider.
+        A trusted MCP client can read this project's text, navigate files and the PDF, and propose edits,
+        builds and downloads. Review changes in Leafset. The client may send text to its provider.
       </p>
       {demo ? (
         <small>

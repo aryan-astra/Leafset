@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useImperativeHandle, type Ref } from 'react'
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
@@ -101,7 +101,11 @@ function Page({
   )
 }
 
+export type PdfNavigation = { page: number; pages: number; go: (page: number) => void }
 export default function Pdf({
+  navigation,
+  zoom,
+  scale,
   toolbar,
   bytes,
   map,
@@ -109,6 +113,9 @@ export default function Pdf({
   locate,
   stats,
 }: {
+  navigation: Ref<PdfNavigation>
+  zoom: number
+  scale: (zoom: number) => void
   toolbar: HTMLDivElement | null
   bytes: Uint8Array
   map: Position[]
@@ -118,7 +125,6 @@ export default function Pdf({
 }) {
   const [doc, set] = useState<PDFDocumentProxy>()
   const [width, resize] = useState(0)
-  const [zoom, scale] = useState(1)
   const [pageNumber, typePage] = useState('')
   const [current, go] = useState(1)
   const [error, fail] = useState('')
@@ -160,6 +166,7 @@ export default function Pdf({
     if (!Number.isInteger(n) || n < 1 || n > (doc?.numPages || 0)) return
     root.current?.children[n - 1]?.scrollIntoView({ block: 'start' })
   }
+  useImperativeHandle(navigation, () => ({ page: current, pages: doc?.numPages ?? 0, go: jumpPage }))
   function locatePage(page: number, x: number, y: number) {
     const distance = (p: Position) => Math.abs(y - p.y) * 4 + Math.abs(x - p.x)
     const near = map.filter((p) => p.page === page).sort((a, b) => distance(a) - distance(b))[0]

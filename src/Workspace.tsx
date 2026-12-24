@@ -1,4 +1,7 @@
 import { Hanami } from './Hanami'
+import { useProjectActions } from './ProjectActions'
+import { actionLabel, type ViewAction } from './commands'
+import type { PdfNavigation } from './Pdf'
 import { useLocalAgent } from './LocalAgent'
 import { Cable } from 'lucide-react'
 import { useLive } from './LivePanel'
@@ -92,11 +95,9 @@ export default function Workspace({
   const [leaving, leave] = useState(false)
   const chat = useThreads()
   const engine = useBuild(p, latest, change)
-  const agent = useLocalAgent(latest, engine.validate, (next, out) => {
-    change(snapshot(next), 'Before agent edit')
-    engine.accept(next, out)
-    reference('')
-  })
+  const pdfNav = useRef<PdfNavigation>(null)
+  const [zoom, scale] = useState(1)
+  const [collaboration, showCollaboration] = useState<'Collaborate' | 'Comments' | ''>('')
   const [active, setActive] = useState(p.main)
   const [tabs, openTabs] = useState([p.main])
   const [panel, switchPanel] = useState('Source')
@@ -116,12 +117,112 @@ export default function Workspace({
   const upload = useRef<HTMLInputElement>(null)
   const cache = useRef<Record<string, { line: number; scroll: number }>>({})
   const idx = useMemo(() => indexFiles(p.files, p.main), [p.files, p.main])
-  const issue = diagnostic(engine.problem)
+  const problem = engine.problem
+  const issue = diagnostic(problem)
   const pdfs = Object.keys(p.files).filter(isPdf)
   const bytes = ref ? p.files[ref] : engine.output?.pdf
   const paths = Object.keys(p.files)
   const title = typeof p.files[active] === 'string'
   const mobile = () => window.innerWidth <= 850
+  function navigate(a: ViewAction) {
+    const label = actionLabel(a)
+    if (a.type === 'open_file') open(a.file, a.line)
+    if (a.type === 'zoom') {
+      const pct =
+        a.value === 'fit'
+          ? 100
+          : typeof a.value === 'number'
+            ? a.value
+            : Math.min(300, Math.max(50, Math.round(zoom * 100) + (a.value === 'in' ? 15 : -15)))
+      scale(pct / 100)
+      if (bytes && mobile()) switchPanel('PDF')
+      return bytes
+        ? 'PDF zoom · ' + pct + '%'
+        : 'Zoom set to ' + pct + '% for the next PDF. Choose Build to see it.'
+    }
+    if (a.type === 'page') {
+      const nav = pdfNav.current
+      if (!nav?.pages) throw Error('Open or build a PDF first.')
+      if (nav.pages < a.value) throw Error('This PDF has ' + nav.pages + ' pages.')
+      switchPanel('PDF')
+      requestAnimationFrame(() => nav.go(a.value))
+    }
+    if (a.type === 'panel') {
+      const v = a.value
+      if (v === 'source') open(active)
+      else if (v === 'chat') {
+        expand(false)
+        chat.expand(!mobile())
+        switchPanel('Chat')
+      } else if (v === 'pdf' || v === 'expand' || v === 'split') {
+        switchPanel('PDF')
+        expand(v === 'expand' && !mobile())
+      } else if (v === 'files' || v === 'hide files') toggle(v === 'files')
+      else if (v === 'comments' || v === 'collaborate')
+        showCollaboration(v === 'comments' ? 'Comments' : 'Collaborate')
+      else
+        show(
+          {
+            history: 'History',
+            references: 'References',
+            settings: 'Project settings',
+            'build log': 'Build log',
+            agent: 'Local agent',
+          }[v],
+        )
+    }
+    return label + ' · Done'
+  }
+  const controls = useProjectActions({
+    latest,
+    engine,
+    change,
+    flush,
+    navigate,
+    updated: (a) => {
+      reference('')
+      if (a.type === 'new_file') open(a.file)
+      else if (a.type === 'rename_file' || a.type === 'remove_file') {
+        openTabs((t) => t.filter((f) => f !== a.file))
+        if (active === a.file) open(a.type === 'rename_file' ? a.name : latest.current.main)
+      } else if (mobile() && (a.type === 'build' || a.type === 'export_pdf')) switchPanel('PDF')
+    },
+    state: () => ({
+      project: p.name,
+      main: p.main,
+      compiler: p.engine,
+      active,
+      files: paths.slice(0, 80),
+      fileCount: paths.length,
+      outline: idx.outline.slice(0, 26).map((s) => [s.name.slice(0, 90), s.file, s.line]),
+      missingCitations: idx.missing.slice(0, 16),
+      comments: Object.values(p.comments ?? {}).flat().length,
+      shared: !!p.shared,
+      connectedEditors: live.room.online.length,
+      syncPending: live.room.waiting,
+      autoBuild: engine.auto,
+      building: engine.busy,
+      issue: problem ? issue.issue.slice(0, 240) : undefined,
+      pdf: {
+        file: ref || 'Output',
+        visible: !!bytes,
+        current: ref ? undefined : engine.fresh,
+        zoom: Math.round(zoom * 100),
+        page: pdfNav.current?.page,
+        pages: pdfNav.current?.pages,
+      },
+    }),
+  })
+  const agent = useLocalAgent(
+    latest,
+    engine.validate,
+    (next, out) => {
+      change(snapshot(next), 'Before agent edit')
+      engine.accept(next, out)
+      reference('')
+    },
+    controls,
+  )
   useEffect(() => {
     const desktop = matchMedia('(min-width: 1051px)')
     const phone = matchMedia('(max-width: 850px)')
@@ -286,7 +387,6 @@ export default function Workspace({
     }
     show('')
   }
-  const problem = engine.problem
   const out = engine.output
   const attachButton = (
     <button onClick={add} title="Add files" aria-label="Add files">
@@ -331,7 +431,16 @@ export default function Workspace({
         </button>
         <span className="fill" />
 
-        <Collaboration live={live} project={p} active={active} view={view} open={open} change={change} />
+        <Collaboration
+          dialog={collaboration}
+          show={showCollaboration}
+          live={live}
+          project={p}
+          active={active}
+          view={view}
+          open={open}
+          change={change}
+        />
         <button aria-label="History" title="History" onClick={() => show('History')}>
           <History />
         </button>
@@ -344,6 +453,7 @@ export default function Workspace({
         </button>
       </header>
       {agent.review}
+      {controls.review}
       {live.notice && (
         <Modal
           title="Sync pending"
@@ -606,6 +716,7 @@ export default function Workspace({
             <div className="center">Binary file · {active}</div>
           )}
           <Assistant
+            controls={controls}
             key={'chat:' + active}
             chat={chat}
             chatting={mobile() ? panel === 'Chat' : chat.wide}
@@ -729,6 +840,9 @@ export default function Workspace({
             <Suspense fallback={<div className="center">Opening PDF…</div>}>
               <Pdf
                 key={ref}
+                navigation={pdfNav}
+                zoom={zoom}
+                scale={scale}
                 toolbar={toolbar}
                 bytes={bytes}
                 map={ref || !engine.fresh ? [] : out?.map || []}
