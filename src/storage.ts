@@ -13,6 +13,13 @@ export async function library(): Promise<Project[]> {
     request.onerror = () => reject(request.error)
   })
 }
+export async function storedProject(id: string): Promise<Project | undefined> {
+  const request = (await db).transaction('projects').objectStore('projects').get(id)
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
 export function persist(p: Project, remove = false) {
   return persistMany([p], remove)
 }
@@ -34,7 +41,13 @@ export async function persistMany(projects: Project[], remove = false): Promise<
         else store.put(p)
       }
     }
-    tx.oncomplete = () => resolve()
+    tx.oncomplete = () => {
+      resolve()
+      if (!remove && document.hidden)
+        window.dispatchEvent(
+          new CustomEvent('leafset-hidden-save', { detail: projects.map((p) => p.id) }),
+        )
+    }
     tx.onabort = () =>
       reject(tx.error || Error('Local storage unavailable. Export a ZIP to keep your work.'))
   })
