@@ -2,7 +2,19 @@ import { demo } from './mode'
 import { Sky } from './Sky'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, Check, LoaderCircle } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  LoaderCircle,
+  Plus,
+  Minus,
+  RefreshCw,
+  Type,
+  HardDrive,
+  Layers,
+  LogOut,
+} from 'lucide-react'
 import { api } from './changes'
 import { library } from './storage'
 import type { Project } from './project'
@@ -64,6 +76,11 @@ function App() {
   const model = models.find((m) => m.slug === slug)
   const [waiting, wait] = useState(false)
   const [size, font] = useState(Number(localStorage.fontSize) || 13.5)
+  function resizeFont(delta: number) {
+    const next = Math.max(12, Math.min(22, size + delta))
+    font(next)
+    localStorage.fontSize = String(next)
+  }
   async function reload() {
     list(await library())
   }
@@ -192,89 +209,111 @@ function App() {
             </p>
           )}
           {dialog === 'Settings' && (
-            <>
-              <label>
-                <span className="row">
-                  Source text size
-                  <span className="fill" />
-                  <output>{size}px</output>
-                </span>
-                <input
-                  type="range"
-                  min="12"
-                  step="0.5"
-                  max="22"
-                  value={size}
-                  onChange={(e) => {
-                    localStorage.fontSize = e.target.value
-                    font(+e.target.value)
-                  }}
-                />
-              </label>
-              <h3>ChatGPT</h3>
-              <p>
-                {demo
-                  ? 'Developer preview · simulated responses'
-                  : connected
-                    ? session.sharing
-                      ? 'Connected · Plan sharing enabled'
-                      : 'Signed in without plan access'
-                    : 'Working locally on this device'}
-              </p>
-              {session.sharing && (
-                <>
-                  <label>
-                    ChatGPT model
-                    <select
-                      aria-label="ChatGPT model"
-                      value={slug}
-                      disabled={!models.length}
-                      onChange={(e) => select(e.target.value)}
-                    >
-                      {!models.length && (
-                        <option>{loading ? 'Loading models…' : 'Models unavailable'}</option>
-                      )}
-                      {models.map((m) => (
-                        <option key={m.slug} value={m.slug}>
-                          {m.displayName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {catalogError && <small role="alert">{catalogError}</small>}
-                  <button className="outline" disabled={loading} onClick={() => refresh((n) => n + 1)}>
-                    Refresh models
+            <div className="preferences">
+              <div className="setting">
+                <Type />
+                <span className="fill">Editor text size</span>
+                <div className="stepper">
+                  <button
+                    title="Smaller text"
+                    aria-label="Smaller text"
+                    disabled={size <= 12}
+                    onClick={() => resizeFont(-0.5)}
+                  >
+                    <Minus />
                   </button>
-                  <small>
-                    Check your plan and Leafset limits in ChatGPT. Exact totals aren’t shared with
-                    Leafset.
+                  <output>{size} px</output>
+                  <button
+                    title="Larger text"
+                    aria-label="Larger text"
+                    disabled={size >= 22}
+                    onClick={() => resizeFont(0.5)}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+              </div>
+              <div className="setting">
+                <HardDrive />
+                <span className="fill">Project storage</span>
+                <small>This browser</small>
+              </div>
+              <div className="providerSettings">
+                <div className="setting">
+                  <Layers />
+                  <span className="fill">ChatGPT</span>
+                  <small className="statusBadge">
+                    {demo
+                      ? 'Simulated'
+                      : session.sharing
+                        ? 'Connected'
+                        : connected
+                          ? 'Plan access off'
+                          : 'Offline'}
                   </small>
-                </>
-              )}
-              {!session.sharing && (
-                <button className="outline" onClick={account.connect}>
-                  Connect ChatGPT
-                </button>
-              )}
-              {connected && !demo && (
-                <button
-                  onClick={async () => {
-                    try {
-                      auth(await api('disconnect'))
-                      sessionStorage.removeItem('creditsOff')
-                    } catch (e) {
-                      fail((e as Error).message)
-                    }
-                  }}
-                >
-                  Disconnect
-                </button>
-              )}
-              <p>Projects are saved here in this browser. Export a ZIP before clearing site data.</p>
-              <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-                Manage ChatGPT usage ↗
-              </a>
-            </>
+                </div>
+                {session.sharing ? (
+                  <>
+                    <div className="row">
+                      <select
+                        className="fill"
+                        aria-label="ChatGPT model"
+                        value={slug}
+                        disabled={!models.length}
+                        onChange={(e) => select(e.target.value)}
+                      >
+                        {!models.length && (
+                          <option>{loading ? 'Loading models…' : 'Models unavailable'}</option>
+                        )}
+                        {models.map((m) => (
+                          <option key={m.slug} value={m.slug}>
+                            {m.displayName}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        title="Refresh models"
+                        aria-label="Refresh models"
+                        disabled={loading}
+                        onClick={() => refresh((n) => n + 1)}
+                      >
+                        <RefreshCw className={loading ? 'spin' : ''} />
+                      </button>
+                    </div>
+                    {catalogError && <small role="alert">{catalogError}</small>}
+                  </>
+                ) : (
+                  <button className="outline" onClick={account.connect}>
+                    Connect ChatGPT
+                  </button>
+                )}
+                {demo ? (
+                  <small>Preview requests stay on this device.</small>
+                ) : (
+                  connected && (
+                    <div className="row">
+                      <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
+                        Manage usage <ArrowUpRight />
+                      </a>
+                      <span className="fill" />
+                      <button
+                        onClick={async () => {
+                          try {
+                            auth(await api('disconnect'))
+                            sessionStorage.removeItem('creditsOff')
+                          } catch (e) {
+                            fail((e as Error).message)
+                          }
+                        }}
+                      >
+                        <LogOut />
+                        Disconnect
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
           )}
           {dialog === 'Connect ChatGPT' && (
             <>

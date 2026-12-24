@@ -6,6 +6,16 @@ import { Actions } from './Actions'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   X,
+  Settings2,
+  History,
+  BookOpen,
+  Users,
+  MessageSquare,
+  FilePlus2,
+  ShieldCheck,
+  ScrollText,
+  CloudUpload,
+  type LucideIcon,
   Star,
   FolderClosed,
   PanelsTopLeft,
@@ -31,6 +41,25 @@ import { pack, readImport, flattenRoot } from './archive'
 import { download, persist } from './storage'
 import { Brand } from './brand/Brand'
 
+const symbols: Record<string, LucideIcon> = {
+  Settings: Settings2,
+  'Project settings': Settings2,
+  History,
+  References: BookOpen,
+  'Find literature': Search,
+  'New project': FolderClosed,
+  'New file': FilePlus2,
+  Collaborate: Users,
+  Comments: MessageSquare,
+  'Rename file': Pencil,
+  'Rename project': Pencil,
+  'Delete project': Trash2,
+  'Remove file': Trash2,
+  Privacy: ShieldCheck,
+  Terms: ScrollText,
+  'Import project': FolderArchive,
+  Import: ArrowUpFromLine,
+}
 export function Modal({
   title,
   close,
@@ -41,6 +70,7 @@ export function Modal({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const Icon = symbols[title] ?? FileText
   useEffect(() => {
     const el = ref.current!
     el.showModal()
@@ -57,6 +87,7 @@ export function Modal({
     >
       <div className="dialogBody">
         <div className="row">
+          <Icon />
           <h2>{title}</h2>
           <span className="fill" />
           <button aria-label="Close" onClick={close}>
@@ -444,7 +475,10 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
         <Modal title={dialog || 'Project'} close={() => start('')}>
           {dialog === 'Import' && (
             <div className="choices">
-              <p>Choose a source or drop files here.</p>
+              <div className="dropHint">
+                <CloudUpload />
+                Drop files here or choose a source
+              </div>
               <input
                 ref={file}
                 type="file"
@@ -497,9 +531,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 <FileText />
                 PDF as a reference
               </button>
-              <small>
-                Up to 500 files and 48 MB expanded. A PDF opens alongside an editable document.
-              </small>
+              <small>Up to 500 files · 48 MB after extraction</small>
             </div>
           )}
           {dialog === 'Delete project' && (
@@ -545,17 +577,22 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                   <p>{Object.keys(files).length} files · Check the main document before opening.</p>
                 </>
               )}
-              <button
-                className="primary submit"
-                disabled={busy || (dialog === 'Rename project' && !name.trim())}
-              >
-                {dialog === 'New project'
-                  ? 'Create project'
-                  : dialog === 'Rename project'
-                    ? 'Save'
-                    : 'Open project'}{' '}
-                <ArrowRight />
-              </button>
+              <div className="formActions">
+                <button type="button" onClick={() => start('')}>
+                  Cancel
+                </button>
+                <button
+                  className="primary submit"
+                  disabled={busy || (dialog === 'Rename project' && !name.trim())}
+                >
+                  {dialog === 'New project'
+                    ? 'Create project'
+                    : dialog === 'Rename project'
+                      ? 'Save'
+                      : 'Open project'}{' '}
+                  <ArrowRight />
+                </button>
+              </div>
             </form>
           )}
           {busy && <p>Reading project…</p>}

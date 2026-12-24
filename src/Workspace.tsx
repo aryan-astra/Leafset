@@ -833,18 +833,21 @@ export default function Workspace({
           )}
           {dialog === 'References' && (
             <>
-              <label className="search row">
-                <Search />
-                <input
-                  value={find}
-                  onChange={(e) => search(e.target.value)}
-                  placeholder="Search author, title or key"
-                />
-              </label>
-              <button className="outline" onClick={() => show('Find literature')}>
-                <LibraryBig />
-                Find literature
-              </button>
+              <div className="row referenceSearch">
+                <label className="search row fill">
+                  <Search />
+                  <input
+                    value={find}
+                    onChange={(e) => search(e.target.value)}
+                    aria-label="Find citation"
+                    placeholder="Filter by key or title"
+                  />
+                </label>
+                <button className="outline" onClick={() => show('Find literature')}>
+                  <LibraryBig />
+                  Find literature
+                </button>
+              </div>
               {idx.missing.length > 0 && (
                 <p className="danger">Missing keys · {idx.missing.join(', ')}</p>
               )}
@@ -891,6 +894,10 @@ export default function Workspace({
             >
               <input
                 autoFocus
+                onFocus={(e) => {
+                  const end = dialog === 'Rename file' ? name.lastIndexOf('.') : -1
+                  e.target.setSelectionRange(0, end > 0 ? end : name.length)
+                }}
                 aria-label="Name"
                 maxLength={150}
                 value={name}
@@ -900,9 +907,15 @@ export default function Workspace({
               {dialog === 'Rename file' && (
                 <p>Update any references to this path in the source after renaming.</p>
               )}
-              <button className="primary submit" disabled={!name.trim()}>
-                Save
-              </button>
+              <div className="formActions">
+                <button type="button" onClick={() => show('')}>
+                  Cancel
+                </button>
+                <button className="primary submit" disabled={!name.trim()}>
+                  <Check />
+                  {dialog === 'New file' ? 'Create file' : 'Save'}
+                </button>
+              </div>
             </form>
           )}
         </Modal>
