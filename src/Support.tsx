@@ -117,7 +117,7 @@ export function Policies({ privacy }: { privacy: boolean }) {
       </nav>
       <article>
         <h1>{title}</h1>
-        <small>Updated 25 December 2026</small>
+        <small>Updated 26 December 2026</small>
         {privacy ? (
           <>
             <p>
@@ -131,10 +131,15 @@ export function Policies({ privacy }: { privacy: boolean }) {
               separate browser storage.
             </p>
             <p>
-              On leafset.pages.dev, you can allow optional diagnostics. Declining leaves the editor fully
-              available. The local edition sends no usage reports. With permission, Cloudflare Web
-              Analytics measures visits and performance. Its beacon can receive the page address,
-              referrer and browser, region and timing information. See{' '}
+              On leafset.pages.dev, daily counts of visits, actions and error categories are on by
+              default. These counts have no browser identifier or document details. You can turn them off
+              in Settings → Diagnostics. We respect previous opt-outs, Global Privacy Control and Do Not
+              Track. The local edition sends no usage reports.
+            </p>
+            <p>
+              If you turn on detailed diagnostics, Cloudflare Web Analytics measures visits and
+              performance. Its beacon can receive the page address, referrer and browser, region and
+              timing information. See{' '}
               <a
                 href="https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/"
                 rel="noreferrer"
@@ -153,12 +158,13 @@ export function Policies({ privacy }: { privacy: boolean }) {
               .
             </p>
             <p>
-              Leafset also saves a random identifier in this browser and stores a digest in a private
-              Cloudflare D1 database. It counts active browsers and helps the maintainer investigate
-              problems. An open, visible tab checks in every two minutes. Reports can include the time,
-              release, activity, browser family and major version, operating system, approximate
-              viewport, available processor and memory estimates, connectivity, compiler, build time,
-              file count, total and largest file sizes, error category and application line and column.
+              Detailed diagnostics also save a random identifier in this browser and store a digest in a
+              private Cloudflare D1 database. It counts active browsers and helps the maintainer
+              investigate problems. An open, visible tab checks in every two minutes. Reports can include
+              the time, release, activity, browser family and major version, operating system,
+              approximate viewport, available processor and memory estimates, connectivity, compiler,
+              build time, file count, total and largest file sizes, error category and application line
+              and column.
             </p>
             <p>
               Automatic reports exclude filenames, paths, document contents, chats, keys, raw logs and
@@ -174,7 +180,22 @@ export function Policies({ privacy }: { privacy: boolean }) {
               retries when you reconnect or revisit. Reload open tabs to stop an already loaded
               Cloudflare beacon. Deleting reports does not erase Cloudflare’s aggregate statistics.
             </p>
+            <h2>Feedback</h2>
+            <p>
+              When you submit feedback, the category, message, time and optional reply address go to
+              Leafset’s private Cloudflare database. The maintainer uses them to answer you and fix
+              problems. Nothing from your project or account is attached automatically. Never include
+              credentials or private documents. Messages expire after 90 days. To limit spam, the service
+              counts submissions using a keyed digest of your network address that changes hourly.
+              Expired entries are removed in batches as new submissions arrive.
+            </p>
             <h2>Model providers and agents</h2>
+            <p>
+              A key connected directly in the browser goes to the chosen provider. Leafset keeps it in
+              tab memory until you disconnect, reload, close the page or leave it unused for an hour.
+              Only use a trusted browser and extensions. Other scripts with page access could read a key.
+              Use a restricted key with a spending limit where possible.
+            </p>
             <p>
               Send or Enter shares your message and relevant document excerpts, filenames and recent
               conversation with the selected provider. Use Preview request to inspect the context first.
@@ -312,7 +333,8 @@ export function Policies({ privacy }: { privacy: boolean }) {
           <a href="https://github.com/aryan-astra" target="_blank" rel="noreferrer">
             Aryan Shukla
           </a>
-          . Use the contact details on the maintainer’s profile for privacy questions. Keep private
+          . Use Settings → Feedback to report a problem or ask a privacy question. Include a reply
+          address if you want a response. You can also use the maintainer’s profile. Keep private
           documents, credentials and diagnostics out of public issues.
         </p>
         <p>
