@@ -7,6 +7,7 @@ import {
   browserProvider,
   browserStatus,
   clearBrowserKeys,
+  needsFirstUse,
 } from './browserKeys'
 import { demo } from './mode'
 import { DeviceLink, useDevice } from './DeviceLink'
@@ -310,7 +311,7 @@ export function Connections({
   function assigned(provider: string) {
     const chat = rules.Chat === 'Key:' + provider,
       edit = rules.Edit === 'Key:' + provider
-    if (tool || (!chat && !edit && provider === 'Sarvam')) return 'none'
+    if (tool || (!chat && !edit && provider === 'Sarvam' && (!hosted || linked))) return 'none'
     return chat === edit ? 'both' : chat ? 'Chat' : 'Edit'
   }
   const [provider, choose] = useState(initial || links[0]?.provider || (hosted ? '' : 'OpenAI'))
@@ -349,6 +350,7 @@ export function Connections({
   const local = isLocalProvider(provider)
   const status = current && connectionLabel(current)
   const connected = current && status !== 'Reconnect'
+  const publicCatalog = current?.provider === 'Sarvam' && browserKey(current.credential)
   const direct =
     hosted &&
     browserProvider(provider) &&
@@ -428,7 +430,7 @@ export function Connections({
             : item,
         ),
       )
-      notify('Connection checked. Models refreshed.')
+      notify(publicCatalog ? 'Public models refreshed.' : 'Connection checked. Models refreshed.')
     } catch (e) {
       warn((e as Error).message)
       refreshConnectionStatus()
@@ -486,7 +488,9 @@ export function Connections({
             return (
               <option key={p} value={p}>
                 {p === 'Compatible' ? 'Custom · OpenAI compatible' : p}
-                {link ? ' · ' + connectionLabel(link) : ''}
+                {link
+                  ? ' · ' + (needsFirstUse(link.credential) ? 'Key added' : connectionLabel(link))
+                  : ''}
               </option>
             )
           })}
@@ -495,7 +499,11 @@ export function Connections({
       {current && (
         <div className="row">
           <small className="fill" role="status">
-            {status === 'Reconnect' ? 'Connection ended. Reconnect to use ' + provider + '.' : status}
+            {status === 'Reconnect'
+              ? 'Connection ended. Reconnect to use ' + provider + '.'
+              : needsFirstUse(current.credential)
+                ? 'Key added. Sarvam checks it on your first request.'
+                : status}
           </small>
           <button disabled={busy} onClick={() => void disconnect(current)}>
             <LogOut />
@@ -533,7 +541,11 @@ export function Connections({
         <>
           {!demo && status !== 'Checking…' && (
             <button className="outline" disabled={busy} onClick={() => void checkConnection(current)}>
-              {busy ? 'Checking…' : 'Check connection and refresh models'}
+              {busy
+                ? 'Checking…'
+                : publicCatalog
+                  ? 'Refresh public models'
+                  : 'Check connection and refresh models'}
             </button>
           )}
           {current.models.length > 0 && (
@@ -664,7 +676,10 @@ export function Connections({
               <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">
                 Get a Sarvam key <ArrowUpRight />
               </a>{' '}
-              for your workspace. Leafset checks access through Document AI without uploading a file.
+              for your workspace.{' '}
+              {direct
+                ? 'Models are public. Sarvam checks your key when you send a request.'
+                : 'Leafset checks access through Document AI without uploading a file.'}{' '}
               Your workspace pays for any requests you send.
             </small>
           )}

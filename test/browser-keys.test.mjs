@@ -2,7 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { addBrowserKey, browserStatus, browserRequest, clearBrowserKeys } from '../src/browserKeys.ts'
+import {
+  addBrowserKey,
+  browserStatus,
+  browserRequest,
+  clearBrowserKeys,
+  needsFirstUse,
+} from '../src/browserKeys.ts'
 import { cloudProviders } from '../scripts/providers.mjs'
 
 const add = (provider, key = randomUUID()) => addBrowserKey(provider, key, new AbortController().signal)
@@ -64,6 +70,31 @@ test('Only fixed cloud providers accept a browser key and each origin is covered
     }
     await browserRequest('forget', link)
   }
+})
+test('Sarvam browser keys are verified on use and never sent to the public catalog', async (t) => {
+  const key = randomUUID()
+  let accepted = true
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/v2/models')) {
+      assert.ok(!JSON.stringify(options.headers).includes(key))
+      return Response.json({
+        data: [{ id: 'test', type: 'chat', access: 'standard', endpoints: ['/v2/chat/completions'] }],
+      })
+    }
+    assert.equal(url, 'https://api.sarvam.ai/v2/chat/completions')
+    assert.equal(options.headers['api-subscription-key'], key)
+    return accepted
+      ? Response.json({ choices: [{ message: { content: 'ok' } }] })
+      : new Response(null, { status: 401 })
+  })
+  const link = await add('Sarvam', key)
+  await browserRequest('check-key', link)
+  assert.ok(needsFirstUse(link.credential))
+  await browserRequest('ask', { ...link, ...request })
+  assert.ok(!needsFirstUse(link.credential))
+  accepted = false
+  await assert.rejects(browserRequest('ask', { ...link, ...request }), /401/)
+  assert.equal(browserStatus(link.credential), undefined)
 })
 test('Reviews are scoped and confirmed, and image requests exclude editor context', async (t) => {
   const key = randomUUID()

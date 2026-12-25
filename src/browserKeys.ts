@@ -21,11 +21,13 @@ type Session = {
   provider: string
   key: string
   browser: true
+  awaitingFirstUse: boolean
   expires: number
   discovery: Discovery
   life: AbortController
 }
 const sessions = new Map<string, Session>()
+export const needsFirstUse = (id: string) => sessions.get(id)?.awaitingFirstUse === true
 const hour = 3600000
 let page = new AbortController()
 function forget(id: string) {
@@ -48,7 +50,9 @@ export function browserStatus(credential: string): Link | undefined {
   return { credential, provider, expires, model: '', ...discovery }
 }
 async function discover(account: Pick<Session, 'provider' | 'key' | 'browser'>, signal: AbortSignal) {
-  const result = await catalog(account, signal)
+  // Sarvam's public catalog permits browser reads. Its authenticated Document AI
+  // check doesn't, so only send the key on a user-requested model call.
+  const result = await catalog(account, signal, account.provider !== 'Sarvam')
   signal.throwIfAborted()
   check(!JSON.stringify(result).includes(account.key), 'The model catalog contained a credential.')
   return result
@@ -65,7 +69,13 @@ export async function addBrowserKey(provider: string, key: string, cancel: Abort
     signal.throwIfAborted()
     for (const [id, old] of sessions) if (old.provider === provider) forget(id)
     const id = prefix + crypto.randomUUID()
-    sessions.set(id, { ...account, discovery, expires: Date.now() + hour, life: new AbortController() })
+    sessions.set(id, {
+      ...account,
+      discovery,
+      awaitingFirstUse: provider === 'Sarvam',
+      expires: Date.now() + hour,
+      life: new AbortController(),
+    })
     return browserStatus(id)!
   } catch (error) {
     signal.throwIfAborted()
@@ -143,6 +153,7 @@ export async function browserRequest(
     )
     signal.throwIfAborted()
     check(!result.text.includes(link.key), 'The response contained a credential.')
+    link.awaitingFirstUse = false
     return result
   } catch (error) {
     signal.throwIfAborted()

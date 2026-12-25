@@ -216,10 +216,11 @@ export function Policies({ privacy }: { privacy: boolean }) {
               Claude, connect a drive or enable model billing.
             </p>
             <p>
-              Connecting Sarvam checks your key through its Document AI capabilities endpoint. Recording
-              starts when you choose Start recording. Transcribe with Sarvam sends that clip. Read aloud
-              and Translate send the passage shown. Extract text sends a resized page image. Sarvam may
-              retain submitted data. Review its{' '}
+              For Sarvam, the browser loads public models and checks your key on your first model
+              request. The local server checks your key through Document AI without uploading a file.
+              Recording starts when you choose Start recording. Transcribe with Sarvam sends that clip.
+              Read aloud and Translate send the passage shown. Extract text sends a resized page image.
+              Sarvam may retain submitted data. Review its{' '}
               <a
                 href="https://docs.sarvam.ai/api/platform/data-retention"
                 target="_blank"
