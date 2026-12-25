@@ -9,6 +9,10 @@ import { usePortrait } from './usePortrait'
 
 export function AccountButton({ account }: { account: Account }) {
   const online = account.session.status === 'connected'
+  const profile = online && !demo ? account.session.identity : undefined
+  const label = demo
+    ? 'Developer'
+    : profile?.name || profile?.email || (online ? 'My account' : 'Local profile')
   const { seed } = usePortrait(account.session)
   const { plan, connected, error, running } = useBackupStatus()
   const state = plan
@@ -28,12 +32,13 @@ export function AccountButton({ account }: { account: Account }) {
       <button
         className="accountButton"
         aria-label="Settings"
-        title="Account and settings"
+        title={label + ' · Settings'}
         onClick={account.settings}
       >
         <Portrait seed={seed} />
         <span className="identity">
-          {demo ? 'Developer' : online ? 'ChatGPT' : 'Local profile'}
+          {label}
+          {!state && profile?.name && profile.email && <small>{profile.email}</small>}
           {state && (
             <small role="status" title={state}>
               {state}

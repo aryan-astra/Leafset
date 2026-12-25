@@ -53,7 +53,12 @@ import { ThemePicker } from './ThemePicker'
 import { WelcomeLinks, Policies } from './Support'
 
 const Workspace = lazy(() => import('./Workspace'))
-export type Session = { status: string; sharing: boolean; avatarSeed?: number }
+export type Session = {
+  status: string
+  sharing: boolean
+  avatarSeed?: number
+  identity?: { name?: string; email?: string }
+}
 export type Account = {
   links: Link[]
   storage: () => void

@@ -868,6 +868,9 @@ dialog details[open] > summary::after {
   margin-right: 5px;
 }
 .portraitToggle .fill {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-size: 13px;
   color: var(--text);
   font-weight: 500;

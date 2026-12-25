@@ -16,7 +16,12 @@ try {
   let profile
   await page.route('**/api/session', (route) =>
     route.fulfill({
-      json: { status: profile ? 'connected' : 'disconnected', sharing: false, avatarSeed: profile },
+      json: {
+        status: profile ? 'connected' : 'disconnected',
+        sharing: false,
+        avatarSeed: profile,
+        identity: profile === 42 ? { name: 'Tess Example', email: 'tess@example.test' } : undefined,
+      },
     }),
   )
   await page.goto(host)
@@ -108,10 +113,15 @@ try {
   const portrait = async (seed) => {
     profile = seed
     await page.reload()
-    await page.locator('.identity').filter({ hasText: 'ChatGPT' }).waitFor({ state: 'attached' })
+    await page
+      .locator('.identity')
+      .filter({ hasText: seed === 42 ? 'Tess Example' : 'My account' })
+      .waitFor({ state: 'attached' })
     return page.locator('.avatar').innerHTML()
   }
   const first = await portrait(42)
+  assert.match(await page.locator('.identity').first().innerText(), /tess@example.test/)
+  assert.ok(await page.evaluate(() => !JSON.stringify(localStorage).includes('tess@example.test')))
   assert.notEqual(first, await portrait(99181))
   assert.equal(first, await portrait(42))
   assert.deepEqual(failures, [])

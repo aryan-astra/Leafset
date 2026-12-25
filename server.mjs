@@ -124,7 +124,12 @@ async function api(route, data, signal) {
       state.status === 'connected' && state.profileId
         ? createHash('sha256').update(state.profileId).digest().readUInt32LE(0)
         : undefined
-    return { status: state.status, sharing: state.sharing, avatarSeed }
+    // Only return the session's approved display fields. Keep identifiers and credentials here.
+    const identity =
+      state.status === 'connected' && state.identity
+        ? { name: state.identity.name?.trim(), email: state.identity.email?.trim() }
+        : undefined
+    return { status: state.status, sharing: state.sharing, avatarSeed, identity }
   }
   if (route === 'models') {
     // listModels already checks the current profile and sharing grant. A

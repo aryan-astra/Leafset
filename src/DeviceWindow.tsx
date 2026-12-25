@@ -5,7 +5,7 @@ import { Brand } from './brand/Brand'
 import { Check, LoaderCircle } from 'lucide-react'
 
 const permissions = {
-  plan: 'Let this Leafset tab list your ChatGPT models and use your plan for questions and edits. Requests can use credits. Check your usage settings before continuing.',
+  plan: 'Let this Leafset tab show your ChatGPT name and email when available, list your models and use your plan for questions and edits. Requests can use credits. Check your usage settings before continuing.',
   models:
     'Let this Leafset tab connect your API keys and local model servers, list models and submit requests. Your providers may charge for usage.',
   storage:

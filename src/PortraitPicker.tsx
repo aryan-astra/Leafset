@@ -3,9 +3,11 @@ import { ChevronDown, Shuffle } from 'lucide-react'
 import { Portrait } from './Portrait'
 import { portraitName, portraitOptions } from './portraitSeeds'
 import { usePortrait } from './usePortrait'
+import { demo } from './mode'
 import type { Session } from './main'
 
 export function PortraitPicker({ session }: { session: Session }) {
+  const profile = !demo && session.status === 'connected' ? session.identity : undefined
   const { seed, original, choose } = usePortrait(session)
   const [options, show] = useState<number[]>()
   const recent = useRef<number[]>([])
@@ -31,7 +33,10 @@ export function PortraitPicker({ session }: { session: Session }) {
       >
         <Portrait seed={seed} />
         <span className="fill">
-          Profile picture<small aria-live="polite">{portraitName(seed)}</small>
+          {profile?.name || profile?.email || 'Profile picture'}
+          <small aria-live="polite">
+            {profile?.name && profile.email ? profile.email : portraitName(seed)}
+          </small>
         </span>
         <span>{options ? 'Done' : 'Change'}</span>
         <ChevronDown />
