@@ -120,10 +120,16 @@ export async function connectCloud(
   return { provider, account }
 }
 
-export type ClaudeIdentity = { avatarSeed: number; identity: { name?: string; email?: string } }
+export type ClaudeIdentity = {
+  avatarSeed: number
+  identity: { name?: string; email?: string }
+  remainingMs: number
+}
 export async function claudeSession(signal?: AbortSignal): Promise<ClaudeIdentity | undefined> {
   const result = await auth('claude', 'session', '', signal)
-  return result.identity && Number.isInteger(result.avatarSeed) ? result : undefined
+  return result.identity && Number.isInteger(result.avatarSeed) && result.remainingMs > 0
+    ? result
+    : undefined
 }
 export async function signInClaude(signal: AbortSignal) {
   await consent('claude', '', signal)

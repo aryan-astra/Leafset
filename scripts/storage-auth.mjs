@@ -166,8 +166,8 @@ export async function storageAuth(request, env) {
   }
   if (action === 'session') {
     try {
-      const { identity, avatarSeed } = await open('profile')
-      return json({ identity, avatarSeed })
+      const { identity, avatarSeed, until } = await open('profile')
+      return json({ identity, avatarSeed, remainingMs: until - Date.now() })
     } catch {
       return json({})
     }

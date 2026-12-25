@@ -221,6 +221,14 @@ function App() {
       profileUpdates.current = null
     }
   }, [claudeEnabled])
+  useEffect(() => {
+    if (!claude) return
+    // Keep the server's original expiry even in a tab left open all day.
+    const timer = window.setTimeout(() => {
+      displayClaude((current) => (current === claude ? undefined : current))
+    }, claude.remainingMs)
+    return () => window.clearTimeout(timer)
+  }, [claude])
   function updateClaude(profile?: ClaudeIdentity) {
     ++profileVersion.current
     displayClaude(profile)

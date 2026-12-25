@@ -100,7 +100,16 @@ test('Claude verifies identity only, binds the initiating browser and discards p
   await incomplete(path)
   const profile = await (await call('session')).json()
   assert.deepEqual(profile.identity, { name: 'Test Reader', email: 'test@example.org' })
-  assert.deepEqual(Object.keys(profile).sort(), ['avatarSeed', 'identity'])
+  assert.deepEqual(Object.keys(profile).sort(), ['avatarSeed', 'identity', 'remainingMs'])
+  const duration = 8 * 3600 * 1000
+  assert.ok(profile.remainingMs > 0 && profile.remainingMs <= duration)
+  const now = Date.now()
+  const clock = t.mock.method(Date, 'now', () => now + duration)
+  assert.deepEqual(await (await call('session')).json(), {})
+  clock.mock.restore()
+  claims = { email_verified: undefined }
+  await call(await start())
+  assert.deepEqual((await (await call('session')).json()).identity, { name: 'Test Reader' })
   await call('disconnect')
   assert.deepEqual(await (await call('session')).json(), {})
 })
