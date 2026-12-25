@@ -12,6 +12,8 @@ import {
   Plug,
   HardDriveDownload,
   MessageSquare,
+  Mic,
+  ScanText,
 } from 'lucide-react'
 import { AlignLeft, Radical, Feather, Eye, MessagesSquare } from 'lucide-react'
 import {
@@ -28,8 +30,6 @@ import {
 import { refreshConnectionStatus } from './Connections'
 import { ModelPicker } from './ModelPicker'
 import { Handoff } from './RouteSettings'
-import { InputTools } from './InputTools'
-import { VoiceTools } from './VoiceTools'
 import { createPortal } from 'react-dom'
 import { present, type Decision } from './inline'
 import { ThreadBar, type Threads } from './Threads'
@@ -55,6 +55,41 @@ import type { EditorView } from '@codemirror/view'
 import { diagnostic, type Output } from './compile'
 
 const TokenUsage = lazy(() => import('./TokenUsage'))
+const InputTools = lazy(() => import('./InputTools'))
+const VoiceTools = lazy(() => import('./VoiceTools'))
+
+function ComposerTool({
+  voice = false,
+  disabled,
+  children,
+}: {
+  voice?: boolean
+  disabled: boolean
+  children: (close: () => void) => React.ReactNode
+}) {
+  const [open, show] = useState(false)
+  const close = () => show(false)
+  const name = voice ? 'Voice & language' : 'Whiteboard to LaTeX'
+  return (
+    <>
+      <button
+        aria-label={voice ? 'Dictate a message' : name}
+        title={voice ? 'Dictate, read aloud or translate' : 'Images, PDF pages and whiteboard to LaTeX'}
+        disabled={disabled}
+        onClick={() => show(true)}
+      >
+        {voice ? <Mic /> : <ScanText />}
+      </button>
+      {open &&
+        createPortal(
+          <Modal title={name} close={close}>
+            <Suspense fallback={<small role="status">Loading…</small>}>{children(close)}</Suspense>
+          </Modal>,
+          document.body,
+        )}
+    </>
+  )
+}
 
 type Request = {
   credential?: string
@@ -787,18 +822,21 @@ export function Assistant({
               <path d="M2 8h12M8 2v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </button>
-          <InputTools
-            links={account.links}
-            connect={(provider) => account.connections(provider, p, true)}
-            reportUsage={chat.reportUsage}
-            key={chat.current.id}
-            view={view}
-            insert={insert}
-            pdf={pdf}
-            canAppend={15000 - question.length - (question ? 1 : 0)}
-            append={(text) => ask(question ? question + ' ' + text : text)}
-            disabled={!!proposal || !!working || !!pending}
-          />
+          <ComposerTool key={chat.current.id} disabled={!!proposal || !!working || !!pending}>
+            {(close) => (
+              <InputTools
+                close={close}
+                links={account.links}
+                connect={(provider) => account.connections(provider, p, true)}
+                reportUsage={chat.reportUsage}
+                view={view}
+                insert={insert}
+                pdf={pdf}
+                canAppend={15000 - question.length - (question ? 1 : 0)}
+                append={(text) => ask(question ? question + ' ' + text : text)}
+              />
+            )}
+          </ComposerTool>
           {chatting ? (
             <select
               aria-label="Chat context"
@@ -861,21 +899,24 @@ export function Assistant({
               ) : (
                 <ModelPicker account={account} task={task} project={p} />
               )}
-              <VoiceTools
-                key={'voice-' + chat.current.id}
-                links={account.links}
-                disabled={reading || !!proposal}
-                connect={() => account.connections('Sarvam', p, true)}
-                selection={() => {
-                  const state = view.current?.state
-                  return state?.sliceDoc(state.selection.main.from, state.selection.main.to) ?? ''
-                }}
-                draft={question}
-                append={(text) => {
-                  ask(question ? question + ' ' + text : text)
-                  requestAnimationFrame(() => prompt.current?.focus())
-                }}
-              />
+              <ComposerTool voice key={'voice-' + chat.current.id} disabled={reading || !!proposal}>
+                {(close) => (
+                  <VoiceTools
+                    close={close}
+                    links={account.links}
+                    connect={() => account.connections('Sarvam', p, true)}
+                    selection={() => {
+                      const state = view.current?.state
+                      return state?.sliceDoc(state.selection.main.from, state.selection.main.to) ?? ''
+                    }}
+                    draft={question}
+                    append={(text) => {
+                      ask(question ? question + ' ' + text : text)
+                      requestAnimationFrame(() => prompt.current?.focus())
+                    }}
+                  />
+                )}
+              </ComposerTool>
               <button
                 className="send primary"
                 aria-label="Send message"

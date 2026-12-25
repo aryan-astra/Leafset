@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { AudioLines, Mic, Square, Volume2, Languages, RotateCcw } from 'lucide-react'
-import { Modal } from './Library'
 import { api } from './changes'
 import { demo } from './mode'
 import { connectionLabel, type Link } from './routing'
@@ -52,58 +50,33 @@ export function LanguageOptions({ speech = false }: { speech?: boolean }) {
 
 type Props = {
   links: Link[]
-  disabled: boolean
+  close: () => void
   connect: () => void
   selection: () => string
   draft: string
   append: (text: string) => void
 }
-export function VoiceTools(props: Props) {
-  const [open, show] = useState(false)
+export default function VoiceTools(props: Props) {
   const link = props.links.find((l) => l.provider === 'Sarvam' && connectionLabel(l) === 'Connected')
-  return (
-    <>
-      <button
-        aria-label="Dictate a message"
-        title="Dictate, read aloud or translate"
-        disabled={props.disabled}
-        onClick={() => show(true)}
-      >
-        <Mic />
-      </button>
-      {open &&
-        createPortal(
-          <Modal title="Voice & language" close={() => show(false)}>
-            {demo || !link ? (
-              <div className="connectStack">
-                <p>
-                  Connect a speech model to dictate messages, hear a passage or translate selected text.
-                  Your writing model stays the same.
-                </p>
-                {demo ? (
-                  <small>
-                    Open local Leafset to use your own Sarvam key. Microphone access is off in this
-                    preview.
-                  </small>
-                ) : (
-                  <button className="primary" onClick={props.connect}>
-                    <Mic />
-                    Connect Sarvam
-                  </button>
-                )}
-              </div>
-            ) : (
-              <VoiceSession
-                {...props}
-                key={link.credential}
-                credential={link.credential}
-                close={() => show(false)}
-              />
-            )}
-          </Modal>,
-          document.body,
-        )}
-    </>
+  return demo || !link ? (
+    <div className="connectStack">
+      <p>
+        Connect a speech model to dictate messages, hear a passage or translate selected text. Your
+        writing model stays the same.
+      </p>
+      {demo ? (
+        <small>
+          Open local Leafset to use your own Sarvam key. Microphone access is off in this preview.
+        </small>
+      ) : (
+        <button className="primary" onClick={props.connect}>
+          <Mic />
+          Connect Sarvam
+        </button>
+      )}
+    </div>
+  ) : (
+    <VoiceSession {...props} key={link.credential} credential={link.credential} />
   )
 }
 
@@ -125,13 +98,7 @@ function encode(clip: Blob) {
   })
 }
 
-function VoiceSession({
-  credential,
-  selection,
-  append,
-  draft,
-  close,
-}: Props & { credential: string; close: () => void }) {
+function VoiceSession({ credential, selection, append, draft, close }: Props & { credential: string }) {
   const [tool, choose] = useState('dictate')
   const [lang, language] = useState('auto')
   const [source, from] = useState('en-IN')

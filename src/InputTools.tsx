@@ -1,12 +1,10 @@
-import { createPortal } from 'react-dom'
 import { useState, useRef, useEffect } from 'react'
-import { ScanText, ImagePlus } from 'lucide-react'
+import { ImagePlus } from 'lucide-react'
 import { api } from './changes'
 import { connectionLabel, linkModelName, type Link } from './routing'
 import { refreshConnectionStatus } from './Connections'
 import { demo } from './mode'
 import type { Threads } from './Threads'
-import { Modal } from './Library'
 import { LanguageOptions } from './VoiceTools'
 import type { EditorView } from '@codemirror/view'
 
@@ -73,7 +71,7 @@ async function photoPixels(img: HTMLImageElement) {
   if (!jpeg || jpeg.length > 2_800_000) throw Error('Crop the image and try again.')
   return jpeg
 }
-export function InputTools({
+export default function InputTools({
   links,
   connect,
   reportUsage,
@@ -82,7 +80,7 @@ export function InputTools({
   append,
   canAppend,
   insert,
-  disabled,
+  close,
 }: {
   links: Link[]
   connect: (provider?: string) => void
@@ -92,10 +90,9 @@ export function InputTools({
   append: (text: string) => void
   canAppend: number
   insert: (s: string) => void
-  disabled: boolean
+  close: () => void
 }) {
-  const [open, show] = useState(false),
-    [image, setImage] = useState<File>()
+  const [image, setImage] = useState<File>()
   const [url, preview] = useState(''),
     [text, write] = useState(''),
     [error, fail] = useState('')
@@ -254,241 +251,214 @@ export function InputTools({
       if (!controller.signal.aborted) wait(false)
     }
   }
-  function close() {
-    job.current?.abort()
-    chooseProvider('')
-    ask('')
-    page('1')
-    wait(false)
-    setImage(undefined)
-    fail('')
-    write('')
-    show(false)
-  }
   return (
     <>
-      <button
-        title="Images, PDF pages and whiteboard to LaTeX"
-        aria-label="Whiteboard to LaTeX"
-        disabled={disabled}
-        onClick={() => show(true)}
-      >
-        <ScanText />
-      </button>
-      {open &&
-        createPortal(
-          <Modal title="Whiteboard to LaTeX" close={close}>
-            <p>Choose a formula, diagram or scan. Preview stays on this device.</p>
-            <div className="row photoPage">
-              <button className="outline" disabled={busy} onClick={() => upload.current?.click()}>
-                <ImagePlus /> Choose image
-              </button>
-              {pdf && (
-                <>
-                  <label>
-                    Page
-                    <input
-                      aria-label="PDF page to read"
-                      type="number"
-                      min="1"
-                      value={pageNumber}
-                      disabled={busy}
-                      onChange={(e) => {
-                        page(e.target.value)
-                        if (image && !upload.current?.files?.length) {
-                          setImage(undefined)
-                          write('')
-                          fail('')
-                        }
-                      }}
-                    />
-                  </label>
-                  <button className="outline" disabled={busy || !pageNumber} onClick={loadPage}>
-                    Preview page
-                  </button>
-                </>
-              )}
-            </div>
-            {!demo && !choices.length && (
+      <p>Choose a formula, diagram or scan. Preview stays on this device.</p>
+      <div className="row photoPage">
+        <button className="outline" disabled={busy} onClick={() => upload.current?.click()}>
+          <ImagePlus /> Choose image
+        </button>
+        {pdf && (
+          <>
+            <label>
+              Page
+              <input
+                aria-label="PDF page to read"
+                type="number"
+                min="1"
+                value={pageNumber}
+                disabled={busy}
+                onChange={(e) => {
+                  page(e.target.value)
+                  if (image && !upload.current?.files?.length) {
+                    setImage(undefined)
+                    write('')
+                    fail('')
+                  }
+                }}
+              />
+            </label>
+            <button className="outline" disabled={busy || !pageNumber} onClick={loadPage}>
+              Preview page
+            </button>
+          </>
+        )}
+      </div>
+      {!demo && !choices.length && (
+        <div className="connectStack">
+          <small>
+            For online transcription, choose a vision model from Sarvam, OpenAI, Claude or Gemini. The
+            ChatGPT plan connection accepts text only.
+          </small>
+          <button className="outline" disabled={busy} onClick={() => connect('Sarvam')}>
+            Connect an image model
+          </button>
+        </div>
+      )}
+      <input
+        ref={upload}
+        hidden
+        aria-label="Whiteboard photo"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        disabled={busy}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          setImage(undefined)
+          write('')
+          fail('')
+          if (f && (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 12 * 1024 * 1024)) {
+            fail('Choose a PNG, JPEG or WebP under 12 MB.')
+            return
+          }
+          setImage(f)
+        }}
+      />
+      {url && (
+        <>
+          <img
+            ref={picture}
+            className="whiteboard"
+            src={url}
+            alt="Whiteboard preview"
+            onError={() => fail('Unable to read the selected image.')}
+          />
+          <div className="row">
+            <button className="outline" disabled={busy} onClick={convert}>
+              Transcribe locally
+            </button>
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={() => {
+                try {
+                  write(trace(picture.current!))
+                  fail('')
+                } catch (e) {
+                  fail((e as Error).message)
+                }
+              }}
+            >
+              Trace drawing
+            </button>
+          </div>
+          <small>Local transcription needs a browser vision model.</small>
+          {sarvam && (
+            <details>
+              <summary>Read scanned text with Sarvam Vision</summary>
               <div className="connectStack">
+                <label>
+                  Document language
+                  <select
+                    disabled={busy}
+                    value={language}
+                    onChange={(e) => chooseLanguage(e.target.value)}
+                  >
+                    <option value="indic">Indic · mixed</option>
+                    <LanguageOptions />
+                  </select>
+                </label>
                 <small>
-                  For online transcription, choose a vision model from Sarvam, OpenAI, Claude or Gemini.
-                  The ChatGPT plan connection accepts text only.
+                  Send only the page shown here. Sarvam may retain this image and the extracted text.
+                  Document API rates apply.
                 </small>
-                <button className="outline" disabled={busy} onClick={() => connect('Sarvam')}>
-                  Connect an image model
+                <button
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => void transcribe(sarvam, true)}
+                >
+                  Extract text with Sarvam
                 </button>
               </div>
-            )}
-            <input
-              ref={upload}
-              hidden
-              aria-label="Whiteboard photo"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={busy}
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                setImage(undefined)
-                write('')
-                fail('')
-                if (f && (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 12 * 1024 * 1024)) {
-                  fail('Choose a PNG, JPEG or WebP under 12 MB.')
-                  return
-                }
-                setImage(f)
-              }}
-            />
-            {url && (
-              <>
-                <img
-                  ref={picture}
-                  className="whiteboard"
-                  src={url}
-                  alt="Whiteboard preview"
-                  onError={() => fail('Unable to read the selected image.')}
-                />
-                <div className="row">
-                  <button className="outline" disabled={busy} onClick={convert}>
-                    Transcribe locally
-                  </button>
-                  <button
-                    className="outline"
-                    disabled={busy}
-                    onClick={() => {
-                      try {
-                        write(trace(picture.current!))
-                        fail('')
-                      } catch (e) {
-                        fail((e as Error).message)
-                      }
-                    }}
-                  >
-                    Trace drawing
-                  </button>
-                </div>
-                <small>Local transcription needs a browser vision model.</small>
-                {sarvam && (
-                  <details>
-                    <summary>Read scanned text with Sarvam Vision</summary>
-                    <div className="connectStack">
-                      <label>
-                        Document language
-                        <select
-                          disabled={busy}
-                          value={language}
-                          onChange={(e) => chooseLanguage(e.target.value)}
-                        >
-                          <option value="indic">Indic · mixed</option>
-                          <LanguageOptions />
-                        </select>
-                      </label>
-                      <small>
-                        Send only the page shown here. Sarvam may retain this image and the extracted
-                        text. Document API rates apply.
-                      </small>
-                      <button
-                        className="outline"
-                        disabled={busy}
-                        onClick={() => void transcribe(sarvam, true)}
-                      >
-                        Extract text with Sarvam
-                      </button>
-                    </div>
-                  </details>
-                )}
-                {choices.length > 0 && (
-                  <details>
-                    <summary>Use a connected image model</summary>
-                    <div className="connectStack">
-                      <label>
-                        Image model
-                        <select
-                          value={selected ? optionId(selected) : ''}
-                          disabled={busy}
-                          onChange={(e) => chooseProvider(e.target.value)}
-                        >
-                          {!selected && (
-                            <option disabled value="">
-                              Choose a provider
-                            </option>
-                          )}
-                          {choices.map((l) => (
-                            <option key={optionId(l)} value={optionId(l)}>
-                              {l.provider} · {linkModelName(l)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Question about the image (optional)
-                        <input
-                          value={question}
-                          maxLength={1200}
-                          placeholder="Leave blank to transcribe LaTeX"
-                          disabled={busy}
-                          onChange={(e) => ask(e.target.value)}
-                        />
-                      </label>
-                      <small>
-                        Only the resized image and your question are shared. API rates apply.
-                      </small>
-                      <button
-                        className="outline"
-                        disabled={!selected || busy}
-                        onClick={() => selected && void transcribe(selected)}
-                      >
-                        {selected ? 'Send photo to ' + selected.provider : 'Choose a provider'}
-                      </button>
-                    </div>
-                  </details>
-                )}
-              </>
-            )}
-            {busy && <small role="status">Reading the page…</small>}
-            {error && <p role="alert">{error}</p>}
-            {url && (
-              <>
+            </details>
+          )}
+          {choices.length > 0 && (
+            <details>
+              <summary>Use a connected image model</summary>
+              <div className="connectStack">
                 <label>
-                  Review text or LaTeX
-                  <textarea
-                    placeholder="Transcribe, trace or enter LaTeX…"
+                  Image model
+                  <select
+                    value={selected ? optionId(selected) : ''}
                     disabled={busy}
-                    rows={text ? 7 : 3}
-                    value={text}
-                    onChange={(e) => write(e.target.value)}
+                    onChange={(e) => chooseProvider(e.target.value)}
+                  >
+                    {!selected && (
+                      <option disabled value="">
+                        Choose a provider
+                      </option>
+                    )}
+                    {choices.map((l) => (
+                      <option key={optionId(l)} value={optionId(l)}>
+                        {l.provider} · {linkModelName(l)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Question about the image (optional)
+                  <input
+                    value={question}
+                    maxLength={1200}
+                    placeholder="Leave blank to transcribe LaTeX"
+                    disabled={busy}
+                    onChange={(e) => ask(e.target.value)}
                   />
                 </label>
-                <div className="row">
-                  <button
-                    className="outline"
-                    disabled={busy || !text.trim() || text.length > canAppend}
-                    onClick={() => {
-                      append(text)
-                      close()
-                    }}
-                  >
-                    Add to message
-                  </button>
-                  {view.current && (
-                    <button
-                      className="primary"
-                      disabled={busy || !text.trim()}
-                      onClick={() => {
-                        insert(text)
-                        close()
-                      }}
-                    >
-                      Insert at cursor
-                    </button>
-                  )}
-                </div>
-                {text.length > canAppend && <small>Shorten the text to fit the message.</small>}
-              </>
+                <small>Only the resized image and your question are shared. API rates apply.</small>
+                <button
+                  className="outline"
+                  disabled={!selected || busy}
+                  onClick={() => selected && void transcribe(selected)}
+                >
+                  {selected ? 'Send photo to ' + selected.provider : 'Choose a provider'}
+                </button>
+              </div>
+            </details>
+          )}
+        </>
+      )}
+      {busy && <small role="status">Reading the page…</small>}
+      {error && <p role="alert">{error}</p>}
+      {url && (
+        <>
+          <label>
+            Review text or LaTeX
+            <textarea
+              placeholder="Transcribe, trace or enter LaTeX…"
+              disabled={busy}
+              rows={text ? 7 : 3}
+              value={text}
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+          <div className="row">
+            <button
+              className="outline"
+              disabled={busy || !text.trim() || text.length > canAppend}
+              onClick={() => {
+                append(text)
+                close()
+              }}
+            >
+              Add to message
+            </button>
+            {view.current && (
+              <button
+                className="primary"
+                disabled={busy || !text.trim()}
+                onClick={() => {
+                  insert(text)
+                  close()
+                }}
+              >
+                Insert at cursor
+              </button>
             )}
-          </Modal>,
-          document.body,
-        )}
+          </div>
+          {text.length > canAppend && <small>Shorten the text to fit the message.</small>}
+        </>
+      )}
     </>
   )
 }
