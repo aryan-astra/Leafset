@@ -10,20 +10,23 @@ const exact = (obj, keys) =>
   Object.keys(obj).every((k) => keys.includes(k))
 
 export function valid(body) {
+  if (!exact(body, ['id', 'event', 'reason', 'detail'])) return false
+  const { event, reason, detail: d } = body
+  const aggregate = exact(body, ['event', 'reason'])
   if (
-    !exact(body, ['id', 'event', 'reason', 'detail']) ||
-    typeof body.id !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(body.id)
+    !aggregate &&
+    (typeof body.id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(body.id))
   )
     return false
-  const { event, reason, detail: d } = body
-  if (event === 'forget') return Object.keys(body).length === 2
+  if (event === 'forget') return !aggregate && Object.keys(body).length === 2
   if (
     !events.includes(event) ||
     !reasons.includes(reason) ||
     ['visit', 'active', 'project', 'built', 'download', 'joined'].includes(event) !== (reason === 'ok')
   )
     return false
+  if (aggregate) return event !== 'active' && event !== 'report'
   if (
     !exact(d, [
       'browser',
@@ -117,10 +120,25 @@ export async function onRequest({ request, env }) {
     return reply(400)
   }
   if (!valid(data)) return reply(400)
+  if (
+    data.event !== 'forget' &&
+    (request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1')
+  )
+    return reply(204)
   const db = env.INSIGHTS
   if (!db) return reply(503)
   try {
     const { id, event, reason, detail } = data
+    if (!id) {
+      await db
+        .prepare(
+          "INSERT INTO analytics_daily(day,event,reason,count) VALUES (date('now'),?,?,1) " +
+            'ON CONFLICT(day,event,reason) DO UPDATE SET count=count+1',
+        )
+        .bind(event, reason)
+        .run()
+      return reply(204)
+    }
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))
     const visitor = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
     const sql = (text, ...args) => db.prepare(text).bind(...args)

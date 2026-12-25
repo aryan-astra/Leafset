@@ -50,18 +50,15 @@ test('Reject arbitrary strings, unreviewed names, paths, unsafe numbers and inco
     403,
   )
 })
-test('Reports stay private, count browsers once, throttle bursts and delete on request', async () => {
+function fixture(t) {
   const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
   db.exec(readFileSync(new URL('../scripts/insights.sql', import.meta.url), 'utf8'))
-  const time = 'unixepoch()-2600000'
-  db.exec(
-    `INSERT INTO visitors VALUES('old',${time},${time}); INSERT INTO events(ts,visitor,event,reason,release,detail) VALUES (${time},'old','build','unknown','test','{}');`,
-  )
   const prepare = (sql, ...params) => ({
     bind: (...args) => prepare(sql, ...args),
     run: () => ({ meta: db.prepare(sql).run(...params) }),
   })
-  const send = async (data) =>
+  const send = async (data, headers = {}) =>
     (
       await onRequest({
         env: {
@@ -74,11 +71,56 @@ test('Reports stay private, count browsers once, throttle bursts and delete on r
             'content-type': 'application/json',
             origin: 'https://example.com',
             'sec-fetch-site': 'same-origin',
+            ...headers,
           },
           body: JSON.stringify(data),
         }),
       })
     ).status
+  return { db, send }
+}
+test('Default analytics only increment daily category counters and honor privacy signals', async (t) => {
+  const { db, send } = fixture(t)
+  const visit = { event: 'visit', reason: 'ok' }
+  for (const invalid of [
+    { ...visit, id: sample.id },
+    { ...visit, detail: sample.detail },
+    { ...visit, path: 'private.tex' },
+    { ...visit, event: 'active' },
+    { ...visit, event: 'forget' },
+    { event: 'report', reason: 'syntax' },
+    { event: 'build', reason: 'ok' },
+    { event: 'application', reason: 'private' },
+    { event: 'private', reason: 'syntax' },
+  ])
+    assert.equal(await send(invalid), 400)
+  for (const headers of [{ 'sec-gpc': '1' }, { dnt: '1' }]) {
+    assert.equal(await send(visit, headers), 204)
+    assert.equal(await send(sample, headers), 204)
+  }
+  assert.equal(await send(visit), 204)
+  assert.equal(await send(visit), 204)
+  assert.equal(await send({ event: 'build', reason: 'syntax' }), 204)
+  assert.deepEqual(
+    db
+      .prepare("SELECT * FROM analytics_daily WHERE day=date('now') ORDER BY event")
+      .all()
+      .map(({ day, ...row }) => row),
+    [
+      { event: 'build', reason: 'syntax', count: 1 },
+      { ...visit, count: 2 },
+    ],
+  )
+  assert.equal(db.prepare('SELECT * FROM visitors').get(), undefined)
+  assert.equal(db.prepare('SELECT * FROM events').get(), undefined)
+  assert.equal(db.prepare('SELECT visits FROM totals').get().visits, 0)
+})
+test('Reports stay private, count browsers once, throttle bursts and delete on request', async (t) => {
+  const { db, send } = fixture(t)
+  const time = 'unixepoch()-2600000'
+  db.exec(
+    `INSERT INTO visitors VALUES('old',${time},${time}); INSERT INTO events(ts,visitor,event,reason,release,detail) VALUES (${time},'old','build','unknown','test','{}');`,
+  )
   assert.equal(await send({ ...sample, extra: 'a'.repeat(14000) }), 400)
   assert.equal(await send(sample), 204)
   assert.equal(await send({ ...sample, event: 'active', reason: 'ok' }), 204)
@@ -99,10 +141,10 @@ test('Reports stay private, count browsers once, throttle bursts and delete on r
   assert.notEqual(one('visitors').id, sample.id)
   for (let i = 3; i < 24; i++) assert.equal(await send(sample), 204)
   assert.equal(await send(sample), 429)
-  assert.equal(await send({ event: 'forget', id: sample.id }), 204)
+  assert.equal(await send({ event: 'forget', id: sample.id }, { 'sec-gpc': '1' }), 204)
   assert.equal(one('events'), undefined)
   assert.equal(one('visitors'), undefined)
   assert.equal(one('totals').enrollments, 2)
   assert.equal(one('totals').builds, 1)
-  db.close()
+  assert.equal(one('analytics_daily'), undefined)
 })
