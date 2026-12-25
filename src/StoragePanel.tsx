@@ -36,7 +36,7 @@ import {
 
 export { destinationName, type Destination } from './backupDestinations'
 
-const services = ['Google Drive', 'Dropbox', 'OneDrive'] as const
+const services = Object.values(cloudNames)
 type Service = (typeof services)[number]
 function ServiceIcon({ service }: { service: Service }) {
   return (
@@ -47,14 +47,8 @@ function ServiceIcon({ service }: { service: Service }) {
           <path opacity=".79" d="M7.6 4 1 15.4 4.7 22l6.7-11.5z" />
           <path opacity=".59" d="M9.7 15.5H23L19.3 22H6z" />
         </>
-      ) : service === 'Dropbox' ? (
-        <path d="m6.1 2 5.8 3.8-5.8 3.8L.3 5.8zm11.8 0 5.8 3.8-5.8 3.8-5.8-3.8zM6.1 9.9l5.8 3.8-5.8 3.8-5.8-3.8zm11.8 0 5.8 3.8-5.8 3.8-5.8-3.8zM12 14.7l5.8 3.8-5.8 3.8-5.8-3.8z" />
       ) : (
-        <>
-          <path opacity=".62" d="M4 9.1A7.6 7.6 0 0 1 18.3 8L13 11.6 9 9.3Q6.7 8 4 9.1Z" />
-          <path d="M1.6 17.9A5.6 5.6 0 0 1 9 10.6L17 15 22.7 18a5 5 0 0 1-4 2H6q-3 0-4.4-2.1Z" />
-          <path opacity=".8" d="M14 12.2 18.5 9a5.5 5.5 0 0 1 4.8 8z" />
-        </>
+        <path d="m6.1 2 5.8 3.8-5.8 3.8L.3 5.8zm11.8 0 5.8 3.8-5.8 3.8-5.8-3.8zM6.1 9.9l5.8 3.8-5.8 3.8-5.8-3.8zm11.8 0 5.8 3.8-5.8 3.8-5.8-3.8zM12 14.7l5.8 3.8-5.8 3.8-5.8-3.8z" />
       )}
     </svg>
   )
@@ -86,9 +80,7 @@ function CloudToken({
   return (
     <div className="connectStack">
       <small>
-        {provider === 'Dropbox'
-          ? 'Use your App Folder access token with files.metadata.read, files.content.read and files.content.write.'
-          : 'Use a delegated Microsoft Graph access token from your app with Files.ReadWrite.AppFolder access.'}{' '}
+        Use an App Folder token with files.metadata.read, files.content.read and files.content.write.
         Reconnect when the token expires.
       </small>
       <label>

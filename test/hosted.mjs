@@ -107,8 +107,8 @@ try {
     assert.equal(await rule.locator('option[value="Connected"],option[value^="Key:"]').count(), 0)
   }
   await openStorage()
-  assert.equal(await dialog.locator('.storageServices button').count(), 3)
-  for (const provider of ['Google Drive', 'Dropbox', 'OneDrive']) {
+  assert.equal(await dialog.locator('.storageServices button').count(), 2)
+  for (const provider of ['Google Drive', 'Dropbox']) {
     await dialog.getByRole('button', { name: provider, exact: true }).click()
     await button('Choose ' + provider + ' folder').waitFor()
     assert.equal(await dialog.getByText(/Advanced ZIP|Client ID|Client secret/).isVisible(), false)

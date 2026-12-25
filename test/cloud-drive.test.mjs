@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cloudDrive } from '../src/cloudDrive.ts'
-for (const provider of ['google', 'dropbox', 'onedrive']) {
+for (const provider of ['google', 'dropbox']) {
   test(provider + ' reads and writes only Leafset files with paged access and renewal', async (t) => {
     const account = provider.padEnd(43, 'a')
     const name = 'ls2-test.zip',
-      file = { name, size: 2, id: 'file', file: {}, '.tag': 'file' }
+      file = { name, size: 2, id: 'file', '.tag': 'file' }
     let saved = false,
       reads = 0,
       grants = 0
@@ -16,10 +16,6 @@ for (const provider of ['google', 'dropbox', 'onedrive']) {
         assert.equal(options.headers['x-account'], account)
         return json({ account, token: 'short' + ++grants, expires: Date.now() + 3600000 })
       }
-      if (url.host === 'item.1drv.com') {
-        assert.equal(options.headers, undefined)
-        return new Response('PK')
-      }
       assert.equal(options.credentials, 'omit')
       assert.equal(options.headers.Authorization, 'Bearer short' + grants)
       if (!reads++) return new Response(null, { status: 401 })
@@ -27,7 +23,6 @@ for (const provider of ['google', 'dropbox', 'onedrive']) {
         const body = await options.body.text()
         assert.ok(body.includes('PK'))
         if (provider === 'google') assert.ok(body.includes('"parents":["root"]'))
-        if (provider === 'onedrive') assert.ok(url.pathname.includes('root:/' + name))
         if (provider === 'dropbox')
           assert.equal(JSON.parse(options.headers['Dropbox-API-Arg']).path, '/' + name)
         saved = true
@@ -46,12 +41,7 @@ for (const provider of ['google', 'dropbox', 'onedrive']) {
           ? json({ entries: [file] })
           : json({ entries: [], has_more: true, cursor: 'next' })
       }
-      if (url.pathname.endsWith('approot')) return json({ id: 'root', folder: {} })
-      if (url.pathname.endsWith('/file'))
-        return json({ '@microsoft.graph.downloadUrl': 'https://item.1drv.com/download' })
-      return url.searchParams.has('next')
-        ? json({ value: [file] })
-        : json({ value: [], '@odata.nextLink': url.href + '&next=1' })
+      assert.fail('Unexpected storage provider')
     })
     const drive = cloudDrive({ account, provider })
     const entries = await drive.list()

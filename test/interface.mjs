@@ -111,7 +111,7 @@ try {
     await click('Close')
     await click('Settings')
     await p.locator('button.setting').filter({ hasText: 'Storage' }).click()
-    for (const service of ['Dropbox', 'OneDrive', 'Google Drive']) {
+    for (const service of ['Dropbox', 'Google Drive']) {
       const summary = p.getByRole('button', { name: service, exact: true })
       await summary.click()
       assert.equal(await summary.getAttribute('aria-expanded'), 'true')

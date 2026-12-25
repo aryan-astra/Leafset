@@ -7,7 +7,7 @@ export type Folder = FileSystemDirectoryHandle & {
   queryPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>
   requestPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>
 }
-export type CloudService = 'Dropbox' | 'OneDrive'
+export type CloudService = 'Dropbox'
 export type Destination =
   | { folder: Folder }
   | { drive: Link }

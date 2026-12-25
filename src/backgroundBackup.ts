@@ -13,6 +13,7 @@ import {
 import { compressForBackup } from './copies'
 import { demo } from './mode'
 import { scope } from './libraryProfile'
+import { cloudNames } from './cloudDrive'
 import { library, storedProject } from './storage'
 
 export const backupIntervals = [1, 5, 15, 30, 60, 120, 360]
@@ -48,6 +49,13 @@ async function readPlan(): Promise<Plan | undefined> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => {
       const plan: Plan | undefined = request.result
+      // Leave unsupported schedules dormant without deleting archived projects.
+      if (
+        plan &&
+        'service' in plan.destination &&
+        !Object.values(cloudNames).includes(plan.destination.service)
+      )
+        return resolve(undefined)
       resolve(plan)
     }
     request.onerror = () => reject(request.error)

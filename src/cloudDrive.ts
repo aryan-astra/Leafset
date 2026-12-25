@@ -1,6 +1,6 @@
 import { maxBackup } from './backup.ts'
 
-export const cloudNames = { google: 'Google Drive', dropbox: 'Dropbox', onedrive: 'OneDrive' } as const
+export const cloudNames = { google: 'Google Drive', dropbox: 'Dropbox' } as const
 export type Provider = keyof typeof cloudNames
 export type CloudProfile = { provider: Provider; account: string }
 type Access = { token: string; expires: number; account: string }
@@ -126,7 +126,6 @@ export async function signInClaude(signal: AbortSignal) {
 export const signOutClaude = () => auth('claude', 'disconnect')
 
 const google = 'https://www.googleapis.com/drive/v3/files'
-const graph = 'https://graph.microsoft.com/v1.0/me/drive'
 const dropbox = 'https://api.dropboxapi.com/2/files/list_folder'
 const content = 'https://content.dropboxapi.com/2/files/'
 const json = { 'Content-Type': 'application/json' }
@@ -171,6 +170,7 @@ async function readLimited(response: Response, limit: number) {
 }
 
 export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSignal): Drive {
+  if (!Object.hasOwn(cloudNames, provider)) throw Error('Choose an available storage provider.')
   let folder = '',
     parents: string[] = []
   const abort = () => AbortSignal.any([AbortSignal.timeout(90000), ...(signal ? [signal] : [])])
@@ -228,16 +228,8 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
     if (!parents.length) throw Error('Unable to open the Leafset folder.')
     folder = parents[0]
   }
-  async function root() {
-    if (provider === 'google') await googleFolders()
-    if (provider === 'onedrive') {
-      const item = await data(graph + '/special/approot')
-      if (!item.id || !item.folder) throw Error('Unable to open the OneDrive app folder.')
-      folder = graph + '/items/' + encodeURIComponent(item.id)
-    }
-  }
   async function list() {
-    await root()
+    if (provider === 'google') await googleFolders()
     const files: RemoteFile[] = []
     let page = ''
     let pages = 0
@@ -256,7 +248,7 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
         const result = await data(google + '?' + params)
         items = result.files
         page = result.nextPageToken
-      } else if (provider === 'dropbox') {
+      } else {
         const result = await data(dropbox + (page ? '/continue' : ''), {
           method: 'POST',
           headers: json,
@@ -264,12 +256,6 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
         })
         items = result.entries.filter((f: Record<string, string>) => f['.tag'] === 'file')
         page = result.has_more ? result.cursor : ''
-      } else {
-        const result = await data(page || folder + '/children?$select=id,name,size,file&$top=200')
-        items = result.value.filter((f: { file: unknown }) => f.file)
-        page = result['@odata.nextLink']
-        if (page && !page.startsWith('https://graph.microsoft.com/v1.0/'))
-          throw Error('Unexpected OneDrive page.')
       }
       for (const f of items)
         if (allowed(f.name)) files.push({ id: f.id, name: f.name, size: Number(f.size) })
@@ -279,40 +265,18 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
   async function read({ id, name, size }: RemoteFile) {
     const limit = name.endsWith('.json') ? 65536 : maxBackup
     if (!allowed(name) || size > limit) throw Error('Unsupported cloud file.')
-    let response
-    if (provider === 'google')
-      response = await request(google + '/' + encodeURIComponent(id) + '?alt=media')
-    else if (provider === 'dropbox')
-      response = await request(content + 'download', { method: 'POST', headers: argument(name) })
-    else {
-      const item = await data(
-        graph + '/items/' + encodeURIComponent(id) + '?select=id,@microsoft.graph.downloadUrl',
-      )
-      const url = new URL(item['@microsoft.graph.downloadUrl'])
-      if (
-        url.protocol !== 'https:' ||
-        url.username ||
-        url.password ||
-        url.port ||
-        !/\.(1drv|sharepoint|onedrive)\.com$/.test(url.hostname)
-      )
-        throw Error('Unexpected OneDrive download address.')
-      response = await fetch(url, {
-        credentials: 'omit',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        cache: 'no-store',
-        signal: abort(),
-      })
-    }
+    const response =
+      provider === 'google'
+        ? await request(google + '/' + encodeURIComponent(id) + '?alt=media')
+        : await request(content + 'download', { method: 'POST', headers: argument(name) })
     return readLimited(response, limit)
   }
   async function put(name: string, bytes: Uint8Array) {
     if (!allowed(name) || bytes.length > maxBackup) throw Error('Choose a Leafset backup under 48 MB.')
-    if (!folder && provider !== 'dropbox') await root()
     const type = name.endsWith('.zip') ? 'application/zip' : 'application/json'
     const body = new Blob([Uint8Array.from(bytes)], { type })
     if (provider === 'google') {
+      if (!folder) await googleFolders()
       const boundary = crypto.randomUUID()
       const start =
         '--' +
@@ -329,7 +293,7 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
         headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
         body: new Blob([start, body, '\r\n--' + boundary + '--\r\n']),
       })
-    } else if (provider === 'dropbox')
+    } else {
       await request(content + 'upload', {
         method: 'POST',
         headers: {
@@ -338,7 +302,7 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
         },
         body,
       })
-    else await request(folder + ':/' + encodeURIComponent(name) + ':/content', { method: 'PUT', body })
+    }
   }
   return { list, read, put }
 }
