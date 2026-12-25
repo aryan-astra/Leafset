@@ -1,4 +1,5 @@
 import { brandFiles } from './scripts/brand-files.mjs'
+import { storageHttp } from './scripts/storage-http.mjs'
 import { repositoryStats } from './scripts/repository.mjs'
 import { agent, mcp } from './scripts/agent.mjs'
 import { workspaceInstructions } from './scripts/workspace.mjs'
@@ -189,6 +190,7 @@ export const server = createServer(async (req, res) => {
     res.end()
   }
   const inbound = 'http://' + req.headers.host
+  if (req.headers.host === host && url.startsWith('/api/storage/')) return storageHttp(req, res)
   if (
     req.method === 'GET' &&
     ((req.headers.host === host && url === '/' && /[?&]state=/.test(req.url)) ||
@@ -223,7 +225,7 @@ export const server = createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+    "default-src 'self'; connect-src 'self' https://www.googleapis.com https://api.dropboxapi.com https://content.dropboxapi.com https://graph.microsoft.com https://*.sharepoint.com https://*.1drv.com https://*.onedrive.com; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   )
   if (req.method === 'GET' && url === '/api/repository') return json(await repositoryStats())
   if (url === '/mcp') {

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { storageHttp } from './scripts/storage-http.mjs'
 import { brandFiles } from './scripts/brand-files.mjs'
 import { slug, repositoryStats } from './scripts/repository.mjs'
 import { defineConfig } from 'vite'
@@ -20,6 +21,10 @@ export default defineConfig({
     {
       name: 'leafset-stars',
       configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.startsWith('/api/storage/')) return storageHttp(req, res)
+          next()
+        })
         server.middlewares.use('/api/repository', async (_req, res) => {
           res.setHeader('Content-Type', 'application/json')
           res.end(JSON.stringify(await repositoryStats()))
@@ -28,7 +33,17 @@ export default defineConfig({
     },
   ],
   server: {
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.cache/**', '**/private/**'] },
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '.dev.vars*',
+        '*.{crt,pem}',
+        '**/.git/**',
+        '**/.cache/**',
+        '**/private/**',
+      ],
+    },
   },
   build: { copyPublicDir: false },
 })
