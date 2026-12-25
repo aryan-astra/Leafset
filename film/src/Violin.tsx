@@ -7,7 +7,7 @@ const bout =
   'M -132 0 C -137 -29 -119 -66 -79 -72 C -44 -77 -43 -53 -23 -66 C -35 -42 4 -28 27 -48 Q 32 -53 31 -59 C 48 -43 52 -63 85 -56 C 120 -48 124 -19 123 0'
 const shell =
   'M-294 0 C-296-67 -253-99 -196-99 L-68-99 Q-4-98 85-77 L244-52 C308-38 306 37 244 52 L85 77 Q-4 98-68 99 L-196 99 C-253 99-296 67-294 0Z'
-function Instrument() {
+export function Instrument() {
   return (
     <g stroke="#492316" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
       <defs>
