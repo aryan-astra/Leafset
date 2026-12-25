@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { once } from 'node:events'
+import { registerHooks } from 'node:module'
 import { createServer } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
@@ -12,12 +13,12 @@ const host = 'http://127.0.0.1:' + probe.address().port
 process.env.LEAFSET_PORT = String(probe.address().port)
 probe.close()
 await once(probe, 'close')
-Object.assign(process.env, {
+const config = {
   LEAFSET_STORAGE_ORIGIN: host,
   LEAFSET_STORAGE_KEY: randomBytes(32).toString('hex'),
   CLAUDE_CLIENT_ID: 'test-client',
   CLAUDE_CLIENT_SECRET: 'synthetic-secret',
-})
+}
 const { privateKey, publicKey } = await generateKeyPair('ES256')
 let nonce
 const errors = []
@@ -53,7 +54,25 @@ globalThis.fetch = async (url) => {
   errors.push('Unexpected server request')
   throw Error('Unexpected server request')
 }
-const { server } = await import('../server.mjs')
+// Keep the actual HTTP and OAuth handlers, without reading the operator's
+// private settings, initializing a local DevKit or inheriting other clients.
+const mocks = new Map([
+  [
+    new URL('../scripts/local-oauth.mjs', import.meta.url).href,
+    'export const localOAuth = () => (' + JSON.stringify(config) + ')',
+  ],
+  [
+    new URL('../scripts/chatgpt.mjs', import.meta.url).href,
+    'export const loadChatGPT = () => ({ createChatGPT: () => null }), planModels = null, planResponse = null',
+  ],
+])
+const hooks = registerHooks({
+  load(url, context, next) {
+    if (!mocks.has(url)) return next(url, context)
+    return { format: 'module', shortCircuit: true, source: mocks.get(url) }
+  },
+})
+const { server } = await import('../server.mjs').finally(() => hooks.deregister())
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   for (const width of [1366, 340]) {
@@ -62,6 +81,7 @@ try {
       reducedMotion: 'reduce',
     })
     context.setDefaultTimeout(8500)
+    let denied = true
     await context.route('**/*', (r) => {
       const url = new URL(r.request().url())
       if (url.origin === host) {
@@ -85,7 +105,10 @@ try {
         const target = new URL(url.searchParams.get('redirect_uri'))
         target.searchParams.set('state', url.searchParams.get('state'))
         target.searchParams.set('iss', issuer)
-        target.searchParams.set('code', 'synthetic')
+        if (denied) {
+          target.searchParams.set('error', 'access_denied')
+          target.searchParams.set('error_description', 'untrusted details')
+        } else target.searchParams.set('code', 'synthetic')
         nonce = url.searchParams.get('nonce')
         return r.fulfill({
           contentType: 'text/html',
@@ -104,6 +127,13 @@ try {
     await other.getByRole('button', { name: 'Continue locally' }).click()
     await other.getByRole('button', { name: 'Settings' }).click()
     await other.getByRole('button', { name: 'Sign in with Claude' }).waitFor()
+    await click('Continue with Claude')
+    const alert = p.getByRole('alert')
+    await alert.waitFor()
+    assert.doesNotMatch(await alert.innerText(), /untrusted details|declined/i)
+    await click('Dismiss')
+    assert.equal(await p.evaluate(() => localStorage.lastEntry), 'Local')
+    denied = false
     await click('Continue with Claude')
     await p.locator('.library').waitFor()
     assert.equal(await p.evaluate(() => localStorage.leafsetRoutes), undefined)
