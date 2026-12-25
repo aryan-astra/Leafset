@@ -33,6 +33,13 @@ One registration serves all Leafset users on that installation. Run `npm run con
 4. For Google Drive, Dropbox or Claude, you can also put the server variables from the table below in `private/oauth.env`, one assignment per line. Include `LEAFSET_STORAGE_ORIGIN` if the address differs from the normal server. Process environment variables take precedence. A fully environment-based setup also needs the encryption key and origin below.
 5. If the running server returns 403 or 404 for `/api/storage/config`, save your work and restart the local server with the updated code. Recheck the provider list, then open Storage. If a service is still missing, check the web client type, origin and callback. Confirm sign-in with test accounts before release.
 
+### Before opening access to other people
+
+- A local client redirects to the computer running Leafset. Each installation needs server configuration. Use separate HTTPS clients for a public deployment. Never distribute a local client secret with the editor.
+- **Google Drive** requires each tester on the Audience list while the app is in Testing. Drive refresh tokens [expire after seven days in this mode](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Reconnect Google Drive** with the same account to resume that library. The [Standard Tier](https://developers.google.com/workspace/drive/api/guides/quotas) has usage limits and no Google Cloud charges.
+- **Dropbox** starts with developer-only access. [Enable additional users](https://www.dropbox.com/developers/reference/developer-guide) to allow testers to link their own app folders. Once 50 users link, Dropbox allows two weeks for production approval before it freezes new links.
+- **Claude** has a separate [test user list](https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude-setup). Profile sign-in gives Leafset identity information only. Keep linked billing off. A writing assistant requires its own authorized connection.
+
 ## Hosted operator setup
 
 Register a web application once per provider. Use the exact canonical origin for callbacks and allow test accounts first. Use a separate client and key for tests. Configure these as server runtime variables on [Pages](https://developers.cloudflare.com/pages/functions/bindings/) or in the environment of the local Node process. Never prefix them with `VITE_`, commit values or place them in a public directory.
