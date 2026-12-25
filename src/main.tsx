@@ -1,4 +1,5 @@
 import { DiagnosticsSettings, DiagnosticsLink } from './DiagnosticsSettings'
+import { Feedback } from './Feedback'
 import { record } from './diagnostics'
 import { Hanami } from './Hanami'
 import { pauseConnection, savedBackupFolder } from './backgroundBackup'
@@ -41,6 +42,7 @@ import {
   RefreshCw,
   Type,
   HardDrive,
+  MessageSquarePlus,
   MessagesSquare,
   LogOut,
 } from 'lucide-react'
@@ -450,7 +452,8 @@ function App() {
           <button onClick={() => void api('cancel')}>Cancel sign-in</button>
         </Modal>
       )}
-      {dialog && (
+      <Feedback open={dialog === 'Feedback'} close={() => show('')} />
+      {dialog && dialog !== 'Feedback' && (
         <Modal
           key={dialog}
           title={dialog}
@@ -635,6 +638,17 @@ function App() {
                 </div>
               )}
               {hosted && <DiagnosticsLink open={() => show('Diagnostics')} />}
+              <button
+                className="setting"
+                onClick={() => {
+                  capture(undefined)
+                  show('Feedback')
+                }}
+              >
+                <MessageSquarePlus />
+                <span className="fill">Feedback</span>
+                <ChevronRight />
+              </button>
             </div>
           )}
           {hosted && (dialog === 'Connect ChatGPT' || dialog === 'Connect Claude') && (

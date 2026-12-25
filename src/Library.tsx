@@ -29,6 +29,7 @@ import {
   BookOpen,
   Users,
   MessageSquare,
+  MessageSquarePlus,
   FilePlus2,
   ShieldCheck,
   ScrollText,
@@ -61,6 +62,7 @@ import { Brand } from './brand/Brand'
 const LivePanel = lazy(() => import('./LivePanel').then(({ LivePanel }) => ({ default: LivePanel })))
 const symbols: Record<string, LucideIcon> = {
   Settings,
+  Feedback: MessageSquarePlus,
   'Whiteboard to LaTeX': ScanText,
   'Voice & language': Mic,
   'Review what you share': ShieldCheck,
