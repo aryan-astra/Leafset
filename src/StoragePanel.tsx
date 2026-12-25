@@ -124,6 +124,8 @@ export function StoragePanel({
   reload: () => Promise<void>
 }) {
   const linked = useDevice('storage')
+  const authorization = useRef<AbortController | null>(null)
+  useEffect(() => () => authorization.current?.abort(), [])
   const [service, selectService] = useState<Service>()
   const [ready, providers] = useState<Provider[] | null>(demo ? [] : null)
   const [manual, setManual] = useState<Service>('Google Drive')
@@ -237,7 +239,15 @@ export function StoragePanel({
       return
     }
     selectService(undefined)
-    void run(async () => switchLibrary(await connectCloud(id)))
+    const request = new AbortController()
+    authorization.current = request
+    void run(async () => {
+      try {
+        switchLibrary(await connectCloud(id, '', request.signal))
+      } finally {
+        authorization.current = null
+      }
+    })
   }
   return (
     <div className="connectStack">
@@ -512,7 +522,14 @@ export function StoragePanel({
         </>
       )}
       {backupStatus.error && <small role="alert">{backupStatus.error}</small>}
-      {busy && <small role="status">Working…</small>}
+      {busy &&
+        (authorization.current ? (
+          <button className="outline" onClick={() => authorization.current?.abort()}>
+            Cancel sign-in
+          </button>
+        ) : (
+          <small role="status">Working…</small>
+        ))}
       {note && <small role="status">{note}</small>}
       {error && <small role="alert">{error}</small>}
     </div>

@@ -40,6 +40,7 @@ try {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     const respond = (json) => route.fulfill({ json })
+    if (url.pathname === '/api/storage/config') return respond({ providers: [] })
     if (url.origin === host) {
       if (url.pathname === '/api/session') return respond({ status: 'connected', sharing: true })
       if (url.pathname === '/api/models') return respond({ models: planModels })

@@ -8,12 +8,12 @@ import { Portrait } from './Portrait'
 import { usePortrait } from './usePortrait'
 
 export function AccountButton({ account }: { account: Account }) {
-  const online = account.session.status === 'connected'
-  const profile = online && !demo ? account.session.identity : undefined
+  const online = account.displayProfile.status === 'connected'
+  const profile = online && !demo ? account.displayProfile.identity : undefined
   const label = demo
     ? 'Developer'
     : profile?.name || profile?.email || (online ? 'My account' : 'Local profile')
-  const { seed } = usePortrait(account.session)
+  const { seed } = usePortrait(account.displayProfile)
   const { plan, connected, error, running } = useBackupStatus()
   const state = plan
     ? running

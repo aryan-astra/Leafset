@@ -1,0 +1,110 @@
+import { chromium } from 'playwright'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { randomBytes } from 'node:crypto'
+import { generateKeyPair, exportJWK, SignJWT } from 'jose'
+import assert from 'node:assert/strict'
+import { issuer } from '../scripts/claude-identity.mjs'
+
+const probe = createServer().listen(0, '127.0.0.1')
+await once(probe, 'listening')
+const host = 'http://127.0.0.1:' + probe.address().port
+process.env.LEAFSET_PORT = String(probe.address().port)
+probe.close()
+await once(probe, 'close')
+Object.assign(process.env, {
+  LEAFSET_STORAGE_ORIGIN: host,
+  LEAFSET_STORAGE_KEY: randomBytes(32).toString('hex'),
+  CLAUDE_CLIENT_ID: 'test-client',
+  CLAUDE_CLIENT_SECRET: 'synthetic-secret',
+})
+const { privateKey, publicKey } = await generateKeyPair('ES256')
+let nonce
+const errors = []
+globalThis.fetch = async (url) => {
+  if (String(url) === issuer + '/.well-known/openid-configuration')
+    return Response.json({ issuer, jwks_uri: issuer + '/jwks.json' })
+  if (String(url) === issuer + '/jwks.json')
+    return Response.json({ keys: [{ ...(await exportJWK(publicKey)), alg: 'ES256', kid: 'test' }] })
+  if (url === 'https://auth.claude.com/v1/oauth/token') {
+    const id_token = await new SignJWT({
+      sub: 'person',
+      nonce,
+      name: 'River Sample',
+      email: 'sample@example.test',
+      email_verified: true,
+    })
+      .setIssuedAt()
+      .setIssuer(issuer)
+      .setAudience('test-client')
+      .setExpirationTime('3m')
+      .setProtectedHeader({ alg: 'ES256', kid: 'test' })
+      .sign(privateKey)
+    return Response.json({ id_token })
+  }
+  errors.push('Unexpected server request')
+  throw Error('Unexpected server request')
+}
+const { server } = await import('../server.mjs')
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  for (const width of [1366, 340]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 800 },
+      reducedMotion: 'reduce',
+    })
+    context.setDefaultTimeout(8500)
+    await context.route('**/*', (r) => {
+      const url = new URL(r.request().url())
+      if (url.origin === host) {
+        if (url.pathname === '/api/repository') return r.fulfill({ status: 404 })
+        if (url.pathname === '/api/session')
+          return r.fulfill({ json: { status: 'disconnected', sharing: false } })
+        return r.continue()
+      }
+      if (url.origin === 'https://auth.claude.com') {
+        const target = new URL(url.searchParams.get('redirect_uri'))
+        target.searchParams.set('state', url.searchParams.get('state'))
+        target.searchParams.set('iss', issuer)
+        target.searchParams.set('code', 'synthetic')
+        nonce = url.searchParams.get('nonce')
+        return r.fulfill({
+          contentType: 'text/html',
+          body: '<script>location.replace(' + JSON.stringify(target.href) + ')</script>',
+        })
+      }
+      errors.push(url.origin)
+      return r.abort()
+    })
+    const p = await context.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(host)
+    const click = (name) => p.getByRole('button', { name, exact: true }).click()
+    await click('Continue with Claude')
+    await p.locator('.library').waitFor()
+    assert.equal(await p.evaluate(() => localStorage.leafsetRoutes), undefined)
+    await p.reload()
+    await click('Settings')
+    await p.getByRole('button', { name: 'Sign out of Claude' }).waitFor()
+    await p.locator('.portraitToggle').filter({ hasText: 'River Sample' }).waitFor()
+    assert.ok(await p.locator('dialog[open]').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+    assert.doesNotMatch(
+      await p.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie])),
+      /River Sample|sample@example|synthetic-secret/,
+    )
+    await click('Sign out of Claude')
+    await p.getByRole('button', { name: 'Sign in with Claude' }).waitFor()
+    assert.doesNotMatch(await p.locator('.portraitToggle').innerText(), /River Sample/)
+    await click('Claude model options')
+    assert.equal(await p.getByLabel('Provider', { exact: true }).inputValue(), 'Claude')
+    await context.close()
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'Claude profile sign-in, reload, separate writing route, sign-out and mobile settings passed with simulated consent.',
+  )
+} finally {
+  await browser.close()
+  server.closeAllConnections()
+  server.close()
+}

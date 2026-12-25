@@ -48,6 +48,13 @@ import { api } from './changes'
 import { library } from './storage'
 import { scope, libraryName } from './libraryProfile'
 import { useDeviceSync } from './deviceSync'
+import {
+  connectionOptions,
+  claudeSession,
+  signInClaude,
+  signOutClaude,
+  type ClaudeIdentity,
+} from './cloudDrive'
 import type { Project } from './project'
 import { Library, Modal } from './Library'
 import './style.css'
@@ -77,6 +84,7 @@ export type Account = {
   loading: boolean
   catalogError: string
   session: Session
+  displayProfile: Session
   connect: () => void
   settings: () => void
 }
@@ -161,6 +169,38 @@ function App() {
         Last used
       </span>
     )
+  const [claudeEnabled, allowClaude] = useState(false)
+  const [claude, displayClaude] = useState<ClaudeIdentity>()
+  const [authorizing, authorize] = useState<AbortController>()
+  useEffect(() => {
+    if (demo) return
+    let live = true
+    void connectionOptions()
+      .then(async (options) => {
+        if (!live || !options.claude) return
+        allowClaude(true)
+        const profile = await claudeSession()
+        if (live && profile) displayClaude(profile)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  async function connectClaude() {
+    if (authorizing) return
+    const controller = new AbortController()
+    authorize(controller)
+    try {
+      const profile = await signInClaude(controller.signal)
+      displayClaude(profile)
+      if (screen === 'welcome') enter('Claude')
+    } catch (e) {
+      if (!controller.signal.aborted) fail((e as Error).message)
+    } finally {
+      authorize(undefined)
+    }
+  }
   function enter(method: string) {
     if (!demo) {
       sessionStorage.inside = 'yes'
@@ -242,7 +282,13 @@ function App() {
     assign(next)
     localStorage.leafsetRoutes = JSON.stringify(next)
   }
+  // A profile can change the portrait, never the writing provider or plan access.
+  const displayProfile: Session =
+    claude && (last === 'Claude' || session.status !== 'connected')
+      ? { ...claude, status: 'connected', sharing: false }
+      : session
   const account: Account = {
+    displayProfile,
     storage,
     projectSettings,
     links,
@@ -322,10 +368,16 @@ function App() {
             <button
               className="pill claude"
               aria-description={last === 'Claude' ? 'Last used' : undefined}
-              onClick={() => (hosted ? show('Connect Claude') : connections('Claude'))}
+              onClick={() => {
+                if (claudeEnabled) {
+                  if (claude) enter('Claude')
+                  else void connectClaude()
+                } else if (hosted) show('Connect Claude')
+                else connections('Claude')
+              }}
             >
               <span className="claudeSymbol" aria-hidden="true" />
-              {hosted ? 'Continue with Claude' : 'Use Claude API key'}
+              {claudeEnabled || hosted ? 'Continue with Claude' : 'Use Claude API key'}
               {badge('Claude')}
             </button>
             <button
@@ -343,6 +395,12 @@ function App() {
             <a href="/terms">Terms</a>
           </footer>
         </main>
+      )}
+      {authorizing && (
+        <Modal title="Connect Claude" close={() => authorizing.abort()}>
+          <p role="status">Approve your profile in the Claude window. Model access is separate.</p>
+          <button onClick={() => authorizing.abort()}>Cancel sign-in</button>
+        </Modal>
       )}
       {!hosted && waiting && (
         <Modal title="Connecting to ChatGPT" close={() => void api('cancel')}>
@@ -391,7 +449,10 @@ function App() {
           )}
           {dialog === 'Settings' && (
             <div className="preferences">
-              <PortraitPicker key={session.avatarSeed ?? session.status} session={session} />
+              <PortraitPicker
+                key={displayProfile.avatarSeed ?? displayProfile.status}
+                session={displayProfile}
+              />
               <ThemePicker />
               <div className="setting">
                 <Type />
@@ -500,6 +561,40 @@ function App() {
                   )
                 )}
               </div>
+              {claudeEnabled && (
+                <div className="providerSettings">
+                  <div className="setting">
+                    <span className="claudeSymbol" aria-hidden="true" />
+                    <span className="fill">Claude profile</span>
+                    {claude ? (
+                      <button
+                        onClick={async () => {
+                          try {
+                            await signOutClaude()
+                            displayClaude(undefined)
+                          } catch (e) {
+                            fail((e as Error).message)
+                          }
+                        }}
+                      >
+                        <LogOut />
+                        Sign out of Claude
+                      </button>
+                    ) : (
+                      <button onClick={connectClaude}>Sign in with Claude</button>
+                    )}
+                  </div>
+                  <small>
+                    {claude && (claude.identity.name || claude.identity.email)
+                      ? (claude.identity.name || claude.identity.email) + ' · '
+                      : ''}
+                    Profile only. Choose a model separately for writing.
+                  </small>
+                  <button className="outline" onClick={() => connections('Claude', snapshot)}>
+                    Claude model options
+                  </button>
+                </div>
+              )}
               {hosted && <DiagnosticsLink open={() => show('Diagnostics')} />}
             </div>
           )}

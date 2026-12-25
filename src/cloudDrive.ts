@@ -11,27 +11,36 @@ export type Drive = {
   put: (name: string, bytes: Uint8Array) => Promise<void>
 }
 
-async function auth(provider: Provider, action: string, account = '') {
-  const result = await fetch('/api/storage/' + provider + '/' + action, {
+async function auth(provider: Provider | 'claude', action: string, account = '') {
+  const profile = provider === 'claude'
+  const result = await fetch((profile ? '/api/auth/' : '/api/storage/') + provider + '/' + action, {
     method: 'POST',
     cache: 'no-store',
     redirect: 'error',
-    headers: { 'x-leafset': 'storage', 'x-account': account },
+    headers: { 'x-leafset': profile ? 'profile' : 'storage', 'x-account': account },
     signal: AbortSignal.timeout(43000),
   })
+  if (!result.headers.get('content-type')?.includes('application/json'))
+    throw Error('Could not reach the sign-in service.')
   const body = await result.json()
-  if (!result.ok || body.error) throw Error(body.error || 'Storage sign-in unavailable.')
+  if (!result.ok || body.error) throw Error(body.error || 'Sign-in unavailable.')
   return body
 }
-export async function availableProviders(): Promise<Provider[]> {
+export async function connectionOptions() {
   const result = await fetch('/api/storage/config', {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   })
   if (!result.ok) throw Error('Storage sign-in is unreachable.')
-  const { providers } = await result.json()
+  const { providers, claude } = await result.json()
   if (!Array.isArray(providers)) throw Error('Invalid storage configuration.')
-  return (Object.keys(cloudNames) as Provider[]).filter((id) => providers.includes(id))
+  return {
+    providers: (Object.keys(cloudNames) as Provider[]).filter((id) => providers.includes(id)),
+    claude: claude === true,
+  }
+}
+export async function availableProviders() {
+  return (await connectionOptions()).providers
 }
 
 let access: Access | undefined
@@ -46,15 +55,21 @@ export function disconnectCloud(provider: Provider) {
   access = undefined
   return auth(provider, 'disconnect')
 }
-export async function connectCloud(provider: Provider, expected = ''): Promise<CloudProfile> {
+async function consent(provider: Provider | 'claude', expected: string, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  if (typeof BroadcastChannel !== 'function')
+    throw Error('Sign-in needs a browser that supports communication between tabs.')
   const popup = window.open('', '_blank', 'popup,width=540,height=720')
   if (!popup) throw Error('Allow the sign-in window and try again.')
   popup.opener = null
   const channel = new BroadcastChannel('leafset-authorize')
-  let timeout, closed
+  let timeout, closed, onAbort
   try {
     const { url, state } = await auth(provider, 'start', expected)
+    signal?.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
+      onAbort = () => reject(signal?.reason)
+      signal?.addEventListener('abort', onAbort, { once: true })
       const cancel = () =>
         reject(
           Error(
@@ -76,15 +91,39 @@ export async function connectCloud(provider: Provider, expected = ''): Promise<C
       }, 1000)
       popup.location.replace(url)
     })
-    const { account } = await renew(provider, expected)
-    return { account, provider }
   } finally {
+    if (onAbort) signal?.removeEventListener('abort', onAbort)
     clearTimeout(timeout)
     clearInterval(closed)
     channel.close()
     popup.close()
   }
 }
+
+export async function connectCloud(
+  provider: Provider,
+  expected = '',
+  signal?: AbortSignal,
+): Promise<CloudProfile> {
+  await consent(provider, expected, signal)
+  const { account } = await renew(provider, expected)
+  signal?.throwIfAborted()
+  return { provider, account }
+}
+
+export type ClaudeIdentity = { avatarSeed: number; identity: { name?: string; email?: string } }
+export async function claudeSession(): Promise<ClaudeIdentity | undefined> {
+  const result = await auth('claude', 'session')
+  return result.identity && Number.isInteger(result.avatarSeed) ? result : undefined
+}
+export async function signInClaude(signal: AbortSignal) {
+  await consent('claude', '', signal)
+  const profile = await claudeSession()
+  signal.throwIfAborted()
+  if (!profile) throw Error('Could not open the Claude profile. Allow site cookies and try again.')
+  return profile
+}
+export const signOutClaude = () => auth('claude', 'disconnect')
 
 const google = 'https://www.googleapis.com/drive/v3/files'
 const graph = 'https://graph.microsoft.com/v1.0/me/drive'

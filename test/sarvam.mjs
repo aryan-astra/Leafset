@@ -41,6 +41,7 @@ try {
     if (url.origin !== origin && !['blob:', 'data:'].includes(url.protocol)) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
     const respond = (json) => route.fulfill({ json })
+    if (url.pathname === '/api/storage/config') return respond({ providers: [] })
     const data = route.request().postDataJSON() || {}
     switch (url.pathname) {
       case '/api/session':
