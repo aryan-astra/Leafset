@@ -2,11 +2,20 @@ import { MyComposition } from './Composition'
 import { Composition } from 'remotion'
 import { Sarvam } from './Sarvam'
 import { Walkthrough } from './Walkthrough'
+import { Listening } from './Listening'
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
       <MyComposition />
+      <Composition
+        id="ReadAloud"
+        component={Listening}
+        width={1920}
+        height={1080}
+        fps={60}
+        durationInFrames={900}
+      />
       <Composition
         id="Leafset60"
         component={Walkthrough}
