@@ -1,4 +1,8 @@
 -- Private operator views. Timestamps are UTC. No reader route exists on the site.
+CREATE TABLE IF NOT EXISTS analytics_daily (
+  day TEXT NOT NULL, event TEXT NOT NULL, reason TEXT NOT NULL, count INTEGER NOT NULL,
+  PRIMARY KEY(day,event,reason)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS visitors (
   id TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL
 ) WITHOUT ROWID;
