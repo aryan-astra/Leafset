@@ -1,5 +1,7 @@
 # Introducing Leafset
 
+For the one-minute tour and the 15-second Sarvam spot, see [Leafset launch films](SHORTS.md).
+
 The film follows one question in *The geometry of orbits* from the first draft to the exported PDF. Its 12 chapters run for 3 minutes 57.5 seconds at 1920 × 1080, 24 fps.
 
 ## Rebuild the film
