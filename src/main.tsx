@@ -386,8 +386,7 @@ function App() {
     else show('')
   }
   const connected = session.status === 'connected'
-  const claudeTesting =
-    hosted && claudeEnabled && !claude && import.meta.env.VITE_LEAFSET_CLAUDE_PUBLIC !== 'true'
+  const claudeTesting = claudeEnabled && !claude && import.meta.env.VITE_LEAFSET_CLAUDE_PUBLIC !== 'true'
   return (
     <div className="app" style={{ '--code-size': size + 'px' } as React.CSSProperties}>
       {active ? (
@@ -436,30 +435,39 @@ function App() {
               {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
               {badge('ChatGPT')}
             </button>
-            <button
-              className={claudeEnabled ? 'pill claudeSignIn' : 'pill claude'}
-              aria-describedby={claudeTesting ? 'claudeTesters' : undefined}
-              aria-description={last === 'Claude' ? 'Last used' : undefined}
-              onClick={() => {
-                if (claudeEnabled) {
-                  if (claude) enter('Claude')
-                  else void connectClaude()
-                } else if (hosted) show('Connect Claude')
-                else connections('Claude')
-              }}
-            >
-              <span className="claudeSymbol" aria-hidden="true" />
-              {claudeEnabled || hosted ? 'Continue with Claude' : 'Use Claude API key'}
-              {badge('Claude')}
-            </button>
-            {claudeTesting && (
-              <small id="claudeTesters">
-                Sign-in by invitation.{' '}
-                <button type="button" onClick={() => connections('Claude')}>
-                  Use Claude API key
-                </button>
-              </small>
-            )}
+            <div className="claudeEntry">
+              <button
+                className="pill claude"
+                aria-describedby={claudeTesting ? 'claudeTesters' : undefined}
+                aria-description={last === 'Claude' ? 'Last used' : undefined}
+                onClick={() => {
+                  if (claudeEnabled) {
+                    if (claude) enter('Claude')
+                    else void connectClaude()
+                  } else if (hosted) show('Connect Claude')
+                  else connections('Claude')
+                }}
+              >
+                <span className="claudeSymbol" aria-hidden="true" />
+                {claudeEnabled || hosted ? 'Continue with Claude' : 'Use Claude API key'}
+                {badge('Claude')}
+              </button>
+              {claudeTesting && (
+                <small id="claudeTesters">
+                  <span>Sign-in may fail</span>
+                  <span>
+                    Invite only ·{' '}
+                    <button
+                      type="button"
+                      aria-label="Use Claude API key"
+                      onClick={() => connections('Claude')}
+                    >
+                      Use API key
+                    </button>
+                  </span>
+                </small>
+              )}
+            </div>
             <button
               className="guest"
               aria-description={last === 'Local' ? 'Last used' : undefined}

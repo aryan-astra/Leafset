@@ -369,14 +369,33 @@ header {
   background: currentColor;
   mask: url('./brand/claude.svg') center / contain no-repeat;
 }
-/* Anthropic's dark sign-in button. Keep the separate API-key option unchanged. */
-.welcome .pill.claudeSignIn {
-  margin: 13px 0 15px;
+.claudeEntry {
+  position: relative;
+  width: min(100%, 306px);
 }
 #claudeTesters {
-  margin: -6px 0 11px;
+  position: absolute;
+  left: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  text-align: left;
+  white-space: nowrap;
   color: #bcbab7;
   font-size: 12px;
+}
+#claudeTesters > span:first-child {
+  color: #f1c7a8;
+  font-weight: 500;
+}
+#claudeTesters > span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 6px 2px 0;
 }
 #claudeTesters button {
   display: inline;
@@ -391,6 +410,26 @@ header {
 #claudeTesters button:hover {
   text-decoration-color: currentColor;
 }
+@media (min-width: 681px) {
+  .claudeEntry:has(#claudeTesters) .lastEntry {
+    inset-inline-start: auto;
+    right: calc(100% + 12px);
+  }
+}
+@media (max-width: 680px) {
+  #claudeTesters {
+    position: static;
+    transform: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 10px;
+    font-size: 11px;
+    margin: -9px 0 8px;
+  }
+}
+/* Compact Anthropic control inside Settings. */
 button.claudeSignIn {
   background: #141413;
   color: #faf9f5;
@@ -580,6 +619,7 @@ footer {
 @media (prefers-reduced-motion: no-preference) {
   .welcomeContent > p,
   .welcomeContent > .pill,
+  .welcomeContent > .claudeEntry,
   .welcomeContent > .guest {
     animation: arrive 0.44s var(--ease) both;
   }
@@ -589,7 +629,7 @@ footer {
   .welcomeContent > .primary {
     animation-delay: 0.09s;
   }
-  .welcomeContent > :is(.claude, .claudeSignIn) {
+  .welcomeContent > .claudeEntry {
     animation-delay: 0.13s;
   }
   .welcomeContent > .guest {

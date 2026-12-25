@@ -139,14 +139,23 @@ try {
         .first()
         .waitFor()
     for (const tab of [p, other]) {
-      const button = tab.locator('button.claudeSignIn')
+      const button = tab.locator(tab === p ? '.welcome .pill.claude' : 'button.claudeSignIn')
       assert.equal(
         await button.evaluate((el) => getComputedStyle(el).backgroundColor),
-        'rgb(20, 20, 19)',
+        tab === p ? 'rgb(215, 141, 109)' : 'rgb(20, 20, 19)',
       )
-      assert.equal(await button.locator('.claudeSymbol').evaluate((el) => el.clientWidth), 20)
+      assert.equal(
+        await button.locator('.claudeSymbol').evaluate((el) => el.clientWidth),
+        tab === p ? 21 : 20,
+      )
       assert.ok(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     }
+    const hint = p.locator('#claudeTesters')
+    await hint.getByText('Sign-in may fail').waitFor()
+    const warning = await hint.boundingBox()
+    const pill = await p.locator('.welcome .pill.claude').boundingBox()
+    assert.ok(warning.x + warning.width <= width)
+    assert.ok(width > 680 ? warning.x > pill.x + pill.width : warning.y >= pill.y + pill.height)
     const waiting = context.waitForEvent('page')
     await click('Continue with Claude')
     const popup = await waiting
