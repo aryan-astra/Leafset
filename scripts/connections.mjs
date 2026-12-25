@@ -133,7 +133,11 @@ export async function connection(route, data, signal, host, prompt) {
           const previous = saved.discovery
           try {
             const timeout = AbortSignal.timeout(10000)
-            const found = await catalog(saved, signal ? AbortSignal.any([timeout, signal]) : timeout)
+            const found = await catalog(
+              saved,
+              signal ? AbortSignal.any([timeout, signal]) : timeout,
+              false,
+            )
             if (previous === saved.discovery) saved.discovery = found
           } catch (error) {
             if (rejectedCredential(error)) links.delete(id)
@@ -165,7 +169,7 @@ export async function connection(route, data, signal, host, prompt) {
     check(link, 'Connection expired or was disconnected. Reconnect in Settings.')
     if (route === 'transcribe') {
       check(
-        data.confirm === true && ['OpenAI', 'Claude', 'Gemini'].includes(link.provider),
+        data.confirm === true && ['OpenAI', 'Claude', 'Gemini', 'Sarvam'].includes(link.provider),
         'Choose a connected image-capable API model and confirm the image.',
       )
       const jpg = data.jpeg

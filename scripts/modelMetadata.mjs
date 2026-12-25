@@ -21,6 +21,14 @@ export function modelMetadata(provider, model) {
   const name = provider === 'Gemini' ? model.displayName : (model.display_name ?? model.name)
   const displayName = typeof name === 'string' ? name.trim().slice(0, 200) : ''
   const details = { ...tokenLimits(model), ...(displayName && { displayName }) }
+  if (provider === 'Sarvam') {
+    const { efforts, default_effort } = model.reasoning ?? {}
+    return {
+      ...details,
+      ...reasoning(efforts, default_effort),
+      imageInput: model.supports_image_input === true,
+    }
+  }
   if (provider === 'ChatGPT' || provider === 'OpenAI' || provider === 'Compatible') {
     const levels = model.supported_reasoning_levels
     const values = Array.isArray(levels)

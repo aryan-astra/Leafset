@@ -6,6 +6,7 @@ const bases = {
   OpenAI: 'https://api.openai.com/v1',
   Claude: 'https://api.anthropic.com/v1',
   Gemini: 'https://generativelanguage.googleapis.com/v1beta',
+  Sarvam: 'https://api.sarvam.ai/v2',
   OpenRouter: 'https://openrouter.ai/api/v1',
   Groq: 'https://api.groq.com/openai/v1',
   Mistral: 'https://api.mistral.ai/v1',
@@ -114,6 +115,7 @@ export async function remote(url, init, signal, binary = false, timeout = 90000)
 }
 
 function headers({ provider, key }) {
+  if (provider === 'Sarvam') return key ? { 'api-subscription-key': key } : {}
   if (provider === 'Claude') return { 'x-api-key': key, 'anthropic-version': '2026-10-21' }
   if (provider === 'Gemini') return { 'x-goog-api-key': key }
   return key ? { Authorization: 'Bearer ' + key } : {}
@@ -181,7 +183,7 @@ async function enrichLocalCatalog(link, models, signal) {
   signal?.throwIfAborted()
 }
 
-export async function catalog(link, signal) {
+export async function catalog(link, signal, verify = true) {
   const { provider, key } = link
   check(
     Object.hasOwn(bases, provider),
@@ -195,17 +197,39 @@ export async function catalog(link, signal) {
     const result = await request(link, '/key', signal)
     check(result?.data && typeof result.data.label === 'string', 'OpenRouter did not verify the key.')
   }
+  // The Token Factory catalog is public. Verify against a read-only authenticated
+  // endpoint without running a paid completion or uploading a sample document.
+  if (provider === 'Sarvam' && verify) {
+    const info = await request(
+      link,
+      '/doc-ai/v1/capabilities',
+      signal,
+      undefined,
+      new URL(bases.Sarvam).origin,
+    )
+    check(Array.isArray(info?.operations), 'Sarvam could not verify this workspace key.')
+  }
   const path =
     provider === 'Perplexity' ? '/v1/models' : provider === 'Grok' ? '/language-models' : '/models'
   const models = new Map()
+  const native = new Set()
   const seen = new Set()
   let query = ''
   for (let page = 0; page < 10; page++) {
-    const result = await request(link, path + query, signal)
+    const result = await request(provider === 'Sarvam' ? { provider } : link, path + query, signal)
     const list = provider === 'Gemini' || provider === 'Grok' ? result?.models : result?.data
     check(Array.isArray(list), provider + ' returned an invalid model catalog.')
     for (const m of list) {
       if (!m || m.active === false || m.capabilities?.completion_chat === false) continue
+      if (
+        provider === 'Sarvam' &&
+        (m.type !== 'chat' ||
+          m.access !== 'standard' ||
+          !Array.isArray(m.endpoints) ||
+          !m.endpoints.includes('/v2/chat/completions') ||
+          ['removed', 'retired', 'deprecated'].includes(m.status))
+      )
+        continue
       if (
         provider === 'OpenRouter' &&
         Array.isArray(m.endpoints) &&
@@ -216,6 +240,7 @@ export async function catalog(link, signal) {
       const outputs = m.architecture?.output_modalities ?? m.output_modalities
       if (Array.isArray(inputs) && !inputs.includes('text')) continue
       if (Array.isArray(outputs) && !outputs.includes('text')) continue
+      if (provider === 'Sarvam' && m.author === 'sarvam') native.add(m.id)
       const id =
         provider === 'Gemini'
           ? Array.isArray(m.supportedGenerationMethods) &&
@@ -238,7 +263,9 @@ export async function catalog(link, signal) {
     query = '?' + new URLSearchParams({ [provider === 'Gemini' ? 'pageToken' : 'after_id']: cursor })
   }
   if (isLocal(provider) && models.size > 0) await enrichLocalCatalog(link, models, signal)
-  return { models: [...models.keys()].sort(), modelMetadata: Object.fromEntries(models) }
+  const ids = [...models.keys()].sort()
+  if (native.size) ids.sort((a, b) => Number(native.has(b)) - Number(native.has(a)))
+  return { models: ids, modelMetadata: Object.fromEntries(models) }
 }
 export async function complete(link, model, system, input, signal, effort, workspace = false, jpeg) {
   check(validModel(model), 'Choose a model in AI connections.')
@@ -263,7 +290,17 @@ export async function complete(link, model, system, input, signal, effort, works
           .join('')
       : content
   }
-  if (isLocal(provider)) {
+  if (provider === 'Sarvam') {
+    check(link.discovery.models.includes(model), 'Choose a listed Sarvam chat model.')
+    body.max_tokens = 8192
+    if (jpeg) {
+      check(details?.imageInput, 'Choose a Sarvam model with image input.')
+      user.content = [
+        { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + jpeg } },
+        { type: 'text', text: input },
+      ]
+    } else body.response_format = { type: 'json_object' }
+  } else if (isLocal(provider)) {
     body.response_format = workspace ? workspaceFormat : reviewFormat
   } else if (provider === 'Claude') {
     path = '/messages'
