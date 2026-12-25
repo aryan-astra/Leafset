@@ -20,6 +20,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
+    if (url.origin === host && url.pathname === '/api/insights') return route.fulfill({ status: 204 })
     if (url.origin === host && url.pathname === '/api/storage/config')
       return route.fulfill({ json: { providers: [] } })
     if (url.origin === host && url.pathname === '/api/repository')
