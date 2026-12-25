@@ -217,6 +217,8 @@ function App() {
       set('library')
       show('')
     })
+    // Other tabs may have changed the library while this tab was on the welcome screen.
+    if (!demo) void reload().catch(() => fail('Could not load projects from this browser.'))
   }
   function home() {
     if (!demo) sessionStorage.removeItem('inside')

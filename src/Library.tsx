@@ -168,13 +168,10 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [query, filter] = useState('')
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
-  useEffect(
-    () =>
-      watchProjects(() => {
-        void reload().catch(() => fail('Could not refresh projects. Reopen Projects to try again.'))
-      }),
-    [reload],
-  )
+  function refresh() {
+    void reload().catch(() => fail('Could not refresh projects. Reopen Projects to try again.'))
+  }
+  useEffect(() => watchProjects(refresh), [reload])
   const [grid, view] = useState(localStorage.getItem('projectLayout' + scope) === 'grid')
   useEffect(() => {
     const update = () => view(localStorage.getItem('projectLayout' + scope) === 'grid')
@@ -227,6 +224,10 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const count = selection.items.length
   const unstar = !!count && selection.items.every((p) => stars.has(p.id))
   function start(d: string) {
+    if (!d) {
+      confirmDeletion([])
+      pick(undefined)
+    }
     show(d)
     fail('')
     rename('')
@@ -272,6 +273,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
         main || 'main.tex',
       )
       await persist(p)
+      show('')
       open(p)
     })
   }
@@ -370,6 +372,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                 selection.reset()
                 navigate(label)
                 filter('')
+                if (label !== 'Templates') refresh()
               }}
             >
               <Icon />
@@ -775,7 +778,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                       className="danger confirmDelete"
                       onClick={() => batch('delete', targets)}
                     >
-                      Delete permanently
+                      {busy ? 'Deleting…' : 'Delete permanently'}
                     </button>
                   </div>
                 </>
@@ -824,11 +827,15 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                   className="primary submit"
                   disabled={busy || (dialog === 'Rename project' && !name.trim())}
                 >
-                  {dialog === 'New project'
-                    ? 'Create project'
-                    : dialog === 'Rename project'
-                      ? 'Save'
-                      : 'Open project'}
+                  {busy
+                    ? dialog === 'New project'
+                      ? 'Creating…'
+                      : 'Saving…'
+                    : dialog === 'New project'
+                      ? 'Create project'
+                      : dialog === 'Rename project'
+                        ? 'Save'
+                        : 'Open project'}
                 </button>
               </div>
             </form>
