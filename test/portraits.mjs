@@ -9,6 +9,19 @@ try {
   p.on('pageerror', (e) => errors.push(e.message))
   const click = (name) => p.getByRole('button', { name, exact: true }).last().click()
   const portrait = (page) => page.locator('.accountButton .avatar').innerHTML()
+  // React can write the same SVG attributes in a different order on update and mount.
+  const expectPortrait = (page, markup, selector = '.accountButton .avatar') =>
+    page.waitForFunction(
+      ({ selector, markup }) => {
+        const template = document.createElement('template')
+        template.innerHTML = markup
+        return document
+          .querySelector(selector)
+          ?.firstElementChild?.isEqualNode(template.content.firstElementChild)
+      },
+      { selector, markup },
+      { timeout: 5000 },
+    )
   const choices = p.locator('.portraitGrid button')
   const change = () => click('Change profile picture')
   p.setDefaultTimeout(10000)
@@ -18,7 +31,7 @@ try {
   const peer = await context.newPage()
   await peer.goto(origin + '/?demo=editor')
   await peer.locator('.cm-content').waitFor()
-  assert.equal(await portrait(peer), original)
+  await expectPortrait(peer, original)
   for (const tab of [p, peer]) {
     assert.equal(
       await tab.locator('.accountButton .avatar svg').evaluate((el) => el.getBoundingClientRect().width),
@@ -64,7 +77,7 @@ try {
     palette = ink
   }
   assert.ok(allNames.size >= 15)
-  assert.equal(await portrait(p), original)
+  await expectPortrait(p, original)
   for (const width of [1280, 390, 320]) {
     await p.setViewportSize({ width, height: width === 320 ? 620 : 780 })
     await p.waitForTimeout(300)
@@ -86,20 +99,16 @@ try {
   }
   await choices.first().click()
   const saved = await portrait(p)
-  assert.equal(saved, await p.locator('.portraitToggle .avatar').innerHTML())
+  await expectPortrait(p, saved, '.portraitToggle .avatar')
   assert.notEqual(saved, original)
-  await peer.waitForFunction(
-    (s) => document.querySelector('.accountButton .avatar')?.innerHTML === s,
-    saved,
-    { timeout: 5000 },
-  )
+  await expectPortrait(peer, saved)
   await click('Close')
   await p.reload()
-  assert.equal(await portrait(p), saved)
+  await expectPortrait(p, saved)
   await click('Settings')
   await change()
   await click('Restore original')
-  assert.equal(await portrait(p), original)
+  await expectPortrait(p, original)
   await click('Close')
   await p.setViewportSize({ width: 1280, height: 800 })
   await p.goto(origin + '/?demo=editor')
