@@ -46,5 +46,7 @@ export default defineConfig({
       ],
     },
   },
-  build: { copyPublicDir: false },
+  // Keep hashed editor chunks available to local Projects tabs across a rebuild.
+  // The Pages build explicitly requests an empty output directory.
+  build: { copyPublicDir: false, emptyOutDir: false },
 })
