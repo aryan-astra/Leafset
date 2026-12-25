@@ -1,4 +1,4 @@
-import { claude, claudeProfile, issuer } from './claude-identity.mjs'
+import { claude, claudeProfile, ClaudeSignInError, issuer } from './claude-identity.mjs'
 // Both Pages and the loopback server use the same authorization-code flow.
 // The application server never needs to receive a project or a folder listing.
 const providers = {
@@ -198,12 +198,17 @@ export async function storageAuth(request, env) {
     // Notify only its waiting tab of failure. Success still requires the cookie.
     let state = identity && /^[\w-]{43}$/.test(returned) ? returned : '',
       ok = false
+    let issue
     try {
       const pending = await open('state')
       if (pending.state !== returned) throw Error('state')
       state = pending.state
       write('state', '', 0)
-      if (identity && url.searchParams.get('iss') !== issuer) throw Error('issuer')
+      if (identity) {
+        if (url.searchParams.get('iss') !== issuer) throw new ClaudeSignInError('issuer')
+        if (url.searchParams.has('error')) throw new ClaudeSignInError('permission')
+        issue = 'exchange'
+      }
       const code = url.searchParams.get('code')
       if (!code || url.searchParams.has('error')) throw Error('denied')
       const grant = {
@@ -215,7 +220,10 @@ export async function storageAuth(request, env) {
         grant_type: 'authorization_code',
       }
       if (identity) {
-        await seal('profile', await claudeProfile(grant, pending.nonce), 8 * 3600)
+        const profile = await claudeProfile(grant, pending.nonce)
+        issue = 'session'
+        await seal('profile', profile, 8 * 3600)
+        issue = undefined
       } else {
         const result = await exchange(provider, grant)
         if (!result.refresh_token) throw Error('offline')
@@ -224,7 +232,8 @@ export async function storageAuth(request, env) {
         await seal('grant', { account, refresh: result.refresh_token }, ttl)
       }
       ok = true
-    } catch {
+    } catch (error) {
+      if (error instanceof ClaudeSignInError) issue = error.message
       /* Never echo a provider error, query string, account or grant. */
     }
     const nonce = base64(random(16))
@@ -239,7 +248,7 @@ export async function storageAuth(request, env) {
         ' Return to Leafset.</p><script nonce="' +
         nonce +
         '">history.replaceState(null,"","/");new BroadcastChannel("leafset-authorize").postMessage(' +
-        JSON.stringify({ state, ok }) +
+        JSON.stringify({ state, ok, issue }) +
         ');window.close()</script>',
       { headers },
     )

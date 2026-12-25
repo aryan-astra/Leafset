@@ -7,6 +7,9 @@ export const claude = {
 }
 let keys
 let validUntil = 0
+// Only these fixed categories may leave the callback. Never forward a token,
+// upstream response, claim, or error string to the browser.
+export class ClaudeSignInError extends Error {}
 async function signingKeys() {
   if (keys && Date.now() < validUntil) return keys
   const response = await fetch(issuer + '/.well-known/openid-configuration', {
@@ -32,15 +35,28 @@ export async function claudeProfile(params, nonce) {
     body: JSON.stringify(params),
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
+  }).catch(() => {
+    throw new ClaudeSignInError('unreachable')
   })
-  if (!response.ok) throw Error('exchange')
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    const code = body?.error?.type ?? body?.error
+    if (code === 'invalid_client') throw new ClaudeSignInError('registration')
+    if (code === 'invalid_grant') throw new ClaudeSignInError('expired')
+    throw new ClaudeSignInError(response.status >= 500 ? 'unreachable' : 'exchange')
+  }
   const { id_token } = await response.json()
-  if (!id_token || !nonce) throw Error('missing identity')
-  const { payload } = await jwtVerify(id_token, await signingKeys(), {
+  if (!id_token || !nonce) throw new ClaudeSignInError('identity')
+  const jwks = await signingKeys().catch(() => {
+    throw new ClaudeSignInError('discovery')
+  })
+  const { payload } = await jwtVerify(id_token, jwks, {
     algorithms: ['ES256'],
     issuer,
     audience: params.client_id,
     requiredClaims: ['sub', 'exp', 'iat', 'nonce'],
+  }).catch(() => {
+    throw new ClaudeSignInError('signature')
   })
   if (
     payload.nonce !== nonce ||
@@ -48,7 +64,7 @@ export async function claudeProfile(params, nonce) {
     typeof payload.sub !== 'string' ||
     !payload.sub
   )
-    throw Error('identity')
+    throw new ClaudeSignInError('identity')
   const bytes = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(issuer + '|' + payload.sub),

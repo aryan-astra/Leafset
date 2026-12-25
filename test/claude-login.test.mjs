@@ -30,6 +30,7 @@ test('Claude verifies identity only, binds the initiating browser and discards p
   }
   let nonce = '',
     claims = {},
+    exchangeError = '',
     exchanges = 0
   t.mock.method(globalThis, 'fetch', async (url, o) => {
     if (String(url) === issuer + '/.well-known/openid-configuration')
@@ -41,6 +42,11 @@ test('Claude verifies identity only, binds the initiating browser and discards p
     assert.equal(body.client_secret, env.CLAUDE_CLIENT_SECRET)
     assert.ok(body.code_verifier.length >= 43)
     exchanges++
+    if (exchangeError)
+      return Response.json(
+        { error: exchangeError, error_description: 'private information' },
+        { status: 400 },
+      )
     const token = await new SignJWT({
       nonce,
       name: 'Test Reader',
@@ -88,6 +94,18 @@ test('Claude verifies identity only, binds the initiating browser and discards p
   await call('cancel', { 'x-leafset-state': state })
   await incomplete(missing)
   assert.equal(exchanges, 0)
+  for (const [code, reason] of [
+    ['invalid_client', 'registration'],
+    ['invalid_grant', 'expired'],
+    ['</script>', 'exchange'],
+  ]) {
+    exchangeError = code
+    const failure = await (await call(await start())).text()
+    assert.ok(failure.includes('"issue":"' + reason + '"'))
+    assert.doesNotMatch(failure, /private information|invalid_client|invalid_grant|synthetic-secret/)
+    assert.equal(failure.match(/<\/script>/g).length, 1)
+  }
+  exchangeError = ''
   for (claims of [{ nonce: 'wrong' }, { aud: 'wrong' }, { iss: 'wrong' }])
     await incomplete(await start())
   assert.deepEqual(await (await call('session')).json(), {})

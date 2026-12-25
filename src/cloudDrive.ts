@@ -60,6 +60,31 @@ export function disconnectCloud(provider: Provider) {
   access = undefined
   return auth(provider, 'disconnect')
 }
+function claudeNotice(issue: unknown) {
+  switch (issue) {
+    case 'permission':
+      return 'Claude did not grant access. Check the account and invitation, or use your own API key.'
+    case 'expired':
+      return 'The Claude sign-in code expired. Start again in one tab.'
+    case 'registration':
+    case 'exchange':
+      return (
+        'Claude could not complete authorization. Report this in Settings → Feedback (' + issue + ').'
+      )
+    case 'discovery':
+    case 'unreachable':
+      return 'Leafset could not reach Claude. Try again later (' + issue + ').'
+    case 'issuer':
+    case 'signature':
+    case 'identity':
+      return 'Leafset could not verify the Claude profile. Try again or report this (' + issue + ').'
+    case 'session':
+      return 'Leafset could not save the Claude profile. Please report this in Settings → Feedback.'
+    default:
+      return 'Claude sign-in did not finish. Allow site cookies and try again in a single tab.'
+  }
+}
+
 async function consent(provider: Provider | 'claude', expected: string, signal?: AbortSignal) {
   signal?.throwIfAborted()
   if (typeof BroadcastChannel !== 'function')
@@ -79,11 +104,11 @@ async function consent(provider: Provider | 'claude', expected: string, signal?:
         reject(signal?.reason)
       }
       signal?.addEventListener('abort', onAbort, { once: true })
-      const cancel = () =>
+      const cancel = (issue?: unknown) =>
         reject(
           Error(
             provider === 'claude'
-              ? 'Claude sign-in did not finish. Allow site cookies and try again, or continue locally.'
+              ? claudeNotice(issue)
               : expected
                 ? 'Reconnect with the account that owns this library.'
                 : 'Sign-in did not finish. Try again.',
@@ -92,7 +117,7 @@ async function consent(provider: Provider | 'claude', expected: string, signal?:
       channel.onmessage = ({ data }) => {
         if (data?.state === state) {
           if (data.ok) resolve()
-          else cancel()
+          else cancel(data.issue)
         }
       }
       // Account choosers can sever the opener with COOP and report a closed
