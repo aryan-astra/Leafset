@@ -272,7 +272,10 @@ export function StoragePanel({
                   <ServiceIcon service={name} />
                   <span>
                     {name}
-                    <small>{action}</small>
+                    <small>
+                      {action}
+                      {hosted && direct && name === 'Dropbox' && ' · Beta'}
+                    </small>
                   </span>
                 </button>
               )
