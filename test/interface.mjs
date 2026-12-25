@@ -83,7 +83,7 @@ try {
     assert.ok(frame.width >= width && frame.height >= p.viewportSize().height)
     await p.mouse.move(width - 2, 4)
     assert.equal(await art.evaluate((el) => getComputedStyle(el).transform), 'none')
-    const donation = p.getByRole('link', { name: 'Donate' })
+    const donation = p.getByRole('link', { name: 'Support me' })
     assert.equal(await donation.getAttribute('href'), 'https://buymeacoffee.com/ryanlovescaffeine')
     if (width === 320)
       for (const title of ['Privacy', 'Terms']) {

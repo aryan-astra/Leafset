@@ -47,7 +47,7 @@ try {
     assert.equal(await repo.getAttribute('href'), 'https://github.com/aryan-astra/Leafset')
     assert.equal(await page.getByText('GitHub · Local').count(), 0)
     await page.locator('.donationSky').waitFor()
-    const donate = page.getByRole('link', { name: 'Donate' })
+    const donate = page.getByRole('link', { name: 'Support me' })
     assert.equal(await donate.getAttribute('href'), 'https://buymeacoffee.com/ryanlovescaffeine')
     await donate.hover()
     const burst = page.locator('.donationSky[data-burst]')
