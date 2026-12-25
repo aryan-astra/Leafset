@@ -58,6 +58,8 @@ export function SyncIndicator({ open }: { open: () => void }) {
 export function SyncPanel() {
   const state = useSyncStatus()
   const [busy, wait] = useState(false)
+  const [authorization, setAuthorization] = useState<AbortController>()
+  useEffect(() => () => authorization?.abort(), [authorization])
   const [error, warn] = useState('')
   const [note, say] = useState('')
   const [items, list] = useState<{ name: string; id: string }[]>([])
@@ -74,7 +76,7 @@ export function SyncPanel() {
     try {
       await action()
     } catch (e) {
-      warn((e as Error).message)
+      if ((e as Error).name !== 'AbortError') warn((e as Error).message)
     } finally {
       wait(false)
     }
@@ -85,7 +87,15 @@ export function SyncPanel() {
     if (connection.provider === 'folder') {
       if (!(await folderPermission((await savedFolder(connection.account)) as Folder, true)))
         throw Error('Folder access was denied.')
-    } else await connectCloud(connection.provider, connection.account)
+    } else {
+      const request = new AbortController()
+      setAuthorization(request)
+      try {
+        await connectCloud(connection.provider, connection.account, request.signal)
+      } finally {
+        setAuthorization(undefined)
+      }
+    }
     await syncNow()
   }
   const status = state.paused
@@ -127,11 +137,21 @@ export function SyncPanel() {
           Both devices edited the same project. Both versions are in Projects. Look for “(conflict)”.
         </small>
       )}
-      {state.error && (
+      {state.error && !authorization && (
         <>
           <small role="alert">{state.error}</small>
           <button className="outline" onClick={() => run(reconnect)} disabled={busy || state.running}>
             Reconnect {libraryName}
+          </button>
+        </>
+      )}
+      {authorization && (
+        <>
+          <small role="status">
+            Choose the account that owns this library in the {libraryName} window.
+          </small>
+          <button className="outline" onClick={() => authorization.abort()}>
+            Cancel sign-in
           </button>
         </>
       )}

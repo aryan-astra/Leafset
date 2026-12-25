@@ -11,14 +11,15 @@ export type Drive = {
   put: (name: string, bytes: Uint8Array) => Promise<void>
 }
 
-async function auth(provider: Provider | 'claude', action: string, account = '') {
+async function auth(provider: Provider | 'claude', action: string, account = '', signal?: AbortSignal) {
   const profile = provider === 'claude'
+  const timeout = AbortSignal.timeout(43000)
   const result = await fetch((profile ? '/api/auth/' : '/api/storage/') + provider + '/' + action, {
     method: 'POST',
     cache: 'no-store',
     redirect: 'error',
     headers: { 'x-leafset': profile ? 'profile' : 'storage', 'x-account': account },
-    signal: AbortSignal.timeout(43000),
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   })
   if (!result.headers.get('content-type')?.includes('application/json'))
     throw Error('Could not reach the sign-in service.')
@@ -44,8 +45,9 @@ export async function availableProviders() {
 }
 
 let access: Access | undefined
-async function renew(provider: Provider, account = '') {
-  const value: Access = await auth(provider, 'access', account)
+async function renew(provider: Provider, account = '', signal?: AbortSignal) {
+  const value: Access = await auth(provider, 'access', account, signal)
+  signal?.throwIfAborted()
   if (!/^[\w-]{43}$/.test(value.account) || !value.token || (account && value.account !== account))
     throw Error('Reconnect the same storage account.')
   access = value
@@ -63,9 +65,9 @@ async function consent(provider: Provider | 'claude', expected: string, signal?:
   if (!popup) throw Error('Allow the sign-in window and try again.')
   popup.opener = null
   const channel = new BroadcastChannel('leafset-authorize')
-  let timeout, closed, onAbort
+  let timeout, onAbort
   try {
-    const { url, state } = await auth(provider, 'start', expected)
+    const { url, state } = await auth(provider, 'start', expected, signal)
     signal?.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
       onAbort = () => reject(signal?.reason)
@@ -84,17 +86,15 @@ async function consent(provider: Provider | 'claude', expected: string, signal?:
           else cancel()
         }
       }
+      // Account choosers can sever the opener with COOP and report a closed
+      // window even while a user is granting access. Trust the callback,
+      // explicit cancellation or expiry of the server's state cookie.
       timeout = window.setTimeout(cancel, 600000)
-      // Some providers isolate the tab with COOP, so a closed window alone isn't a reliable signal.
-      closed = window.setInterval(() => {
-        if (popup.closed && document.hasFocus()) window.setTimeout(cancel, 1500)
-      }, 1000)
       popup.location.replace(url)
     })
   } finally {
     if (onAbort) signal?.removeEventListener('abort', onAbort)
     clearTimeout(timeout)
-    clearInterval(closed)
     channel.close()
     popup.close()
   }
@@ -106,19 +106,19 @@ export async function connectCloud(
   signal?: AbortSignal,
 ): Promise<CloudProfile> {
   await consent(provider, expected, signal)
-  const { account } = await renew(provider, expected)
+  const { account } = await renew(provider, expected, signal)
   signal?.throwIfAborted()
   return { provider, account }
 }
 
 export type ClaudeIdentity = { avatarSeed: number; identity: { name?: string; email?: string } }
-export async function claudeSession(): Promise<ClaudeIdentity | undefined> {
-  const result = await auth('claude', 'session')
+export async function claudeSession(signal?: AbortSignal): Promise<ClaudeIdentity | undefined> {
+  const result = await auth('claude', 'session', '', signal)
   return result.identity && Number.isInteger(result.avatarSeed) ? result : undefined
 }
 export async function signInClaude(signal: AbortSignal) {
   await consent('claude', '', signal)
-  const profile = await claudeSession()
+  const profile = await claudeSession(signal)
   signal.throwIfAborted()
   if (!profile) throw Error('Could not open the Claude profile. Allow site cookies and try again.')
   return profile
@@ -178,7 +178,7 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
     for (let attempt = 0; attempt < 2; attempt++) {
       signal?.throwIfAborted()
       if (!access || access.account !== account || access.expires < Date.now() + 60000 || attempt)
-        await renew(provider, account)
+        await renew(provider, account, signal)
       if (access?.account !== account) throw Error('Reconnect the same storage account.')
       const response = await fetch(url, {
         ...init,
