@@ -249,7 +249,7 @@ export function Connections({
   update: Dispatch<SetStateAction<Link[]>>
   rules: Rules
   save: (next: Rules) => void
-  proceed?: () => void
+  proceed?: (provider: string) => void
   initial?: string
 }) {
   const linked = useDevice('models')
@@ -503,7 +503,7 @@ export function Connections({
                 ),
               )
               save(next)
-              proceed?.()
+              proceed?.(provider)
             }}
           >
             <Check />

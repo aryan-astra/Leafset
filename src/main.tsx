@@ -137,8 +137,25 @@ function App() {
       .catch(() => {})
     return () => controller.abort()
   }, [plan])
-  function enter() {
-    if (!demo) sessionStorage.inside = 'yes'
+  const [last, remember] = useState(() => (demo ? null : localStorage.getItem('lastEntry')))
+  const badge = (method: string) =>
+    last === method && (
+      <span aria-hidden="true" className="lastEntry">
+        Last used
+      </span>
+    )
+  function enter(method: string) {
+    if (!demo) {
+      sessionStorage.inside = 'yes'
+      const entry = ['Local', 'ChatGPT', 'Claude'].includes(method) ? method : null
+      remember(entry)
+      try {
+        if (entry) localStorage.setItem('lastEntry', entry)
+        else localStorage.removeItem('lastEntry')
+      } catch {
+        /* A full store should not prevent entry. */
+      }
+    }
     navigate('forward', () => {
       set('library')
       show('')
@@ -160,7 +177,7 @@ function App() {
       if (state.status !== 'connected')
         throw Error('The ChatGPT connection is unavailable. Continue locally to edit and compile.')
       if (state.sharing) chooseProvider('Connected')
-      else enter()
+      else if (screen === 'welcome') enter('ChatGPT')
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -231,7 +248,7 @@ function App() {
   }
   function chooseProvider(provider: 'ChatGPT' | 'Claude' | 'Connected') {
     save({ ...rules, Chat: provider, Edit: provider })
-    if (screen === 'welcome') enter()
+    if (screen === 'welcome') enter(provider === 'Connected' ? 'ChatGPT' : provider)
     else show('')
   }
   const connected = session.status === 'connected'
@@ -280,6 +297,7 @@ function App() {
             >
               {connected ? <Check /> : <img src={chatgptIcon} width={21} height={21} alt="" />}
               {demo ? 'Open developer preview' : 'Continue with ChatGPT'}
+              {badge('ChatGPT')}
             </button>
             <button
               className="pill claude"
@@ -287,9 +305,11 @@ function App() {
             >
               <span className="claudeSymbol" aria-hidden="true" />
               {hosted ? 'Continue with Claude' : 'Use Claude API key'}
+              {badge('Claude')}
             </button>
-            <button className="guest" onClick={enter}>
+            <button className="guest" onClick={() => enter('Local')}>
               Continue locally <ArrowRight />
+              {badge('Local')}
             </button>
           </div>
           <footer className="row">
@@ -336,8 +356,8 @@ function App() {
               rules={rules}
               save={save}
               initial={preferred}
-              proceed={() => {
-                if (screen === 'welcome') enter()
+              proceed={(provider) => {
+                if (screen === 'welcome') enter(provider)
                 else show('Settings')
               }}
             />

@@ -323,6 +323,31 @@ header {
   font-weight: 540;
   gap: 11px;
 }
+.welcome :is(.pill, .guest) {
+  position: relative;
+}
+.lastEntry {
+  position: absolute;
+  inset-inline-start: calc(100% + 12px);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 20px;
+  color: #cfcece;
+  padding: 5px 8px;
+  border: 1px solid #ffffff1c;
+  background: #181819;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .welcome .lastEntry {
+    inset-inline-start: auto;
+    right: 9px;
+    top: -9px;
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+}
 .welcome .pill.claude {
   opacity: 1;
   background: #d78d6d;
