@@ -1,6 +1,7 @@
 import { type Files, indexFiles } from './project.ts'
 import { deviceRequest } from './device.ts'
 import { hosted } from './hosted.ts'
+import { browserKey, browserRequest } from './browserKeys.ts'
 export type Edit = { before: string; after: string }
 export type Review = { note: string; edits: Edit[]; action?: unknown }
 // Plain prose is safe to display in a conversation, never to execute.
@@ -212,6 +213,8 @@ export function contextFor(files: Files, file: string, prompt: string, target: s
   }
 }
 export async function api(route: string, body: unknown = {}, signal?: AbortSignal) {
+  if (hosted && body && typeof body === 'object' && 'credential' in body && browserKey(body.credential))
+    return browserRequest(route, body, signal)
   if (hosted && route !== 'literature') return deviceRequest(route, body, signal)
   if (import.meta.env?.DEV && (await import('./mode')).demo)
     return (await import('./demo')).simulate(route, body)
