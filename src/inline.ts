@@ -3,31 +3,35 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import type { Edit } from './changes'
 export type Decision = 'keep' | 'undo' | undefined
 type ReviewControls = {
+  cursor: number
   decisions: Decision[]
   decide: (index: number, value: Decision) => void
   locked: boolean
 }
 class Replacement extends WidgetType {
+  constructor(readonly after: string) {
+    super()
+  }
+  toDOM() {
+    const mark = document.createElement('ins')
+    mark.textContent = this.after
+    mark.className = 'replacement'
+    return mark
+  }
+}
+class Choices extends WidgetType {
   constructor(
-    readonly after: string,
     readonly index: number,
     readonly controls: ReviewControls,
   ) {
     super()
   }
   toDOM() {
-    const wrap = document.createElement('span')
-    wrap.className = 'inlineEdit'
-    const { decisions, decide, locked } = this.controls
+    const { decisions, decide, locked, cursor } = this.controls
     const choice = decisions[this.index]
-    if (choice !== 'undo') {
-      const mark = document.createElement('ins')
-      mark.textContent = this.after
-      mark.className = 'replacement'
-      wrap.append(mark)
-    }
     const actions = document.createElement('span')
     actions.className = 'inlineChoices'
+    if (this.index === cursor) actions.setAttribute('aria-current', 'true')
     actions.contentEditable = 'false'
     actions.setAttribute('role', 'group')
     actions.setAttribute('aria-label', 'Change ' + (this.index + 1))
@@ -46,8 +50,7 @@ class Replacement extends WidgetType {
       if (choice !== 'keep') action('Keep', this.index, 'keep')
       action('Undo', this.index, 'undo')
     }
-    wrap.append(actions)
-    return wrap
+    return actions
   }
 }
 const display = StateEffect.define<DecorationSet>()
@@ -76,11 +79,22 @@ export function present(
     : edits.flatMap((edit, i) => {
         const from = offsets[i],
           to = from + normalize(edit.before).length
+        // Put actions after closing braces and punctuation, without splitting a TeX command.
+        const end = view.state.doc.lineAt(to).to
+        const actionAt =
+          end - to <= 16 &&
+          /^[\s.,;:!?)\]}]*$/.test(view.state.sliceDoc(to, end)) &&
+          !offsets.some((pos) => pos >= to && pos < end)
+            ? end
+            : to
         return [
           ...(from < to && controls.decisions[i] !== 'undo'
             ? [Decoration.mark({ class: 'replaced' }).range(from, to)]
             : []),
-          Decoration.widget({ widget: new Replacement(edit.after, i, controls), side: 1 }).range(to),
+          ...(controls.decisions[i] !== 'undo' && edit.after
+            ? [Decoration.widget({ widget: new Replacement(edit.after), side: 1 }).range(to)]
+            : []),
+          Decoration.widget({ widget: new Choices(i, controls), side: 2 }).range(actionAt),
         ]
       })
   view.dispatch({

@@ -744,17 +744,14 @@ kbd {
 .reply {
   min-height: 0;
   overflow: auto;
-  padding: 11px 12px;
-  border-radius: 11px;
-  border: 1px solid var(--line);
-  background: #202022;
-  font-size: 12.5px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   animation: appear 0.2s var(--ease);
-}
-.reply {
   flex-shrink: 1;
+  padding: 2px 6px;
+  border: 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 .reply button {
   padding: 3px;
@@ -798,6 +795,14 @@ kbd {
   border-radius: 6px;
   box-shadow: 0 0 0 1px #ffffff1c;
   user-select: none;
+}
+.inlineChoices[aria-current] {
+  box-shadow: 0 0 0 1px #98cbb585;
+}
+@media (pointer: coarse) {
+  .cm-content .inlineChoices button {
+    min-height: 32px;
+  }
 }
 .inlineChoices button {
   background: transparent;
@@ -1330,6 +1335,15 @@ kbd {
   .showChat .turns {
     flex: 1;
   }
+}
+.cm-content .replaced,
+.cm-content .replacement {
+  padding-inline: 2px;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+.cm-content .replacement {
+  margin-inline-start: 3px;
 }
 .cm-content .replaced {
   background: #6c373c99;

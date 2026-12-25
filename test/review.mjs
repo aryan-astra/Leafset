@@ -84,7 +84,14 @@ try {
   await rendered('Untitled document')
   await click('Keep change 1')
   assert.equal(await button('Keep change 1').count(), 0)
+  const activeChange = page.locator('.inlineChoices[aria-current]')
+  assert.equal(await activeChange.getAttribute('aria-label'), 'Change 1')
+  assert.match(
+    await activeChange.evaluate((el) => el.closest('.cm-line').textContent),
+    /Sampling at Noon\}Undo/,
+  )
   await click('Next change')
+  await page.locator('.inlineChoices[aria-current][aria-label="Change 2"]').waitFor()
   await click('Previous change')
   await rendered('Untitled document')
   await page.setViewportSize({ width: 320, height: 700 })

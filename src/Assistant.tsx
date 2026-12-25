@@ -170,7 +170,7 @@ export function Assistant({
   useEffect(() => {
     if (!proposal || !view.current) return
     const editor = view.current
-    present(editor, proposal.job, proposal.edits, { decisions, decide, locked }, scroll.current)
+    present(editor, proposal.job, proposal.edits, { decisions, decide, locked, cursor }, scroll.current)
     scroll.current = undefined
   }, [proposal, decisions, locked, cursor, view])
   useEffect(() => {
@@ -378,15 +378,16 @@ export function Assistant({
     setDecisions(next)
     jump(index)
     const ids = included(next)
+    // A previously rendered selection must never survive a failed partial commit.
+    const saved = cache.current
+    const exact = saved && ids.length && saved.text === revisedSource(proposal, ids)
+    if (!exact) preview(undefined)
     if (all.every((i) => next[i] !== undefined)) {
       if (!ids.length) clear()
       else void run((s) => validateSet(proposal, ids, s, 'apply'))
       return
     }
-    const group = proposal
-    // Reuse a validated PDF only when it represents this exact selection.
-    const saved = cache.current
-    preview(saved && ids.length && saved.text === revisedSource(group, ids) ? saved.out : undefined)
+    if (exact) preview(saved.out)
   }
   async function validateSet(
     group: Proposal,
@@ -542,7 +543,8 @@ export function Assistant({
   }
   const activity = reading
     ? 'Reading PDF…'
-    : working || (pending ? (command ? 'Running command…' : 'Thinking…') : '')
+    : working ||
+      (pending ? (localCommand(chat.current.sending ?? '') ? 'Running command…' : 'Thinking…') : '')
   return (
     <div className={'assistant' + (proposal ? ' reviewing' : '')}>
       <ThreadBar
