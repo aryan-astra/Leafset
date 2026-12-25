@@ -24,6 +24,12 @@ ChatGPT controls the per-app allowance. Its documented sign-in flow gives users 
 
 The web edition waits for the first deliberate build before downloading the TeX runtime. Desktop preloading and cached output reuse remain in place. Hosted plan, API, MCP and cloud connections require an approved local pairing window. Reloading the hosted tab ends that pairing.
 
+## Editing and export checks
+
+A live GPT-6 Luna session edited a synthetic two-file paper, answered a question using its compiled PDF, revised a selected paragraph, and proposed one change spanning both files. Manual, Assisted and Autopilot paths were exercised. Restoring the previous checkpoint recovered the original text. Importing the final ZIP into a separate project and rebuilding reproduced the same rendered page and extracted text.
+
+With the local app running, run `node test/review.mjs` to repeat the review checks in Chrome. The test intercepts model calls and uses the real local compiler. It checks that the build shortcut leaves a draft unsent, that the preview reflects only checked edits, that exporting a preview leaves the source untouched and that applying the same selection reuses that PDF. It also checks rejection, recovery in History and the narrow toolbar.
+
 ## Remaining boundaries
 
 - Cloud connections save periodic backups. Simultaneous two-way cloud folder synchronization and uploads after an abrupt browser shutdown are not guaranteed. Keep independent backups.
