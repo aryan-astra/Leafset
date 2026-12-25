@@ -58,9 +58,14 @@ export async function claudeProfile(params, nonce) {
   }).catch(() => {
     throw new ClaudeSignInError('signature')
   })
+  // OIDC permits a single audience as a string or a one-element array.
+  // jose checks membership above. Leafset trusts no additional audiences.
+  const recipients = Array.isArray(payload.aud) ? payload.aud : [payload.aud]
   if (
     payload.nonce !== nonce ||
-    payload.aud !== params.client_id ||
+    recipients.length !== 1 ||
+    recipients[0] !== params.client_id ||
+    (payload.azp !== undefined && payload.azp !== params.client_id) ||
     typeof payload.sub !== 'string' ||
     !payload.sub
   )

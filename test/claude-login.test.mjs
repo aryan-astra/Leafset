@@ -106,10 +106,17 @@ test('Claude verifies identity only, binds the initiating browser and discards p
     assert.equal(failure.match(/<\/script>/g).length, 1)
   }
   exchangeError = ''
-  for (claims of [{ nonce: 'wrong' }, { aud: 'wrong' }, { iss: 'wrong' }])
+  for (claims of [
+    { nonce: 'wrong' },
+    { aud: 'wrong' },
+    { aud: ['wrong'] },
+    { aud: ['test-client', 'wrong'] },
+    { azp: 'wrong' },
+    { iss: 'wrong' },
+  ])
     await incomplete(await start())
   assert.deepEqual(await (await call('session')).json(), {})
-  claims = {}
+  claims = { aud: ['test-client'], azp: 'test-client' }
   const path = await start()
   await call('cancel', { 'x-leafset-state': state })
   const html = await (await call(path)).text()
