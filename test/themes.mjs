@@ -17,13 +17,25 @@ try {
     await page.route('**/api/repository', (r) =>
       r.fulfill({ json: { slug: 'aryan-astra/Leafset', stars: width === 320 ? 12345 : 0 } }),
     )
-    await page.addInitScript(() => {
-      const { createRadialGradient } = CanvasRenderingContext2D.prototype
-      CanvasRenderingContext2D.prototype.createRadialGradient = function (...args) {
-        if (this.canvas.matches('.donationSky')) this.canvas.dataset.burst = 'true'
-        return createRadialGradient.apply(this, args)
+    // Compare actual pixels. The resting planet also has a glow.
+    const pixels = () => page.locator('.donationSky').evaluate((el) => el.toDataURL())
+    const checkOrbit = async () => {
+      const before = await pixels()
+      await page.getByRole('link', { name: 'Support me' }).hover()
+      if (width === 320) {
+        await page.waitForTimeout(230)
+        assert.equal(await pixels(), before)
+      } else {
+        await page.waitForFunction(
+          (initial) => document.querySelector('.donationSky').toDataURL() !== initial,
+          before,
+        )
+        await page.waitForFunction(
+          (initial) => document.querySelector('.donationSky').toDataURL() === initial,
+          before,
+        )
       }
-    })
+    }
     const shot = async (name) => {
       if (!process.env.LEAFSET_SHOTS) return
       await page.waitForTimeout(1750)
@@ -49,15 +61,10 @@ try {
     await page.locator('.donationSky').waitFor()
     const donate = page.getByRole('link', { name: 'Support me' })
     assert.equal(await donate.getAttribute('href'), 'https://buymeacoffee.com/ryanlovescaffeine')
-    await donate.hover()
-    const burst = page.locator('.donationSky[data-burst]')
-    if (width === 320) {
-      await page.waitForTimeout(230)
-      assert.equal(await burst.count(), 0)
-    } else await burst.waitFor()
+    await checkOrbit()
     await layout()
     await button('Open developer preview').click()
-    if (width === 1440) await page.locator('.profileLine .donationSky[data-burst]').waitFor()
+    if (width === 1440) await checkOrbit()
     await button('Settings').click()
     await button('Theme').click()
     assert.equal(await page.locator('.themeGrid button').count(), 6)
