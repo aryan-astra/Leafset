@@ -244,6 +244,7 @@ export function Connections({
   save,
   proceed,
   initial,
+  tool,
 }: {
   links: Link[]
   update: Dispatch<SetStateAction<Link[]>>
@@ -251,12 +252,13 @@ export function Connections({
   save: (next: Rules) => void
   proceed?: (provider: string) => void
   initial?: string
+  tool?: boolean
 }) {
   const linked = useDevice('models')
   function assigned(provider: string) {
     const chat = rules.Chat === 'Key:' + provider,
       edit = rules.Edit === 'Key:' + provider
-    if (!chat && !edit && provider === 'Sarvam') return 'none'
+    if (tool || (!chat && !edit && provider === 'Sarvam')) return 'none'
     return chat === edit ? 'both' : chat ? 'Chat' : 'Edit'
   }
   const [provider, choose] = useState(initial || links[0]?.provider || 'OpenAI')
@@ -508,7 +510,7 @@ export function Connections({
             }}
           >
             <Check />
-            {provider === 'Sarvam' && task === 'none' ? 'Keep current routing' : 'Use model'}
+            {(tool || provider === 'Sarvam') && task === 'none' ? 'Done' : 'Use model'}
           </button>
         </>
       ) : (

@@ -63,7 +63,7 @@ export type Account = {
   links: Link[]
   storage: () => void
   projectSettings: (p: Project) => void
-  connections: (provider?: string, current?: Project) => void
+  connections: (provider?: string, current?: Project, tool?: boolean) => void
   rules: Rules
   setRoute: (task: Task, route: Route) => void
   selectKeyModel: (credential: string, model: string, effort?: string) => void
@@ -214,7 +214,9 @@ function App() {
   const [rules, assign] = useState(savedRules)
   const [links, update] = useConnections()
   const [preferred, prefer] = useState('')
-  const connections = (provider = '', current?: Project) => {
+  const [returnToTool, setReturnToTool] = useState(false)
+  const connections = (provider = '', current?: Project, tool = false) => {
+    setReturnToTool(tool)
     if (current) capture(current)
     prefer(provider)
     show('AI connections')
@@ -362,8 +364,10 @@ function App() {
               rules={rules}
               save={save}
               initial={preferred}
+              tool={returnToTool}
               proceed={(provider) => {
                 if (screen === 'welcome') enter(provider)
+                else if (returnToTool) show('')
                 else show('Settings')
               }}
             />

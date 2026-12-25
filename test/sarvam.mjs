@@ -97,7 +97,7 @@ try {
   await page.getByLabel('Available models').waitFor()
   assert.equal(await page.getByLabel('Use for', { exact: true }).inputValue(), 'none')
   await page.locator('dialog').getByLabel('Reasoning effort').selectOption('high')
-  await page.keyboard.press('Escape')
+  await click('Done')
   await speech.waitFor()
   assert(
     !(await page.evaluate((s) => JSON.stringify([sessionStorage, localStorage]).includes(s), fixture)),

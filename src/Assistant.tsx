@@ -789,7 +789,7 @@ export function Assistant({
           </button>
           <InputTools
             links={account.links}
-            connect={(provider) => account.connections(provider, p)}
+            connect={(provider) => account.connections(provider, p, true)}
             reportUsage={chat.reportUsage}
             key={chat.current.id}
             view={view}
@@ -865,7 +865,7 @@ export function Assistant({
                 key={'voice-' + chat.current.id}
                 links={account.links}
                 disabled={reading || !!proposal}
-                connect={() => account.connections('Sarvam', p)}
+                connect={() => account.connections('Sarvam', p, true)}
                 selection={() => {
                   const state = view.current?.state
                   return state?.sliceDoc(state.selection.main.from, state.selection.main.to) ?? ''
