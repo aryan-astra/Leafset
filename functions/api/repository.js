@@ -3,7 +3,7 @@ const slug = 'aryan-astra/Leafset'
 export async function readStars(get = fetch) {
   const options = () => ({
     headers: { 'User-Agent': 'Leafset' },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(4000),
   })
   try {

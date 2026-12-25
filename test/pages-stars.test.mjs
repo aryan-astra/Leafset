@@ -3,6 +3,15 @@ import assert from 'node:assert/strict'
 import { readStars, onRequestGet } from '../functions/api/repository.js'
 test('Pages preserves zero stars and handles unavailable public repository metadata', async () => {
   assert.equal(await readStars(async () => Response.json({ stargazers_count: 0 })), 0)
+  const modes = []
+  assert.equal(
+    await readStars(async (_, options) => {
+      modes.push(options.redirect)
+      return Response.redirect('https://example.org', 302)
+    }),
+    null,
+  )
+  assert.deepEqual(modes, ['manual', 'manual'])
   const fallback = async (slug) =>
     readStars(async (url) =>
       url.includes('api.github')

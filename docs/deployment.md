@@ -21,6 +21,8 @@ Use the [hosted registration guide](storage-sync.md#hosted-operator-setup) to en
 - **Claude** profile login requires an exact tester email until publication. Prove ownership of the homepage domain, submit the application and wait for [Anthropic approval](https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude-setup). Only then set `VITE_LEAFSET_CLAUDE_PUBLIC=true` and rebuild. That flag changes the tester notice only. Profile access does not authorize inference.
 - **ChatGPT** plan access uses each user's Windows companion. An independent website client needs [OpenAI approval for hosted plan use](https://openai.com/form/sign-in-with-chatgpt-interest/). Keep all user registrations off the public server.
 
+The production Workers compatibility date is `2026-01-01`. For OAuth, discovery, literature and public metadata requests, use `redirect: 'manual'` and reject non-success responses. On this runtime [redirect error mode](https://developers.cloudflare.com/workers/runtime-apis/request/#redirect-handling) fails before the request is sent. Never follow redirects carrying provider credentials.
+
 ## Icons and link previews
 
 Open [the icon gallery](favicons.html) locally to compare the tab icons. Run `node scripts/brand-assets.mjs --icons-only` with Chrome installed to generate the default Quill SVG, ICO and Apple touch icon. Add `--mark=Folio` to try a different design. Omitting `--icons-only` also regenerates both sharing images from the Leafset lettering and procedural sky. Running `node test/branding.mjs` against the local server checks the icon responses and website card size.
