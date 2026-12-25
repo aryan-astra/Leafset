@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { Bug, Check, LoaderCircle, Mail, MessageSquare, Send } from 'lucide-react'
 import { Modal } from './Library'
+import { hosted } from './hosted'
 import { demo } from './mode'
 import './feedback.css'
 
@@ -30,7 +31,8 @@ export function Feedback({ open, close }: { open: boolean; close: () => void }) 
       const response = await fetch('/api/feedback', {
         method: 'POST',
         mode: 'same-origin',
-        credentials: 'omit',
+        // Only the local server needs its loopback session cookie.
+        credentials: hosted ? 'omit' : 'same-origin',
         redirect: 'error',
         referrerPolicy: 'origin',
         headers: { 'Content-Type': 'application/json', 'x-leafset': 'feedback' },

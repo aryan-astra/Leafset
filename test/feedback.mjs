@@ -70,7 +70,7 @@ try {
       const headers = await first.allHeaders()
       assert.equal(headers['x-leafset'], 'feedback')
       assert.equal(headers.origin, host)
-      assert.equal(headers.cookie, undefined)
+      assert.equal(headers.cookie, hosted ? undefined : 'synthetic=test')
       assert.deepEqual(first.postDataJSON(), { kind: 'feedback', message: 'Synthetic note' })
       assert.equal(await message.inputValue(), '')
       await page.getByRole('radio', { name: 'Bug report' }).check()
