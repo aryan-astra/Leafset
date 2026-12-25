@@ -52,8 +52,34 @@ try {
   assert.equal(unpack(Uint8Array.from(bytes))['main.tex'], 'Synthetic content')
   await page.setViewportSize({ width: 340, height: 700 })
   assert.ok(await page.locator('dialog[open]').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+  await page.evaluate(async () => {
+    const { library, persist } = await import('/src/storage.ts')
+    const [p] = await library()
+    p.files[p.main] = 'Resumed'
+    p.revision++
+    await persist(p)
+    const write = FileSystemFileHandle.prototype.createWritable
+    FileSystemFileHandle.prototype.createWritable = async function (...args) {
+      if (this.name.endsWith('.zip')) {
+        FileSystemFileHandle.prototype.createWritable = write
+        await new Promise((resolve) => (window.resumeWrite = resolve))
+      }
+      return write.apply(this, args)
+    }
+  })
+  await page.getByRole('button', { name: 'Sync now' }).click()
+  await page.waitForFunction(() => !!window.resumeWrite)
+  await page.getByRole('button', { name: 'Pause sync' }).click()
+  await page.getByRole('button', { name: 'Resume sync' }).click()
+  await page.evaluate(() => window.resumeWrite())
+  await page.getByText(/^Last synced /).waitFor()
+  const archives = await contents()
+  assert.equal(archives.length, 2)
+  assert.ok(archives.some((zip) => unpack(Uint8Array.from(zip))['main.tex'] === 'Resumed'))
   assert.deepEqual(errors, [])
-  console.log('Folder ZIP recovery after interrupted write and network return passed')
+  console.log(
+    'Folder ZIP recovery after interrupted write, network return and rapid pause/resume passed',
+  )
 } finally {
   await browser.close()
 }

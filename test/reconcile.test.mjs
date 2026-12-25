@@ -143,3 +143,36 @@ test('a damaged remote revision never replaces the local source', async () => {
   assert.ok((await b.sync()).error)
   assert.equal(b.projects[0].files['main.tex'], 'start')
 })
+test('pausing mid-archive stops remaining work and leaves changes available to retry', async () => {
+  const { a, b, files } = fixture()
+  a.projects.push(project('Second', { 'main.tex': 'More' }, 'main.tex'))
+  const upload = new AbortController()
+  let encoded = 0
+  await assert.rejects(
+    a.sync({
+      signal: upload.signal,
+      async encode(...args) {
+        encoded++
+        upload.abort()
+        return encodeSync(...args)
+      },
+    }),
+    { name: 'AbortError' },
+  )
+  assert.equal(encoded, 1)
+  assert.equal(files.size, 0)
+  assert.equal((await a.sync()).sent, 2)
+  const download = new AbortController()
+  await assert.rejects(
+    b.sync({
+      signal: download.signal,
+      async decode(...args) {
+        download.abort()
+        return decodeSync(...args)
+      },
+    }),
+    { name: 'AbortError' },
+  )
+  assert.equal(b.projects.length, 0)
+  assert.equal((await b.sync()).pulled, 2)
+})

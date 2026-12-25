@@ -59,6 +59,7 @@ export function pauseSync(paused: boolean) {
 async function folderDrive(account: string, signal: AbortSignal): Promise<Drive> {
   const handle = (await savedFolder(account)) as Folder
   if (!(await folderPermission(handle))) throw Error('Allow access to this folder in Storage.')
+  signal.throwIfAborted()
   const root = (await handle.getDirectoryHandle('Leafset', { create: true })) as Folder
   return {
     async list() {
@@ -78,6 +79,7 @@ async function folderDrive(account: string, signal: AbortSignal): Promise<Drive>
       const file = await root.getFileHandle(name, { create: true })
       const stream = await file.createWritable()
       try {
+        signal.throwIfAborted()
         await stream.write(Uint8Array.from(bytes))
         signal.throwIfAborted()
         await stream.close()
@@ -101,7 +103,7 @@ function settings() {
     layout: localStorage.getItem('projectLayout' + scope) === 'grid' ? 'grid' : 'list',
   }
 }
-async function syncSettings(drive: Drive, entries: RemoteFile[]) {
+async function syncSettings(drive: Drive, entries: RemoteFile[], signal: AbortSignal) {
   const saved = JSON.parse(localStorage.getItem(key + '.display') || 'null')
   const current = JSON.stringify(settings())
   const latest = entries
@@ -110,6 +112,7 @@ async function syncSettings(drive: Drive, entries: RemoteFile[]) {
   let name = latest?.name
   if (latest && saved?.name !== name && (!saved || saved.current === current)) {
     const value = JSON.parse(new TextDecoder().decode(await drive.read(latest)))
+    signal.throwIfAborted()
     if (
       !value ||
       typeof value.theme !== 'string' ||
@@ -159,6 +162,7 @@ async function run() {
       const cursors: Cursors = JSON.parse(localStorage.getItem(key + '.versions') || '{}')
       const locks = (await navigator.locks.query()).held || []
       const result = await reconcile(drive, entries, await library(), {
+        signal,
         cursors,
         encode: uploadArchive,
         decode: downloadArchive,
@@ -168,6 +172,7 @@ async function run() {
         async store(p, starred) {
           signal.throwIfAborted()
           await navigator.locks.request(key + ':' + p.id, { ifAvailable: true }, async (lock) => {
+            signal.throwIfAborted()
             if (!lock || active === p.id) throw Error('Close the open project to receive its updates.')
             await persist(p)
             if (starred) localStorage.setItem('star:' + p.id + scope, '1')
@@ -182,7 +187,8 @@ async function run() {
         channel?.postMessage('reload')
       }
       emit({ pending: result.pending, conflicts: result.conflicts || status.conflicts })
-      await syncSettings(drive, entries)
+      await syncSettings(drive, entries, signal)
+      signal.throwIfAborted()
       if (result.error) throw Error(result.error)
       const last = Date.now()
       localStorage.setItem(key + '.last', String(last))
@@ -201,7 +207,9 @@ async function run() {
   }
 }
 
-export function syncNow() {
+export function syncNow(): Promise<void> {
+  // Resume can race with the previous pass unwinding after a pause.
+  if (inFlight && controller?.signal.aborted && !status.paused) return inFlight.then(syncNow)
   if (!inFlight)
     inFlight = run().finally(() => {
       inFlight = undefined

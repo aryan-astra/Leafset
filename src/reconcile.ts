@@ -11,6 +11,7 @@ export type Cursor = {
 }
 export type Cursors = Record<string, Cursor>
 type Replica = {
+  signal?: AbortSignal
   cursors: Cursors
   save: () => void
   encode: typeof encodeSync
@@ -32,7 +33,14 @@ export async function reconcile(
 ) {
   const versions = new Map<string, Version>()
   const locals = new Map(projects.map((p) => [p.id, p]))
-  const { cursors, save } = replica
+  const { cursors, save, signal } = replica
+  async function read({ entry, id, parent, version }: Version) {
+    const bytes = await drive.read(entry)
+    signal?.throwIfAborted()
+    const result = await replica.decode(bytes, id, parent, version)
+    signal?.throwIfAborted()
+    return result
+  }
   let pulled = 0,
     sent = 0,
     pending = 0,
@@ -45,6 +53,7 @@ export async function reconcile(
     versions.set(version, { entry, id, parent, version })
   }
   for (const p of projects) {
+    signal?.throwIfAborted()
     try {
       const last = cursors[p.id]
       const id = last?.id ?? p.id
@@ -52,6 +61,7 @@ export async function reconcile(
       if (last?.revision === p.revision && last.starred === starred) continue
       const parent = last?.version ?? initialVersion
       const { bytes, signature, version } = await replica.encode(p, id, parent, starred)
+      signal?.throwIfAborted()
       if (signature === last?.signature) {
         last.revision = p.revision
         save()
@@ -62,7 +72,7 @@ export async function reconcile(
         // The previous attempt may have created the file but never finished writing.
         if (existing.id !== id || existing.parent !== parent)
           throw Error('The stored revision belongs to a different project or parent.')
-        await replica.decode(await drive.read(existing.entry), id, parent, version)
+        await read(existing)
       } else {
         const name = 'ls2-' + id + '-' + parent + '-' + version + '.zip'
         await drive.put(name, bytes)
@@ -72,6 +82,7 @@ export async function reconcile(
       cursors[p.id] = { id, version, signature, starred, revision: p.revision }
       save()
     } catch (e) {
+      signal?.throwIfAborted()
       errors.push(p.name + ' · ' + (e as Error).message)
     }
   }
@@ -86,7 +97,8 @@ export async function reconcile(
   // Reserve exact matches first, then advance each local branch at most once.
   const reserved = new Set(heads.map((h) => known.get(h.version)).filter(Boolean))
   for (const head of heads) {
-    const { entry, id, parent, version } = head
+    signal?.throwIfAborted()
+    const { id, parent, version } = head
     if (known.has(version)) continue
     try {
       let cursor = parent
@@ -121,7 +133,7 @@ export async function reconcile(
       }
       const conflict = !localId && (locals.has(id) || !!cursors[id])
       const key = localId ?? (conflict ? crypto.randomUUID() : id)
-      const result = await replica.decode(await drive.read(entry), id, parent, version)
+      const result = await read(head)
       if (replica.busy(key) || (old && replica.starred(key) !== cursors[key].starred)) {
         pending++
         continue
@@ -145,6 +157,7 @@ export async function reconcile(
       save()
       pulled++
     } catch (e) {
+      signal?.throwIfAborted()
       errors.push((e as Error).message)
     }
   }
