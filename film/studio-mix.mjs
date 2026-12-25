@@ -5,49 +5,57 @@ import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
 const cut = process.argv[2]
-if (!['feature', 'short'].includes(cut)) throw Error('Choose feature or short')
-const short = cut === 'short',
+if (!['feature', 'short', 'connector'].includes(cut)) throw Error('Choose feature, short or connector')
+const connector = cut === 'connector',
+  short = connector || cut === 'short',
   duration = short ? 15 : 120
 const root = fileURLToPath(new URL('../', import.meta.url))
 const recording = (n) =>
-  path.join(root, n === 'lines' ? '.cache/calm/lines.wav' : '.cache/launch/audio/' + n + '.wav')
+  path.join(
+    root,
+    (n === 'lines' || n === 'connector' ? '.cache/calm/' : '.cache/launch/audio/') + n + '.wav',
+  )
 const output = path.join(root, 'film/public/cut', cut + '.wav')
-const segments = short
-  ? [
-      ['lines', 76.71, 81.56, 0.12],
-      ['lines', 82.22, 86.81, 4.83],
-      ['lines', 0.38, 4.8, 9.42],
-    ]
-  : [
-      ['lines', 0.23, 9.91, 0.2],
-      ['v0', 13.79, 15.58, 10.2],
-      ['start', 15.6, 19.42, 12.03],
-      ['v1', 4.81, 11.06, 15.98],
-      ['v3', 10.74, 15.51, 22.11],
-      ['v3', 15.61, 19.23, 26.98],
-      ['lines', 87.75, 92.65, 30.67],
-      ['lines', 16.17, 20.05, 35.72],
-      ['v4', 9.59, 12.2, 39.69],
-      ['v4', 14.51, 19.41, 43.02],
-      ['v9', 0, 10.61, 48.35],
-      ['v9', 10.64, 19.34, 59.05],
-      ['lines', 29.46, 34.53, 67.9],
-      ['lines', 40.34, 44.54, 73.1],
-      ['lines', 35.06, 39.95, 77.4],
-      ['v6', 0, 4.69, 82.56],
-      ['v6', 4.73, 9.06, 88.72],
-      ['v6', 14.84, 19.2, 94.03],
-      ['lines', 54.53, 59.1, 98.56],
-      ['lines', 59.57, 64.96, 103.45],
-      ['lines', 65.7, 70.02, 109.14],
-      ['outro', 14.54, 19.44, 114.25],
-    ]
-const clicks = short
-  ? [1.53, 3.91, 7.03, 9.41]
-  : [
-      20.15, 24.98, 28.21, 31.35, 32.83, 34.63, 39.95, 42.916667, 53.86, 62.34, 66.1, 70.486667,
-      74.243333, 81.513333, 83.72, 86.57, 87.66, 92.66, 96.02, 100.62, 103.5, 106.37, 111.87,
-    ]
+const segments = connector
+  ? [['connector', 0, 15, 0]]
+  : short
+    ? [
+        ['lines', 76.71, 81.56, 0.12],
+        ['lines', 82.22, 86.81, 4.83],
+        ['lines', 0.38, 4.8, 9.42],
+      ]
+    : [
+        ['lines', 0.23, 9.91, 0.2],
+        ['v0', 13.79, 15.58, 10.2],
+        ['start', 15.6, 19.42, 12.03],
+        ['v1', 4.81, 11.06, 15.98],
+        ['v3', 10.74, 15.51, 22.11],
+        ['v3', 15.61, 19.23, 26.98],
+        ['lines', 87.75, 92.65, 30.67],
+        ['lines', 16.17, 20.05, 35.72],
+        ['v4', 9.59, 12.2, 39.69],
+        ['v4', 14.51, 19.41, 43.02],
+        ['v9', 0, 10.61, 48.35],
+        ['v9', 10.64, 19.34, 59.05],
+        ['lines', 29.46, 34.53, 67.9],
+        ['lines', 40.34, 44.54, 73.1],
+        ['lines', 35.06, 39.95, 77.4],
+        ['v6', 0, 4.69, 82.56],
+        ['v6', 4.73, 9.06, 88.72],
+        ['v6', 14.84, 19.2, 94.03],
+        ['lines', 54.53, 59.1, 98.56],
+        ['lines', 59.57, 64.96, 103.45],
+        ['lines', 65.7, 70.02, 109.14],
+        ['outro', 14.54, 19.44, 114.25],
+      ]
+const clicks = connector
+  ? [1.85, 3.65]
+  : short
+    ? [1.53, 3.91, 7.03, 9.41]
+    : [
+        20.15, 24.98, 28.21, 31.35, 32.83, 34.63, 39.95, 42.916667, 53.86, 62.34, 66.1, 70.486667,
+        74.243333, 81.513333, 83.72, 86.57, 87.66, 92.66, 96.02, 100.62, 103.5, 106.37, 111.87,
+      ]
 const typing = short
   ? []
   : [
@@ -58,7 +66,7 @@ const typing = short
       [93.06, 94.05],
       [110.16, 110.85],
     ]
-const turns = short ? [] : [10.14, 47.9, 59.08, 82.16, 109, 114.05]
+const turns = connector ? [4.49, 6.12] : short ? [] : [10.14, 47.9, 59.08, 82.16, 109, 114.05]
 const run = (args, input = '') => {
   const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'info', '-nostats', ...args], {
     input,
