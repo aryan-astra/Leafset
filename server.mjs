@@ -3,7 +3,7 @@ import { storageHttp } from './scripts/storage-http.mjs'
 import { repositoryStats } from './scripts/repository.mjs'
 import { agent, mcp } from './scripts/agent.mjs'
 import { reviewPrompt } from './scripts/prompts.mjs'
-import { loadChatGPT, planModels, planResponse } from './scripts/chatgpt.mjs'
+import { loadChatGPT, planConfig, planModels, planResponse } from './scripts/chatgpt.mjs'
 import { cloud } from './scripts/cloud.mjs'
 import { callback, connection } from './scripts/connections.mjs'
 import { literature } from './scripts/literature.mjs'
@@ -75,9 +75,7 @@ if (process.argv.includes('--check-store')) {
 }
 const client = available
   ? (await loadChatGPT()).createChatGPT({
-      appName: 'Leafset',
-      appId: 'leafset.local',
-      redirectPort: 0,
+      ...planConfig,
       credentialEncryption: storage,
     })
   : null

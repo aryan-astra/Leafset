@@ -1,10 +1,59 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { existsSync } from 'node:fs'
-import { loadChatGPT, planModels, planResponse } from '../scripts/chatgpt.mjs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadChatGPT, planConfig, planModels, planResponse } from '../scripts/chatgpt.mjs'
 import { effortParameters, modelMetadata } from '../scripts/modelMetadata.mjs'
 
 const sdk = new URL('../.cache/siwc/packages/local/dist/', import.meta.url)
+test(
+  'local ChatGPT registration sends a stable opaque host ID across restarts',
+  { skip: !existsSync(new URL('index.js', sdk)) },
+  async (t) => {
+    const { createChatGPT } = await loadChatGPT()
+    const storageDir = await mkdtemp(join(tmpdir(), 'leafset-host-'))
+    t.after(() => rm(storageDir, { recursive: true, force: true }))
+    const issuer = 'https://auth.openai.com'
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      assert.equal(String(url), issuer + '/.well-known/openid-configuration')
+      return Response.json({
+        issuer,
+        authorization_endpoint: issuer + '/authorize',
+        token_endpoint: issuer + '/token',
+        jwks_uri: issuer + '/keys',
+      })
+    })
+    const requests = []
+    for (let i = 0; i < 2; i++) {
+      const client = createChatGPT({
+        ...planConfig,
+        storageDir,
+        credentialEncryption: {
+          id: 'test',
+          isAvailable: () => true,
+          encrypt: assert.fail,
+          decrypt: assert.fail,
+        },
+        openBrowser: async (url) => {
+          requests.push(new URL(url).searchParams)
+          client.cancelSignIn()
+        },
+      })
+      await assert.rejects(client.signIn(), { code: 'cancelled' })
+    }
+    assert.equal(requests.length, 2)
+    for (const params of requests) {
+      assert.equal(params.get('client_id'), 'dynamic_agent_client')
+      assert.equal(params.get('agent_name_hint'), 'Leafset')
+      assert.match(params.get('ext_agent_host_id'), /^urn:uuid:[a-f0-9-]{36}$/)
+      assert.equal(params.get('ext_agent_host_id'), requests[0].get('ext_agent_host_id'))
+      assert.equal(new URL(params.get('redirect_uri')).hostname, '127.0.0.1')
+    }
+  },
+)
+
 test(
   'pinned DevKit keeps the chosen effort through the actual streaming request',
   { skip: !existsSync(new URL('index.js', sdk)) },

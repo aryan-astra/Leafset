@@ -2,6 +2,14 @@ import { registerHooks } from 'node:module'
 import { modelMetadata } from './modelMetadata.mjs'
 import { tokenUsage } from './tokenUsage.mjs'
 
+// The SDK persists a separate opaque host ID per installation. appId only names its local store.
+export const planConfig = {
+  appName: 'Leafset',
+  appId: 'leafset.local',
+  redirectPort: 0,
+  sendHostId: true,
+}
+
 // The pinned local DevKit (0a36fef) drops model limits, reasoning and the
 // completion's usage. Restore those fields only during its import.
 // Keep authentication, refresh, cancellation, errors and transport in the SDK.
