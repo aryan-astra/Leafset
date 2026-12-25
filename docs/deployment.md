@@ -10,7 +10,9 @@ Pages installs the locked npm dependencies with Node 24, runs `npm run build:clo
 
 The hosted browser downloads TeX on its first build. The WebAssembly and TeX package data are served in parts no larger than 24 MiB. Keep [the loader and packaging script](../scripts/prepare-core.mjs) in sync with the archive. The build ships the [compiler notices and source references](busytex-source.txt). The web edition excludes the desktop server, its credential storage and its ChatGPT SDK cache.
 
-The web client can ask for a [device connection](integrations.md#connect-the-web-edition-to-this-computer). Each approved window pairs `https://leafset.pages.dev` with `http://127.0.0.1:4173` for a single purpose. Keep the two origins in `src/device.ts` aligned with the deployment. Keep provider, storage and MCP endpoints on the local server. A cross-origin opener policy that severs the window relationship would prevent pairing.
+The web client can ask for a [device connection](integrations.md#connect-the-web-edition-to-this-computer). Each approved window pairs `https://leafset.pages.dev` with `http://127.0.0.1:4173` for a single purpose. Keep the two origins in `src/device.ts` aligned with the deployment. Keep AI, advanced ZIP and MCP endpoints on the local server. A cross-origin opener policy that severs the window relationship would prevent pairing.
+
+For optional cloud libraries, configure the [storage sign-in routes](storage-sync.md#operator-setup) separately. Pages handles authorization under `/api/storage/*`. The browser transfers the files directly. Keep the diagnostics database separate.
 
 ## Icons and link previews
 

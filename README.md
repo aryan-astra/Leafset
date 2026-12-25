@@ -24,7 +24,7 @@ Start from a blank document, a multi-file research paper or a single-column resu
 | | Browser edition | Local Node edition |
 | --- | --- | --- |
 | **Start** | [Open Leafset](https://leafset.pages.dev) in your browser. | [Run the server](#run-the-prepared-copy) on your computer. |
-| **Workspace** | Edit, compile, export, collaborate and back up to a folder. Pair with local Leafset for cloud storage. | Connect Google Drive, Dropbox or OneDrive directly. |
+| **Workspace** | Edit, compile, collaborate and sync through a folder or configured cloud provider. | Use the same sync options or advanced ZIP connections. |
 | **Optional AI** | Open ChatGPT or Claude for a prompt handoff, use a browser model or pair with local Leafset. | Connect an eligible ChatGPT plan, your own API keys, a local model server or an MCP client. |
 
 **Continue locally** opens the workspace without sign-in. For direct connections on the web, [run the local edition](#run-the-prepared-copy) on the same computer, select a connection in the web tab and approve it in the local window. See [device connections](docs/integrations.md#connect-the-web-edition-to-this-computer).
@@ -56,7 +56,9 @@ Open [Leafset on your computer](http://127.0.0.1:4173/) and choose **Continue lo
 
 ## Privacy and backups
 
-Leafset saves projects in your current browser profile at the address you use. **Export a source ZIP** before clearing site data, switching profiles or moving between editions. Comments and history stay with the original project. Backups made in **Settings → Storage** also record which file to compile and which compiler to use.
+Projects start in the current browser. Open **Settings → Storage** to opt into a [synced library](docs/storage-sync.md) on Google Drive, Dropbox, OneDrive or a desktop folder. Connect the same storage on another device to restore projects, comments, stars and display settings. Direct sign-in requires one-time configuration by the operator. Local history, API keys and active AI sessions stay on the device.
+
+**Export a source ZIP** before clearing site data. ZIP backups also record which file to compile and which compiler to use. Keep the destination private.
 
 The hosted app offers opt-in aggregate usage statistics and diagnostics. You choose when to share a project, connect a service or send text to a provider. Review outgoing requests and check your provider’s billing terms. [Privacy policy](https://leafset.pages.dev/privacy)
 

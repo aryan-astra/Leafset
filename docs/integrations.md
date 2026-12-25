@@ -8,7 +8,7 @@ For direct connections, [run the latest local build](local-setup.md#run-the-prep
 
 - **ChatGPT** → **Connect my ChatGPT plan** opens the local sign-in prompt. The local service manages plan authorization. To remove its saved sign-in, disconnect in the local edition.
 - **Claude** → **Use Claude API key** or **Settings → AI connections** lets you connect your own provider after approval. A Claude API key has separate billing from a Claude subscription.
-- **Settings → Storage** connects Google Drive, Dropbox or OneDrive. You can still pick a folder without pairing.
+- **Settings → Storage** supports [direct device sync](storage-sync.md) and local folders without pairing. Advanced ZIP connections can still use the paired local window.
 - **Project settings → Local agent · MCP** requires both device approval and enabling access for that project.
 
 The browser pairs only the requesting tab and its local window. The web tab handles keys and tokens you type and sends them to the local window through a browser message channel. Cloudflare does not receive them. Each window grants a separate permission. Close it or select Disconnect there to end access. Reloading the web tab requires pairing again. Reconnect and resume cloud backups after a disconnection.
@@ -84,6 +84,12 @@ In an open project, use **Project settings → Local agent · MCP** to authorize
 - Approved project changes sync with connected collaborators. A collaborator's source changes invalidate stale actions. Chat, view controls, credentials and local downloads stay private to the user. A tool cannot authorize another connection, send invitations or run arbitrary commands.
 
 ## Personal storage
+
+For cross-device use, [open a synced library](storage-sync.md). No personal developer credentials are needed. On an unconfigured server the **Choose folder** flow works with a desktop sync app.
+
+### Standalone ZIP copies
+
+The optional advanced connection below is for operators with their own credentials. It is independent of synced libraries.
 
 **Settings → Storage** and **Import → Drive or backup folder** open the same panel. Choose a destination and save manually or explicitly enable an automatic schedule. A ZIP is an ordinary archive. Consider what the folder owner and anyone with shared access can read.
 
