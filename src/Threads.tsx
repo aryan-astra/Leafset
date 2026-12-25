@@ -5,6 +5,7 @@ import { MessagesSquare, Plus, ChevronDown, Maximize2, Minimize2, Trash2 } from 
 type Turn = { request: string; answer: string; file: string }
 type Thread = {
   pending?: AbortController
+  sending?: string
   error?: string
   id: string
   turns: Turn[]
@@ -56,7 +57,7 @@ export function useThreads() {
     if (active.current.has(id)) return
     const task = new AbortController()
     active.current.set(id, task)
-    update(id, (t) => ({ ...t, pending: task, draft: '', error: undefined }))
+    update(id, (t) => ({ ...t, pending: task, sending: request, draft: '', error: undefined }))
     show(true)
     respond(task.signal)
       .then((answer) => {
@@ -69,7 +70,12 @@ export function useThreads() {
       })
       .finally(() => {
         active.current.delete(id)
-        update(id, (t) => ({ ...t, pending: undefined, draft: task.signal.aborted ? request : t.draft }))
+        update(id, (t) => ({
+          ...t,
+          pending: undefined,
+          sending: undefined,
+          draft: task.signal.aborted ? request : t.draft,
+        }))
       })
   }
   function remove() {
@@ -138,10 +144,12 @@ export function Answer({ text }: { text: string }) {
 export function ThreadBar({
   chat,
   locked,
+  sending,
   onSwitch,
 }: {
   chat: Threads
   locked: boolean
+  sending?: string
   onSwitch: () => void
 }) {
   const { current, visible, show, wide, expand, threads } = chat
@@ -149,7 +157,7 @@ export function ThreadBar({
   useEffect(() => {
     const el = log.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [current.turns, visible, wide])
+  }, [current.turns, visible, wide, sending])
   return (
     <>
       <div className="threadBar row">
@@ -219,16 +227,18 @@ export function ThreadBar({
           </button>
         )}
       </div>
-      {visible && !!current.turns.length && (
+      {((visible && !!current.turns.length) || sending) && (
         <div className="turns" ref={log} role="log">
-          {current.turns.map((t, i) => (
-            <div key={i}>
-              <div className="bubble">{t.request}</div>
-              <div className="answer">
-                <Answer text={t.answer} />
+          {visible &&
+            current.turns.map((t, i) => (
+              <div key={i}>
+                <div className="bubble">{t.request}</div>
+                <div className="answer">
+                  <Answer text={t.answer} />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          {sending && <div className="bubble">{sending}</div>}
         </div>
       )}
     </>

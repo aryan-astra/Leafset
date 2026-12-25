@@ -1,7 +1,6 @@
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Settings2, ExternalLink } from 'lucide-react'
-import { demo } from './mode'
+import { ChevronDown, Settings2 } from 'lucide-react'
 import { apps, refreshCatalog, type App } from './routing'
 import { hosted } from './hosted'
 import type { Account } from './main'
@@ -144,7 +143,7 @@ export function ModelPicker({
       >
         {model ? (
           <span className="modelCaption">
-            <span className="modelProvider">{provider} · </span>
+            {!chatgpt && <span className="modelProvider">{provider} · </span>}
             {model}
             {effectiveEffort && <span className="modelLevel"> · {effortLabel(effectiveEffort)}</span>}
           </span>
@@ -235,11 +234,6 @@ export function ModelPicker({
                 <Settings2 aria-hidden="true" />
                 {signIn ? 'Connect ChatGPT' : keyed ? 'Manage connection' : 'AI settings'}
               </button>
-              {chatgpt && account.session.sharing && !demo && (
-                <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-                  Manage usage <ExternalLink aria-hidden="true" />
-                </a>
-              )}
             </div>
           </div>
         </div>,

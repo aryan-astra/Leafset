@@ -74,7 +74,7 @@ export async function planResponse(client, { model, effort }, prompt, signal) {
     if (error.code === 'subscription_sharing_usage_limit_exceeded')
       return {
         error:
-          'ChatGPT sign-in succeeded, but plan access is off or a limit was reached. Open Manage usage → Connected App Limits, check Leafset and save your settings. If your allowance is exhausted, wait for the reset.',
+          'ChatGPT sign-in succeeded, but plan access is off or a limit was reached. Open Plan usage in Settings, select Connected App Limits, check Leafset and save your settings. If your allowance is exhausted, wait for the reset.',
       }
     throw error
   }

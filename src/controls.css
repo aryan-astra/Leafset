@@ -18,7 +18,7 @@ dialog,
 }
 dialog {
   width: min(414px, calc(100vw - 24px));
-  border-radius: 23px;
+  border-radius: 17px;
   max-height: calc(100dvh - 36px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -37,7 +37,7 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 .dialogBody {
-  padding: 19px 22px 22px;
+  padding: 16px 18px 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;

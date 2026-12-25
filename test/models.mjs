@@ -36,7 +36,8 @@ try {
     },
     { credential, legacyCredential, expires },
   )
-  await page.route('**/*', (route) => {
+  const gate = Promise.withResolvers()
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     const respond = (json) => route.fulfill({ json })
     if (url.origin === host) {
@@ -44,6 +45,7 @@ try {
       if (url.pathname === '/api/models') return respond({ models: planModels })
       if (url.pathname === '/api/edit') {
         requests.push(route.request().postDataJSON())
+        if (requests.length === 1) await gate.promise
         return respond({
           text: JSON.stringify({ note: 'Synthetic editor response.', edits: [] }),
           usage:
@@ -162,6 +164,12 @@ try {
   )
   assert.equal(requests.length, 0)
   await click('Send message')
+  await page.locator('.activity').filter({ hasText: 'Thinking…' }).waitFor()
+  assert.equal(
+    await page.locator('.turns .bubble').last().innerText(),
+    'Make the opening sentence concise.',
+  )
+  gate.resolve()
   await page.getByText('Synthetic editor response.', { exact: true }).waitFor()
   assert.equal(requests.length, 1)
   assert.equal(requests[0].credential, credential)

@@ -34,7 +34,7 @@ import { present, type Decision } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { lazy, Suspense, useState, useRef, useEffect } from 'react'
-import { ArrowUp, Square, Check, X, LoaderCircle } from 'lucide-react'
+import { ArrowUp, Square, Check, X } from 'lucide-react'
 import {
   passages,
   apply,
@@ -481,7 +481,7 @@ export function Assistant({
       let request = j.request
       for (let round = 0; round < 2; round++) {
         ensure(j, signal)
-        status(round ? 'Repairing the proposal…' : 'Reviewing your request…')
+        status(round ? 'Revising the proposal…' : manual ? 'Reading the response…' : 'Thinking…')
         const { text } = manual ? { text: manual } : await sendRequest('edit', j, request, signal)
         ensure(j, signal)
         let result
@@ -540,9 +540,17 @@ export function Assistant({
       }
     })
   }
+  const activity = reading
+    ? 'Reading PDF…'
+    : working || (pending ? (command ? 'Running command…' : 'Thinking…') : '')
   return (
     <div className={'assistant' + (proposal ? ' reviewing' : '')}>
-      <ThreadBar chat={chat} locked={!!working || !!proposal || reading} onSwitch={() => reply('')} />
+      <ThreadBar
+        chat={chat}
+        sending={chat.current.sending || (working && !proposal ? question : undefined)}
+        locked={!!working || !!proposal || reading}
+        onSwitch={() => reply('')}
+      />
       {chat.current.error && <small role="alert">{chat.current.error}</small>}
       {note && (
         <div role="status" className="reply row">
@@ -708,6 +716,11 @@ export function Assistant({
           </small>
         </Modal>
       )}
+      {activity && (
+        <div className="activity" role="status">
+          {activity}
+        </div>
+      )}
       {proposal && <div className="reviewSummary">{proposal.note}</div>}
       <div className="composer">
         {chatting && editing && !command && <small>Review changes to {file}</small>}
@@ -720,22 +733,19 @@ export function Assistant({
             maxLength={15000}
             aria-label="Message Leafset"
             placeholder={
-              reading
-                ? 'Reading PDF…'
-                : pending
-                  ? 'Thinking…'
-                  : working ||
-                    (pdfMode
-                      ? 'Ask about this PDF…'
-                      : projectMode
-                        ? 'Ask about this project or request a change…'
-                        : !sourceMode
-                          ? 'Ask a question…'
-                          : selection
-                            ? 'Ask about the selection…'
-                            : chatting
-                              ? 'Ask about this document…'
-                              : 'Describe an edit or ask a question…')
+              activity
+                ? ''
+                : pdfMode
+                  ? 'Ask about this PDF…'
+                  : projectMode
+                    ? 'Ask about this project or request a change…'
+                    : !sourceMode
+                      ? 'Ask a question…'
+                      : selection
+                        ? 'Ask about the selection…'
+                        : chatting
+                          ? 'Ask about this document…'
+                          : 'Describe an edit or ask a question…'
             }
             value={working ? '' : question}
             onChange={(e) => ask(e.target.value)}
@@ -829,7 +839,6 @@ export function Assistant({
           <span className="fill" />
           {working || pending ? (
             <>
-              <LoaderCircle className="spin" />
               <button
                 aria-label="Stop AI"
                 onClick={() => (pending ? pending.abort() : abort.current?.abort())}

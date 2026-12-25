@@ -100,7 +100,7 @@ function App() {
   const cloud = useDevice('storage')
   const chatgpt = useChatGPTModels(session.sharing)
   const [waiting, wait] = useState(false)
-  const [size, font] = useState(Number(localStorage.fontSize) || 13.5)
+  const [size, font] = useState(Number(localStorage.fontSize) || 12.5)
   function resizeFont(delta: number) {
     const next = Math.max(12, Math.min(22, size + delta))
     font(next)
@@ -441,12 +441,6 @@ function App() {
                         <small>ChatGPT manages reasoning effort for this connection.</small>
                       )}
                     {account.catalogError && <small role="alert">{account.catalogError}</small>}
-                    {!demo && (
-                      <small>
-                        Set Leafset to 100% in Connected App Limits for full plan access. Keep extra
-                        credits off to stay within your plan.
-                      </small>
-                    )}
                   </>
                 ) : (
                   <button className="outline" onClick={account.connect}>
@@ -459,7 +453,7 @@ function App() {
                   connected && (
                     <div className="planActions">
                       <a target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">
-                        Manage usage <ArrowUpRight />
+                        Plan usage
                       </a>
                       <button
                         onClick={async () => {

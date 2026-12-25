@@ -606,8 +606,8 @@ kbd {
   }
 }
 .assistant {
-  margin: 8px 14px 14px;
-  max-height: 52%;
+  margin: 7px 11px 11px;
+  max-height: 45%;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -615,14 +615,14 @@ kbd {
   flex-shrink: 0;
 }
 .composer {
-  border-radius: 22px;
-  background: #101010;
+  border-radius: 15px;
+  background: #151515;
   border: 1px solid #ffffff21;
-  padding: 11px 9px 8px;
+  padding: 8px 7px 6px;
   flex-shrink: 0;
   box-shadow:
     inset 0 1px #ffffff03,
-    0 5px 16px #0003;
+    0 8px 26px #0005;
   transition:
     border-color 0.2s,
     background 0.2s;
@@ -675,7 +675,7 @@ kbd {
   padding: 3px 6px;
   outline: 0;
   height: auto;
-  min-height: clamp(36px, 5.8dvh, 52px);
+  min-height: clamp(30px, 4dvh, 38px);
   max-height: 14dvh;
   field-sizing: content;
   line-height: 1.5;
@@ -1150,7 +1150,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: -4px 0;
+  margin: -2px 0 0;
   font-size: 11px;
   color: var(--muted);
   container-type: inline-size;
@@ -1193,7 +1193,7 @@ kbd {
 .turns .bubble {
   padding: 8px 13px;
   background: #ffffff0e;
-  border-radius: 17px 17px 4px 17px;
+  border-radius: 10px 10px 3px 10px;
   width: fit-content;
   margin: 4px 0 16px auto;
   max-width: 88%;
@@ -1206,9 +1206,53 @@ kbd {
   overflow: auto;
   padding: 6px 0;
 }
-.editing:not(.conversation) .assistant:has(.turns) {
-  border-top: 1px solid var(--line);
-  padding-top: 5px;
+.activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 9px;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 20px;
+}
+.activity::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .activity::before {
+    animation: pulseActivity 1.45s ease-in-out infinite alternate;
+  }
+  @keyframes pulseActivity {
+    from {
+      opacity: 0.4;
+      scale: 0.8;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+.editing:not(.conversation) .assistant:has(.turns):not(.reviewing) {
+  padding: 4px;
+  background: color-mix(in srgb, var(--bg), #fff 5%);
+  border: 1px solid #ffffff12;
+  border-radius: 17px;
+  box-shadow: 0 8px 24px #0004;
+  gap: 5px;
+}
+.assistant:has(.turns) .composer {
+  border-radius: 13px;
+}
+.assistant .turns .bubble:last-child {
+  margin-bottom: 4px;
+}
+.assistant .turns .answer:last-child {
+  margin-bottom: 5px;
 }
 .editing .assistant.reviewing :is(.composer, .turns, .threadBar) {
   display: none;
