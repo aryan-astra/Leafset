@@ -33,6 +33,71 @@
 .library nav button[aria-pressed='true'] svg {
   color: #f8dfbd;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .library nav button[aria-pressed='true'] .lucide-folder-closed path:last-child,
+  .library nav button[aria-pressed='true'] .lucide-panels-top-left path {
+    animation: ruleSlide 370ms var(--ease) both;
+  }
+  .library nav button[aria-pressed='true'] .lucide-panels-top-left path:last-child {
+    animation-name: dividerSlide;
+    animation-delay: 70ms;
+  }
+  .library nav button[aria-pressed='true'] .lucide-star,
+  .templateGrid button:is(:hover, :focus-visible) .blankPlus {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: inkTurn 410ms var(--ease);
+  }
+  .library .search:focus-within .lucide-search {
+    animation: inspect 460ms var(--ease);
+  }
+  .templateGrid button:is(:hover, :focus-visible) .specimen .paper g[opacity] path:not(.blankPlus) {
+    animation: typeLine 440ms var(--ease) both;
+    transform-origin: left;
+    transform-box: fill-box;
+  }
+  .templateGrid button:is(:hover, :focus-visible) .paper path:nth-child(2n) {
+    animation-delay: 60ms;
+  }
+  @keyframes ruleSlide {
+    from {
+      translate: 0 4px;
+      opacity: 0.3;
+    }
+  }
+  @keyframes dividerSlide {
+    from {
+      translate: 5px 0;
+      opacity: 0.3;
+    }
+  }
+  @keyframes inkTurn {
+    from {
+      scale: 0.78;
+      rotate: -20deg;
+    }
+    62% {
+      scale: 1.09;
+      rotate: 4deg;
+    }
+  }
+  @keyframes inspect {
+    35% {
+      translate: -1px -1px;
+      scale: 1.09;
+    }
+    66% {
+      translate: 1px 0;
+    }
+  }
+  @keyframes typeLine {
+    from {
+      scale: 0.55 1;
+      opacity: 0.48;
+    }
+  }
+}
+
 .library nav {
   margin-left: 20px;
 }

@@ -52,7 +52,7 @@ export function Paper({ name, title }: { name: string; title?: string }) {
         </>
       ) : name === 'Blank document' ? (
         <g fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".55">
-          <path d="M70 84H90M80 74V94" />
+          <path className="blankPlus" d="M70 84H90M80 74V94" />
         </g>
       ) : resume ? (
         <>
