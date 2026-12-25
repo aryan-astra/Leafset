@@ -35,7 +35,13 @@ await writeFile(
   join(outDir, '_routes.json'),
   JSON.stringify({
     version: 1,
-    include: ['/api/insights', '/api/repository', '/api/literature', '/api/storage/*'],
+    include: [
+      '/api/insights',
+      '/api/repository',
+      '/api/literature',
+      '/api/storage/*',
+      '/api/auth/claude/*',
+    ],
     exclude: [],
   }),
 )

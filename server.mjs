@@ -190,7 +190,11 @@ export const server = createServer(async (req, res) => {
     res.end()
   }
   const inbound = 'http://' + req.headers.host
-  if (req.headers.host === host && url.startsWith('/api/storage/')) return storageHttp(req, res)
+  if (
+    req.headers.host === host &&
+    (url.startsWith('/api/storage/') || url.startsWith('/api/auth/claude/'))
+  )
+    return storageHttp(req, res)
   if (
     req.method === 'GET' &&
     ((req.headers.host === host && url === '/' && /[?&]state=/.test(req.url)) ||

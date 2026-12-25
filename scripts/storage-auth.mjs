@@ -1,3 +1,4 @@
+import { claude, claudeProfile, issuer } from './claude-identity.mjs'
 // Both Pages and the loopback server use the same authorization-code flow.
 // The application server never needs to receive a project or a folder listing.
 const providers = {
@@ -70,9 +71,10 @@ async function identify(id, token) {
 const ttl = 30 * 24 * 3600
 export async function storageAuth(request, env) {
   const url = new URL(request.url)
-  const path = url.pathname.match(
-    /^\/api\/storage\/(google|dropbox|onedrive)\/(start|callback|access|disconnect)$/,
-  )
+  const identity = url.pathname.match(/^\/api\/auth\/(claude)\/(start|callback|session|disconnect)$/)
+  const path =
+    identity ||
+    url.pathname.match(/^\/api\/storage\/(google|dropbox|onedrive)\/(start|callback|access|disconnect)$/)
   const headers = new Headers({
     'cache-control': 'no-store',
     'referrer-policy': 'no-referrer',
@@ -92,7 +94,7 @@ export async function storageAuth(request, env) {
       env[id.toUpperCase() + '_CLIENT_SECRET']
     )
   if (url.pathname === '/api/storage/config' && request.method === 'GET')
-    return json({ providers: Object.keys(providers).filter(configured) })
+    return json({ providers: Object.keys(providers).filter(configured), claude: configured('claude') })
   if (!path) return json({}, 404)
   const [, id, action] = path
   const callback = action === 'callback'
@@ -102,7 +104,7 @@ export async function storageAuth(request, env) {
       ? request.method !== 'GET'
       : request.method !== 'POST' ||
         request.headers.get('origin') !== origin ||
-        request.headers.get('x-leafset') !== 'storage')
+        request.headers.get('x-leafset') !== (identity ? 'profile' : 'storage'))
   )
     return json({}, 403)
   const prefix = (url.protocol === 'https:' ? '__Host-' : '') + 'ls-' + id + '-'
@@ -124,15 +126,16 @@ export async function storageAuth(request, env) {
     )
   }
   if (action === 'disconnect') {
-    write('grant', '', 0)
+    write(identity ? 'profile' : 'grant', '', 0)
     write('state', '', 0)
     return json({ ok: true })
   }
-  if (!configured(id)) return json({ error: 'Storage sign-in is not configured on this server.' }, 503)
-  const provider = providers[id]
+  if (!configured(id))
+    return json({ error: 'Sign-in is unavailable here. Check the connection and retry.' }, 503)
+  const provider = identity ? claude : providers[id]
   const client_id = env[id.toUpperCase() + '_CLIENT_ID']
   const client_secret = env[id.toUpperCase() + '_CLIENT_SECRET']
-  const redirect_uri = origin + '/api/storage/' + id + '/callback'
+  const redirect_uri = origin + (identity ? '/api/auth/' : '/api/storage/') + id + '/callback'
   const key = await crypto.subtle.importKey(
     'raw',
     Uint8Array.from(env.LEAFSET_STORAGE_KEY.match(/../g), (v) => parseInt(v, 16)),
@@ -163,12 +166,21 @@ export async function storageAuth(request, env) {
     if (!(value.until > Date.now())) throw Error('expired')
     return value
   }
+  if (action === 'session') {
+    try {
+      const { identity, avatarSeed } = await open('profile')
+      return json({ identity, avatarSeed })
+    } catch {
+      return json({})
+    }
+  }
   if (action === 'start') {
     const state = base64(random()),
       verifier = base64(random(48))
     const expected = request.headers.get('x-account') || ''
     if (expected && !/^[\w-]{43}$/.test(expected)) return json({}, 400)
-    await seal('state', { state, verifier, expected }, 600)
+    const nonce = identity ? base64(random()) : undefined
+    await seal('state', { state, verifier, expected, nonce }, 600)
     const query = new URLSearchParams({
       client_id,
       redirect_uri,
@@ -178,6 +190,7 @@ export async function storageAuth(request, env) {
       code_challenge_method: 'S256',
       scope: provider.scope,
       ...provider.extra,
+      ...(nonce ? { nonce } : {}),
     })
     return json({ url: provider.authorize + '?' + query, state })
   }
@@ -191,18 +204,24 @@ export async function storageAuth(request, env) {
       write('state', '', 0)
       const code = url.searchParams.get('code')
       if (!code || url.searchParams.has('error')) throw Error('denied')
-      const result = await exchange(provider, {
+      if (identity && url.searchParams.get('iss') !== issuer) throw Error('issuer')
+      const grant = {
         code,
         client_id,
         client_secret,
         redirect_uri,
         code_verifier: pending.verifier,
         grant_type: 'authorization_code',
-      })
-      if (!result.refresh_token) throw Error('offline')
-      const account = await identify(id, result.access_token)
-      if (pending.expected && pending.expected !== account) throw Error('wrong account')
-      await seal('grant', { account, refresh: result.refresh_token }, ttl)
+      }
+      if (identity) {
+        await seal('profile', await claudeProfile(grant, pending.nonce), 8 * 3600)
+      } else {
+        const result = await exchange(provider, grant)
+        if (!result.refresh_token) throw Error('offline')
+        const account = await identify(id, result.access_token)
+        if (pending.expected && pending.expected !== account) throw Error('wrong account')
+        await seal('grant', { account, refresh: result.refresh_token }, ttl)
+      }
       ok = true
     } catch {
       /* Never echo a provider error, query string, account or grant. */

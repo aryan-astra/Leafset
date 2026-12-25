@@ -22,7 +22,8 @@ export default defineConfig({
       name: 'leafset-stars',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (req.url?.startsWith('/api/storage/')) return storageHttp(req, res)
+          if (req.url?.startsWith('/api/storage/') || req.url?.startsWith('/api/auth/claude/'))
+            return storageHttp(req, res)
           next()
         })
         server.middlewares.use('/api/repository', async (_req, res) => {
