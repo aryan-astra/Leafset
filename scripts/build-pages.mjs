@@ -36,6 +36,7 @@ await writeFile(
   JSON.stringify({
     version: 1,
     include: [
+      '/api/feedback',
       '/api/insights',
       '/api/repository',
       '/api/literature',
