@@ -188,7 +188,31 @@ async function device(width) {
     )
   }
   const connect = async () => {
-    await storage()
+    if (width === 1366 && provider === 'google') {
+      // Reproduce an outdated local server, then recover without reloading the tab.
+      await p.route('**/api/storage/config', (r) => r.fulfill({ status: 403 }), { times: 1 })
+      await storage()
+      await click('Google Drive')
+      await p.getByText(/Couldn’t reach the sign-in service/).waitFor()
+      assert.equal(await p.locator('.manualBackup[open]').count(), 0)
+      await click('Check again')
+      const google = p.getByRole('button', { name: 'Google Drive', exact: true })
+      await google.getByText('Connect', { exact: true }).waitFor()
+      await context.route(
+        'https://accounts.google.com/**',
+        (r) => r.fulfill({ contentType: 'text/html', body: 'Waiting for consent' }),
+        { times: 1 },
+      )
+      const popup = context.waitForEvent('page')
+      await google.click()
+      await (await popup).getByText('Waiting for consent').waitFor()
+      await click('Cancel sign-in')
+      await p.getByRole('button', { name: 'Cancel sign-in' }).waitFor({ state: 'hidden' })
+      assert.equal(await p.evaluate(() => localStorage.getItem('leafset.library')), null)
+      assert.equal(files.size, 0)
+    } else {
+      await storage()
+    }
     await click(services[provider][0])
     await done()
   }

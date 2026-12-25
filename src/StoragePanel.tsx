@@ -289,14 +289,12 @@ export function StoragePanel({
           {service && (
             <div className="servicePanel connectStack" key={service}>
               <small role="status">
-                {unreachable
-                  ? 'Couldn’t reach the sign-in service.'
-                  : service + ' sign-in is unavailable here.'}{' '}
+                {unreachable && 'Couldn’t reach the sign-in service. '}
                 {picker && !demo
-                  ? 'Select a private folder that the ' +
+                  ? 'Choose a private folder synced by ' +
                     service +
-                    ' desktop app syncs. Leafset keeps your library in its own subfolder.'
-                  : 'You can still import or export project ZIPs.'}
+                    ' on this device. Leafset will create its own subfolder.'
+                  : 'Direct sign-in is unavailable. You can still import or export project ZIPs.'}
               </small>
               {picker && !demo && (
                 <button
@@ -320,10 +318,12 @@ export function StoragePanel({
               )}
             </div>
           )}
-          <small>
-            Use a private folder for files, comments, stars and display settings. Each changed project
-            creates a new ZIP.
-          </small>
+          {!service && (
+            <small>
+              Use a private folder for files, comments, stars and display settings. Each changed project
+              creates a new ZIP.
+            </small>
+          )}
           {savedFolder && (
             <button
               className="outline"
