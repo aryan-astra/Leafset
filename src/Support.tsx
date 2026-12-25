@@ -230,11 +230,26 @@ export function Policies({ privacy }: { privacy: boolean }) {
               Invitation and reply codes contain network details. Exchange them privately. STUN and TURN
               services can see network addresses. WebRTC encrypts data between browsers.
             </p>
-            <h2>Backups</h2>
+            <h2>Device sync and backups</h2>
             <p>
-              If you connect storage, you can send project archives to the chosen destination. Automatic
-              backups run when enabled. ZIP files are unencrypted. Access follows your storage provider’s
-              permissions. Disconnecting leaves existing backups in place.
+              Connecting a drive opens a separate library. Your browser transfers project files,
+              comments, build settings, stars and display preferences to the storage you select. Existing
+              local projects stay separate unless you copy them. Drive sign-in is independent of AI
+              connections. We don’t match accounts by email or API key.
+            </p>
+            <p>
+              For direct sign-in, the Leafset server exchanges authorization codes and processes a
+              provider account or drive identifier. It returns an encrypted, HTTP-only cookie containing
+              a renewal credential and an account identifier derived from the provider, valid for up to
+              30 days per renewal. Access tokens stay in memory. Your browser transfers the files
+              directly to the provider. For desktop folders, your sync app handles cloud delivery.
+            </p>
+            <p>
+              ZIP snapshots are unencrypted. Keep the folder private. Sync runs while Leafset is open.
+              Deleting a local project leaves its cloud versions intact. Disconnecting stops sync and
+              retains the offline library, remembered folder and existing backups. On a shared device,
+              clear site data after checking your backups. You can revoke access in your storage
+              provider’s settings.
             </p>
             <h2>External links</h2>
             <p>
@@ -248,7 +263,9 @@ export function Policies({ privacy }: { privacy: boolean }) {
             <p>
               Leafset is a browser workspace for writing, reviewing and compiling documents. The web
               edition runs on Cloudflare. You can authorize a local Leafset window for integrations that
-              need a desktop server. Keep backup copies and check your final output.
+              need a desktop server. Keep backup copies and check your final output. You’re responsible
+              for choosing a private sync destination and checking available space. Closing the app or
+              losing connectivity can interrupt a transfer. Review any conflicting versions.
             </p>
             <h2>Your work</h2>
             <p>
