@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Cloud, FolderOpen, LogOut, ArrowDownToLine, ArrowUpFromLine, RefreshCw } from 'lucide-react'
+import { FolderOpen, LogOut, ArrowDownToLine, ArrowUpFromLine, RefreshCw } from 'lucide-react'
 import { Authorize } from './Connections'
 import { compress, importCopy } from './copies'
 import { api } from './changes'
@@ -33,6 +33,29 @@ import {
 
 export { destinationName, type Destination } from './backupDestinations'
 
+const services = ['Google Drive', 'Dropbox', 'OneDrive'] as const
+type Service = (typeof services)[number]
+function ServiceIcon({ service }: { service: Service }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      {service === 'Google Drive' ? (
+        <>
+          <path d="M8.2 3h7.5l6.6 11.4h-7.5z" />
+          <path opacity=".79" d="M7.6 4 1 15.4 4.7 22l6.7-11.5z" />
+          <path opacity=".59" d="M9.7 15.5H23L19.3 22H6z" />
+        </>
+      ) : service === 'Dropbox' ? (
+        <path d="m6.1 2 5.8 3.8-5.8 3.8L.3 5.8zm11.8 0 5.8 3.8-5.8 3.8-5.8-3.8zM6.1 9.9l5.8 3.8-5.8 3.8-5.8-3.8zm11.8 0 5.8 3.8-5.8 3.8-5.8-3.8zM12 14.7l5.8 3.8-5.8 3.8-5.8-3.8z" />
+      ) : (
+        <>
+          <path opacity=".62" d="M4 9.1A7.6 7.6 0 0 1 18.3 8L13 11.6 9 9.3Q6.7 8 4 9.1Z" />
+          <path d="M1.6 17.9A5.6 5.6 0 0 1 9 10.6L17 15 22.7 18a5 5 0 0 1-4 2H6q-3 0-4.4-2.1Z" />
+          <path opacity=".8" d="M14 12.2 18.5 9a5.5 5.5 0 0 1 4.8 8z" />
+        </>
+      )}
+    </svg>
+  )
+}
 function CloudToken({
   provider,
   onConnect,
@@ -98,6 +121,7 @@ export function StoragePanel({
   reload: () => Promise<void>
 }) {
   const linked = useDevice('storage')
+  const [service, selectService] = useState<Service>()
   const [source, pick] = useState(selected || projects[0]?.id)
   const [entries, list] = useState<Entry[]>([]),
     [file, choose] = useState(''),
@@ -216,31 +240,33 @@ export function StoragePanel({
           </button>
           <small>
             {picker
-              ? 'Choose a local folder or a folder synced by Google Drive, OneDrive, iCloud, Dropbox, Nextcloud or another desktop sync app.'
+              ? 'Local and desktop-synced folders work, including iCloud and Nextcloud.'
               : 'This browser cannot connect to folders. You can still use Import and Export.'}
           </small>
-          <details>
-            <summary>
-              <Cloud /> Google Drive
-            </summary>
-            {hosted && !linked ? (
-              <DeviceLink kind="storage" label="Connect to use Google Drive" />
-            ) : (
-              <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
-            )}
-          </details>
-          {(['Dropbox', 'OneDrive'] as const).map((provider) => (
-            <details key={provider}>
-              <summary>
-                <Cloud /> {provider}
-              </summary>
+          <div className="storageServices" role="group" aria-label="Cloud storage">
+            {services.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-expanded={name === service}
+                onClick={() => selectService(name === service ? undefined : name)}
+              >
+                <ServiceIcon service={name} />
+                <span>{name}</span>
+              </button>
+            ))}
+          </div>
+          {service && (
+            <div className="servicePanel" key={service}>
               {hosted && !linked ? (
-                <DeviceLink kind="storage" label={'Connect to use ' + provider} />
+                <DeviceLink kind="storage" label={'Connect to use ' + service} />
+              ) : service === 'Google Drive' ? (
+                <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
               ) : (
-                <CloudToken provider={provider} onConnect={setTarget} />
+                <CloudToken provider={service} onConnect={setTarget} />
               )}
-            </details>
-          ))}
+            </div>
+          )}
         </>
       ) : (
         <>

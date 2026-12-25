@@ -155,7 +155,7 @@ try {
   await click('Close')
   await click('Settings')
   await page.locator('button.setting').filter({ hasText: 'Storage' }).click()
-  await page.locator('summary').filter({ hasText: 'Dropbox' }).click()
+  await page.getByRole('button', { name: 'Dropbox', exact: true }).click()
   const storage = await approve('Connect to use Dropbox')
   await page.getByLabel('Dropbox access token').fill(sample)
   await click('Connect Dropbox')

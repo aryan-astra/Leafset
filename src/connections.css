@@ -232,6 +232,43 @@ button.setting svg:last-child {
     max-width: 100%;
   }
 }
+.storageServices {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr 1fr;
+  gap: 4px;
+  container-type: inline-size;
+}
+.storageServices button {
+  padding: 8px 3px;
+  gap: 6px;
+  background: #ffffff06;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 480;
+  min-width: 0;
+}
+.storageServices button[aria-expanded='true'] {
+  border-color: #ffffff40;
+  background: #ffffff12;
+}
+.storageServices button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--text);
+}
+@container (max-width:340px) {
+  .storageServices button {
+    flex-direction: column;
+    font-size: 11.5px;
+    white-space: normal;
+  }
+}
+.servicePanel {
+  min-width: 0;
+  animation: appear 0.18s var(--ease);
+}
 .deviceWindow {
   display: grid;
   place-items: center;
