@@ -5,19 +5,36 @@ import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
 const cut = process.argv[2]
-if (!['feature', 'short', 'connector'].includes(cut)) throw Error('Choose feature, short or connector')
-const connector = cut === 'connector',
+if (!['feature', 'short', 'connector', 'studio30'].includes(cut)) throw Error('Unknown film cut')
+const studio = cut === 'studio30',
+  connector = cut === 'connector',
   short = connector || cut === 'short',
-  duration = short ? 15 : 120
+  duration = studio ? 30 : short ? 15 : 120
 const root = fileURLToPath(new URL('../', import.meta.url))
 const recording = (n) =>
   path.join(
     root,
-    (n === 'lines' || n === 'connector' ? '.cache/calm/' : '.cache/launch/audio/') + n + '.wav',
+    (['lines', 'connector', 'studio30', 'extra30'].includes(n)
+      ? '.cache/calm/'
+      : '.cache/launch/audio/') +
+      n +
+      '.wav',
   )
 const output = path.join(root, 'film/public/cut', cut + '.wav')
-const segments = connector
-  ? [['connector', 0, 15, 0]]
+const productTakes = {
+  connector: [['connector', 0, 15, 0]],
+  studio30: [
+    ['studio30', 0, 6.17, 0],
+    ['studio30', 6.19, 11.06, 6.19],
+    ['studio30', 11.2, 17.37, 11.2],
+    ['studio30', 17.48, 21.53, 17.48],
+    ['extra30', 0.09, 2.29, 21.59],
+    ['extra30', 2.46, 5.12, 23.7],
+    ['extra30', 5.53, 8.06, 26.5],
+  ],
+}
+const segments = productTakes[cut]
+  ? productTakes[cut]
   : short
     ? [
         ['lines', 76.71, 81.56, 0.12],
@@ -48,25 +65,36 @@ const segments = connector
         ['lines', 65.7, 70.02, 109.14],
         ['outro', 14.54, 19.44, 114.25],
       ]
-const clicks = connector
-  ? [1.85, 3.65]
+const productClicks = {
+  connector: [1.85, 3.65],
+  studio30: [4.1, 5.7, 6.77, 8.25, 9.64, 10.93, 14.58, 18.69, 19.88, 21.36, 22.54, 24.02, 25.23, 26.5],
+}
+const clicks = productClicks[cut]
+  ? productClicks[cut]
   : short
     ? [1.53, 3.91, 7.03, 9.41]
     : [
         20.15, 24.98, 28.21, 31.35, 32.83, 34.63, 39.95, 42.916667, 53.86, 62.34, 66.1, 70.486667,
         74.243333, 81.513333, 83.72, 86.57, 87.66, 92.66, 96.02, 100.62, 103.5, 106.37, 111.87,
       ]
-const typing = short
-  ? []
-  : [
-      [23.1, 24.3],
-      [36.22, 39.26],
-      [70.65, 71.16],
-      [71.6, 72.4],
-      [93.06, 94.05],
-      [110.16, 110.85],
-    ]
-const turns = connector ? [4.49, 6.12] : short ? [] : [10.14, 47.9, 59.08, 82.16, 109, 114.05]
+const typing =
+  short || studio
+    ? []
+    : [
+        [23.1, 24.3],
+        [36.22, 39.26],
+        [70.65, 71.16],
+        [71.6, 72.4],
+        [93.06, 94.05],
+        [110.16, 110.85],
+      ]
+const turns = studio
+  ? [2.78, 17.43]
+  : connector
+    ? [4.49, 6.12]
+    : short
+      ? []
+      : [10.14, 47.9, 59.08, 82.16, 109, 114.05]
 const run = (args, input = '') => {
   const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'info', '-nostats', ...args], {
     input,
@@ -149,7 +177,11 @@ filters.push(
 )
 filters.push(foley.join('') + 'amix=inputs=' + foley.length + ':normalize=0[fx]')
 // Let the three quiet closing notes carry under the final title.
-const coda = short ? 'anull' : "volume='1+1.82*clip((t-111.5)/4.7,0,1)':eval=frame"
+const coda = studio
+  ? 'atrim=duration=30,afade=t=out:st=25.78:d=4.22:curve=hsin'
+  : short
+    ? 'anull'
+    : "volume='1+1.82*clip((t-111.5)/4.7,0,1)':eval=frame"
 filters.push(
   '[' + bed + ':a]' + coda + '[score]',
   '[score][key]sidechaincompress=threshold=0.045:ratio=1.28:attack=55:release=455[music]',
