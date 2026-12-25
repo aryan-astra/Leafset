@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useState, useRef, useEffect } from 'react'
-import { ScanText } from 'lucide-react'
+import { ScanText, ImagePlus } from 'lucide-react'
 import { api } from './changes'
 import { connectionLabel, linkModelName, type Link } from './routing'
 import { refreshConnectionStatus } from './Connections'
@@ -130,6 +130,7 @@ export function InputTools({
   const optionId = (l: Link) => (l.provider === 'Sarvam' ? l.provider + '/' + l.model : l.provider)
   const selected = choices.find((l) => optionId(l) === provider) ?? (!provider ? choices[0] : undefined)
   const picture = useRef<HTMLImageElement>(null)
+  const upload = useRef<HTMLInputElement>(null)
   const job = useRef<AbortController | null>(null)
   useEffect(
     () => () => {
@@ -148,6 +149,7 @@ export function InputTools({
   }, [image])
   async function loadPage() {
     if (!pdf || busy) return
+    if (upload.current) upload.current.value = ''
     const controller = (job.current = new AbortController())
     wait(true)
     setImage(undefined)
@@ -276,25 +278,37 @@ export function InputTools({
       {open &&
         createPortal(
           <Modal title="Whiteboard to LaTeX" close={close}>
-            <p>Choose a formula, diagram or scan. Tracing and local transcription run on this device.</p>
-            {pdf && (
-              <div className="row photoPage">
-                <label>
-                  PDF page{' '}
-                  <input
-                    aria-label="PDF page to read"
-                    type="number"
-                    min="1"
-                    value={pageNumber}
-                    disabled={busy}
-                    onChange={(e) => page(e.target.value)}
-                  />
-                </label>
-                <button className="outline" disabled={busy || !pageNumber} onClick={loadPage}>
-                  Preview page
-                </button>
-              </div>
-            )}
+            <p>Choose a formula, diagram or scan. Preview stays on this device.</p>
+            <div className="row photoPage">
+              <button className="outline" disabled={busy} onClick={() => upload.current?.click()}>
+                <ImagePlus /> Choose image
+              </button>
+              {pdf && (
+                <>
+                  <label>
+                    Page
+                    <input
+                      aria-label="PDF page to read"
+                      type="number"
+                      min="1"
+                      value={pageNumber}
+                      disabled={busy}
+                      onChange={(e) => {
+                        page(e.target.value)
+                        if (image && !upload.current?.files?.length) {
+                          setImage(undefined)
+                          write('')
+                          fail('')
+                        }
+                      }}
+                    />
+                  </label>
+                  <button className="outline" disabled={busy || !pageNumber} onClick={loadPage}>
+                    Preview page
+                  </button>
+                </>
+              )}
+            </div>
             {!demo && !choices.length && (
               <div className="connectStack">
                 <small>
@@ -307,6 +321,8 @@ export function InputTools({
               </div>
             )}
             <input
+              ref={upload}
+              hidden
               aria-label="Whiteboard photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -334,7 +350,7 @@ export function InputTools({
                 />
                 <div className="row">
                   <button className="outline" disabled={busy} onClick={convert}>
-                    {busy ? 'Reading…' : 'Transcribe locally'}
+                    Transcribe locally
                   </button>
                   <button
                     className="outline"
