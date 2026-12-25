@@ -15,7 +15,7 @@ const dest = join(import.meta.dirname, 'public', 'showmix')
 const master = join(dest, cut + '.wav')
 const inputs = [
   '-i',
-  join(source, cut + '-voice.wav'),
+  join(source, main ? 'pluto-voice.wav' : 'spot-voice.wav'),
   '-i',
   join(source, main ? 'orbit.wav' : 'syllable.wav'),
 ]
