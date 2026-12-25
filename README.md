@@ -25,9 +25,17 @@ Start from a blank document, a multi-file research paper or a single-column resu
 | --- | --- | --- |
 | **Start** | [Open Leafset](https://leafset.pages.dev) in your browser. | [Run the server](#run-the-prepared-copy) on your computer. |
 | **Workspace** | Edit, compile, collaborate and sync through a folder or configured cloud provider. | Use the same sync options or manual ZIP backups. |
-| **Optional AI** | Open ChatGPT or Claude for a prompt handoff, use a browser model or pair with local Leafset. | Connect an eligible ChatGPT plan, your own API keys, a local model server or an MCP client. |
+| **Optional AI** | Use a personal API key, an on-device model or a prompt handoff. Pair a Windows computer for ChatGPT plan access. | Connect an eligible ChatGPT plan, your own API keys, a local model server or an MCP client. |
 
-**Continue locally** opens the workspace without sign-in. For direct connections on the web, [run the local edition](#run-the-prepared-copy) on the same computer, select a connection in the web tab and approve it in the local window. See [device connections](docs/integrations.md#connect-the-web-edition-to-this-computer).
+**Continue locally** opens the workspace without sign-in. You can add your own connections at any time.
+
+| I want to… | Where to start |
+| --- | --- |
+| Work across devices | In **Settings → Storage**, connect your Google Drive or Dropbox account on each device. Choose which existing projects to copy. Dropbox is in beta. |
+| Use an API key | **Settings → AI connections** supports OpenAI, Claude, Gemini, Sarvam, OpenRouter, Groq, Mistral, DeepSeek, Grok and Perplexity. Direct browser keys stay in tab memory. If a provider blocks browser requests, [pair the local edition](docs/integrations.md#connect-the-web-edition-to-this-computer). |
+| Use a ChatGPT subscription | [Run the Windows companion](#run-the-prepared-copy) on your own computer, choose **Continue with ChatGPT → Connect my ChatGPT plan** and approve the account. Availability and limits depend on your plan. |
+| Write with Claude | Choose **Use Claude API key**. Claude profile sign-in is currently invitation-only and does not include model usage. |
+| Report a bug or ask a question | Open **Settings → Feedback**. Include a reply address if you want a response. Keep credentials and private documents out of the message. |
 
 ## What you can do
 
@@ -56,11 +64,11 @@ Open [Leafset on your computer](http://127.0.0.1:4173/) and choose **Continue lo
 
 ## Privacy and backups
 
-Projects start in the current browser. Open **Settings → Storage** to opt into a [synced library](docs/storage-sync.md) on Google Drive, Dropbox or a desktop folder. Connect the same storage on another device to restore projects, comments, stars and display settings. Direct sign-in requires one-time configuration by the operator. Local history, API keys and active AI sessions stay on the device.
+Projects start in the current browser. A [synced library](docs/storage-sync.md) restores projects, comments, stars and display settings from your own drive or a desktop folder. Self-hosted installations need their own provider registrations. Local history, API keys and active AI sessions stay on the device.
 
 **Export a source ZIP** before clearing site data. ZIP backups also record which file to compile and which compiler to use. Keep the destination private.
 
-The hosted app offers opt-in aggregate usage statistics and diagnostics. You choose when to share a project, connect a service or send text to a provider. Review outgoing requests and check your provider’s billing terms. [Privacy policy](https://leafset.pages.dev/privacy)
+The hosted app counts daily events by default without a browser identifier. You can turn this off in **Settings → Diagnostics**. Detailed diagnostics are opt-in. You choose when to share a project, connect a service or send text to a provider. Review outgoing requests and check your provider’s billing terms. [Privacy policy](https://leafset.pages.dev/privacy)
 
 ## Support Leafset
 
