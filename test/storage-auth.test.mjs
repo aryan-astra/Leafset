@@ -34,6 +34,7 @@ for (const provider of ['google', 'dropbox']) {
     }
     let renewals = 0
     t.mock.method(globalThis, 'fetch', async (url, init) => {
+      assert.equal(init.redirect, 'manual')
       if (String(url).includes('token')) {
         assert.equal(init.body.get('client_secret'), 'private-server-secret')
         if (init.body.has('code')) {

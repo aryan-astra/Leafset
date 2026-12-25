@@ -29,7 +29,7 @@ async function exchange(provider, params) {
   const result = await fetch(provider.token, {
     method: 'POST',
     body: new URLSearchParams(params),
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(20000),
   })
   if (!result.ok) throw Error('exchange')
@@ -46,7 +46,7 @@ async function identify(id, token) {
   const response = await fetch(url, {
     method: id === 'dropbox' ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + token },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(15000),
   })
   if (!response.ok) throw Error('account')

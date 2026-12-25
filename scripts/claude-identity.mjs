@@ -13,7 +13,7 @@ export class ClaudeSignInError extends Error {}
 async function signingKeys() {
   if (keys && Date.now() < validUntil) return keys
   const response = await fetch(issuer + '/.well-known/openid-configuration', {
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(8000),
   })
   if (!response.ok) throw Error('discovery')
@@ -33,7 +33,7 @@ export async function claudeProfile(params, nonce) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(params),
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(15000),
   }).catch(() => {
     throw new ClaudeSignInError('unreachable')

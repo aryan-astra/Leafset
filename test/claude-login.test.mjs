@@ -33,6 +33,7 @@ test('Claude verifies identity only, binds the initiating browser and discards p
     exchangeError = '',
     exchanges = 0
   t.mock.method(globalThis, 'fetch', async (url, o) => {
+    assert.equal(o.redirect, 'manual')
     if (String(url) === issuer + '/.well-known/openid-configuration')
       return Response.json({ issuer, jwks_uri: issuer + '/jwks.json' })
     if (String(url) === issuer + '/jwks.json')
