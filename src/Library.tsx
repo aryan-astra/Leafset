@@ -160,6 +160,11 @@ type LibraryProps = {
 export function Library({ projects, open, reload, account, home }: LibraryProps) {
   const [dialog, show] = useState('')
   const [name, rename] = useState('')
+  const nameField = useRef<HTMLInputElement>(null)
+  // The dialog must be open before its input can receive focus.
+  useEffect(() => {
+    nameField.current?.focus()
+  }, [dialog])
   const [template, choose] = useState('Blank document')
   const [files, load] = useState<Files>({})
   const [main, entry] = useState('')
@@ -312,6 +317,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     })
   }
   const [dragging, drag] = useState(false)
+  const canDrop = !busy && (!dialog || dialog === 'Import')
   const starters = (inDialog: boolean) => (
     <div className="templateGrid">
       {Object.keys(templates).map((t) => (
@@ -338,15 +344,19 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     <div
       className={'library screen' + (dragging ? ' dropping' : '')}
       onDragEnter={(e) => {
-        if (e.dataTransfer.types.includes('Files')) drag(true)
+        if (canDrop && e.dataTransfer.types.includes('Files')) drag(true)
       }}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) drag(false)
       }}
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
       onDrop={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         drag(false)
+        if (!canDrop || !e.dataTransfer.files.length) return
         start('Import')
         importFiles([...e.dataTransfer.files])
       }}
@@ -795,7 +805,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               <label>
                 Project name
                 <input
-                  autoFocus
+                  ref={nameField}
                   onFocus={(e) => e.target.select()}
                   maxLength={90}
                   value={name}
