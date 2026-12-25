@@ -3,6 +3,17 @@ CREATE TABLE IF NOT EXISTS analytics_daily (
   day TEXT NOT NULL, event TEXT NOT NULL, reason TEXT NOT NULL, count INTEGER NOT NULL,
   PRIMARY KEY(day,event,reason)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY, ts INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('contact','bug','feedback')),
+  message TEXT NOT NULL CHECK(length(message) BETWEEN 1 AND 3000),
+  email TEXT CHECK(length(email) <= 254)
+);
+CREATE INDEX IF NOT EXISTS feedback_time ON feedback(ts);
+CREATE TABLE IF NOT EXISTS feedback_limits (
+  bucket TEXT PRIMARY KEY, expires INTEGER NOT NULL, count INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS feedback_expiry ON feedback_limits(expires);
 CREATE TABLE IF NOT EXISTS visitors (
   id TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL
 ) WITHOUT ROWID;
