@@ -58,7 +58,7 @@ Use **Find literature** to look up a title or author on Crossref or arXiv. Only 
 
 ## Back up or restore a project
 
-Open **Settings → Storage** or **Import → Drive or backup folder**. Choose a folder, Google Drive, Dropbox or OneDrive. See the [connection instructions](integrations.md). **Save a copy** backs up one project. **Restore as new project** leaves the original intact and gives the restored project a fresh ID.
+Open **Settings → Storage** or **Import → Drive or backup folder**. Choose a folder, Google Drive or Dropbox. See the [connection instructions](integrations.md). **Save a copy** backs up one project. **Restore as new project** leaves the original intact and gives the restored project a fresh ID.
 
 Enable **Automatic backups** to save changed projects from this browser, including shared projects, to one destination at a chosen interval. Each editor opts in separately. Keep Leafset open. The app also tries to save when you switch away or leave a project. Closing a tab abruptly can interrupt the last save. Check the profile status and reconnect expired accounts in Storage. The browser remains the working copy. A backup cannot merge other editors’ changes.
 

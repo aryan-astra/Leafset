@@ -56,7 +56,7 @@ Open [Leafset on your computer](http://127.0.0.1:4173/) and choose **Continue lo
 
 ## Privacy and backups
 
-Projects start in the current browser. Open **Settings → Storage** to opt into a [synced library](docs/storage-sync.md) on Google Drive, Dropbox, OneDrive or a desktop folder. Connect the same storage on another device to restore projects, comments, stars and display settings. Direct sign-in requires one-time configuration by the operator. Local history, API keys and active AI sessions stay on the device.
+Projects start in the current browser. Open **Settings → Storage** to opt into a [synced library](docs/storage-sync.md) on Google Drive, Dropbox or a desktop folder. Connect the same storage on another device to restore projects, comments, stars and display settings. Direct sign-in requires one-time configuration by the operator. Local history, API keys and active AI sessions stay on the device.
 
 **Export a source ZIP** before clearing site data. ZIP backups also record which file to compile and which compiler to use. Keep the destination private.
 
