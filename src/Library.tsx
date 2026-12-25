@@ -55,7 +55,7 @@ import {
 import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
 import { pack, readImport, flattenRoot } from './archive'
-import { download, persist, persistMany } from './storage'
+import { download, notifyProjectChange, persist, persistMany, watchProjects } from './storage'
 import { Brand } from './brand/Brand'
 
 const LivePanel = lazy(() => import('./LivePanel').then(({ LivePanel }) => ({ default: LivePanel })))
@@ -164,9 +164,17 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [files, load] = useState<Files>({})
   const [main, entry] = useState('')
   const [selected, pick] = useState<Project>()
+  const [deleting, confirmDeletion] = useState<Project[]>([])
   const [query, filter] = useState('')
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
+  useEffect(
+    () =>
+      watchProjects(() => {
+        void reload().catch(() => fail('Could not refresh projects. Reopen Projects to try again.'))
+      }),
+    [reload],
+  )
   const [grid, view] = useState(localStorage.getItem('projectLayout' + scope) === 'grid')
   useEffect(() => {
     const update = () => view(localStorage.getItem('projectLayout' + scope) === 'grid')
@@ -197,6 +205,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       }
     }
     mark(next)
+    notifyProjectChange()
   }
   const first = !projects.length
   const showcase = section === 'Templates' || (first && section === 'Projects' && !query)
@@ -428,7 +437,10 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                     aria-label="Delete selected"
                     title="Delete"
                     className="danger"
-                    onClick={() => start('Delete projects')}
+                    onClick={() => {
+                      confirmDeletion(selection.items)
+                      start('Delete projects')
+                    }}
                   >
                     <Trash2 />
                     <span>Delete</span>
@@ -732,7 +744,8 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           )}
           {(dialog === 'Delete projects' || dialog === 'Delete project') &&
             (() => {
-              const targets = dialog === 'Delete project' ? [selected!] : selection.items
+              // A refresh must never substitute a newer revision under an open confirmation.
+              const targets = dialog === 'Delete project' ? [selected!] : deleting
               return (
                 <>
                   <p>

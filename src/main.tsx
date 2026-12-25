@@ -28,7 +28,7 @@ import { DeviceWindow } from './DeviceWindow'
 import chatgptIcon from './brand/chatgpt.svg'
 import { apps } from './routing'
 import { Sky } from './Sky'
-import { useState, useEffect, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
@@ -109,9 +109,9 @@ function App() {
     font(next)
     localStorage.setItem('fontSize' + scope, String(next))
   }
-  async function reload() {
+  const reload = useCallback(async () => {
     list(await library())
-  }
+  }, [])
   useEffect(() => {
     const refresh = () => void reload().catch(() => fail('Could not reload the project library.'))
     const display = () => font(Number(localStorage.getItem('fontSize' + scope)) || 12.5)

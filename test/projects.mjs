@@ -1,0 +1,86 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+
+const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
+const browser = await chromium.launch({ channel: 'chrome' })
+const errors = []
+try {
+  for (const width of [1536, 360]) {
+    const context = await browser.newContext({ viewport: { width, height: 800 } })
+    await context.route('**/*', (route) => {
+      const url = new URL(route.request().url())
+      if (url.origin !== host) return route.abort()
+      if (url.pathname === '/api/session')
+        return route.fulfill({ json: { status: 'disconnected', sharing: false } })
+      if (url.pathname === '/api/repository') return route.fulfill({ status: 404 })
+      return route.continue()
+    })
+    const start = async () => {
+      const page = await context.newPage()
+      page.setDefaultTimeout(5500)
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(host)
+      await page.getByRole('button', { name: 'Continue locally' }).click()
+      await page.locator('.library').waitFor()
+      return page
+    }
+    const other = await start()
+    const page = await start()
+    const click = (name) => page.getByRole('button', { name, exact: true }).click()
+    const choose = async (project, name) => {
+      await click('Options for ' + project)
+      await page.getByRole('menuitem', { name, exact: true }).click()
+    }
+    const expectNames = async (p, ...expected) => {
+      const names = p.locator('.project .meta strong')
+      await p.waitForFunction(
+        (expected) =>
+          JSON.stringify(
+            [...document.querySelectorAll('.project .meta strong')].map((n) => n.textContent).sort(),
+          ) === JSON.stringify(expected),
+        expected.sort(),
+      )
+      assert.deepEqual((await names.allTextContents()).sort(), expected)
+    }
+    await click('New project')
+    await page.getByLabel('Project name').fill('Field notes')
+    await click('Create project')
+    await page.locator('.cm-content').first().waitFor()
+    await click('Back to projects')
+    await expectNames(page, 'Field notes')
+    await choose('Field notes', 'Rename')
+    await page.getByLabel('Project name').fill('Draft')
+    await click('Save')
+    await expectNames(page, 'Draft')
+    await choose('Draft', 'Duplicate')
+    await expectNames(page, 'Draft', 'Draft copy')
+    await click('Star Draft')
+    await click('Starred')
+    await expectNames(page, 'Draft')
+    await click('Projects')
+    await click('Gallery')
+    await choose('Draft copy', 'Delete')
+    await click('Delete permanently')
+    await expectNames(page, 'Draft')
+    await page.reload()
+    await expectNames(page, 'Draft')
+    console.log(width, 'primary tab create, rename, duplicate, star, filter, delete and reload passed')
+    await other.bringToFront()
+    await expectNames(other, 'Draft')
+    await other.getByRole('button', { name: 'Starred', exact: true }).click()
+    await expectNames(other, 'Draft')
+    await page.bringToFront()
+    await choose('Draft', 'Delete')
+    await click('Delete permanently')
+    await page.getByText('Start your first project').waitFor()
+    await other.bringToFront()
+    await expectNames(other)
+    await other.getByRole('button', { name: 'Projects', exact: true }).click()
+    await other.getByText('Start your first project').waitFor()
+    await context.close()
+    console.log(width, 'second tab reflected additions, stars and final delete')
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

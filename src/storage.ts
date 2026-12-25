@@ -9,7 +9,37 @@ const openLibrary = (name: string) =>
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
-const db = openLibrary(demo ? 'leafset-demo' : 'leafset-v0' + scope)
+const database = demo ? 'leafset-demo' : 'leafset-v0' + scope
+const db = openLibrary(database)
+// Notify only other tabs on the same library, and only after a successful commit.
+// No project data is placed on the channel.
+const updates =
+  typeof BroadcastChannel === 'function' ? new BroadcastChannel(database + ':changes') : null
+export function notifyProjectChange() {
+  updates?.postMessage('changed')
+}
+export function watchProjects(refresh: () => void) {
+  let timer: number | undefined
+  const schedule = () => {
+    if (timer !== undefined) return
+    timer = window.setTimeout(() => {
+      timer = undefined
+      refresh()
+    }, 120)
+  }
+  const resume = () => {
+    if (!document.hidden) schedule()
+  }
+  updates?.addEventListener('message', schedule)
+  document.addEventListener('visibilitychange', resume)
+  window.addEventListener('pageshow', resume)
+  return () => {
+    clearTimeout(timer)
+    updates?.removeEventListener('message', schedule)
+    document.removeEventListener('visibilitychange', resume)
+    window.removeEventListener('pageshow', resume)
+  }
+}
 let local: Promise<IDBDatabase> | undefined
 export async function library(localOnly = false): Promise<Project[]> {
   const source = localOnly && scope ? (local ??= openLibrary('leafset-v0')) : db
@@ -49,6 +79,7 @@ export async function persistMany(projects: Project[], remove = false): Promise<
     }
     tx.oncomplete = () => {
       resolve()
+      notifyProjectChange()
       if (scope) window.dispatchEvent(new Event('leafset-saved'))
       if (!remove && document.hidden)
         window.dispatchEvent(
