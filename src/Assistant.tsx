@@ -751,10 +751,6 @@ export function Assistant({
             key={chat.current.id}
             view={view}
             insert={insert}
-            dictate={(s) => {
-              ask((question + ' ' + s).trim())
-              prompt.current?.focus()
-            }}
             notify={reply}
             disabled={!!proposal || !!working}
           />

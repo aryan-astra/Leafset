@@ -1,20 +1,9 @@
 import { createPortal } from 'react-dom'
 import { useState, useRef, useEffect } from 'react'
-import { Mic, ScanText, Square } from 'lucide-react'
+import { ScanText } from 'lucide-react'
 import { Modal } from './Library'
 import type { EditorView } from '@codemirror/view'
 
-type Dictation = {
-  processLocally: boolean
-  lang: string
-  start: () => void
-  abort: () => void
-  stop: () => void
-  onresult: (e: { results: { 0: { 0: { transcript: string } } } }) => void
-  onend: () => void
-  onerror: () => void
-}
-type Dictator = { new (): Dictation; available?: (options: object) => Promise<string> }
 type Vision = {
   availability: (options: object) => Promise<string>
   create: (
@@ -23,8 +12,6 @@ type Vision = {
 }
 const browser = window as Window & {
   LanguageModel?: Vision
-  SpeechRecognition?: Dictator
-  webkitSpeechRecognition?: Dictator
 }
 
 // Trace high-contrast ink as runs of TeX rules. This preserves the drawing
@@ -67,13 +54,11 @@ function trace(image: HTMLImageElement) {
 }
 export function InputTools({
   view,
-  dictate,
   notify,
   insert,
   disabled,
 }: {
   view: React.RefObject<EditorView | null>
-  dictate: (text: string) => void
   notify: (s: string) => void
   insert: (s: string) => void
   disabled: boolean
@@ -83,16 +68,11 @@ export function InputTools({
   const [url, preview] = useState(''),
     [text, write] = useState(''),
     [error, fail] = useState('')
-  const [busy, wait] = useState(false),
-    [listening, record] = useState(false)
-  const mic = useRef<Dictation | null>(null)
+  const [busy, wait] = useState(false)
   const picture = useRef<HTMLImageElement>(null)
   const job = useRef<AbortController | null>(null)
-  const append = useRef(dictate)
-  append.current = dictate
   useEffect(
     () => () => {
-      mic.current?.abort()
       job.current?.abort()
     },
     [],
@@ -106,32 +86,6 @@ export function InputTools({
     preview(link)
     return () => URL.revokeObjectURL(link)
   }, [image])
-  async function speech() {
-    if (mic.current) {
-      mic.current.stop()
-      return
-    }
-    const Speech = browser.SpeechRecognition || browser.webkitSpeechRecognition
-    try {
-      if (!Speech || !('processLocally' in Speech.prototype)) throw Error()
-      const input = new Speech()
-      input.processLocally = true
-      input.lang = navigator.language || 'en-US'
-      mic.current = input
-      input.onresult = (e) => append.current(e.results[0][0].transcript)
-      input.onend = () => {
-        mic.current = null
-        record(false)
-      }
-      input.onerror = () =>
-        notify('Dictation stopped. Check microphone access and your offline speech language.')
-      input.start()
-      record(true)
-    } catch {
-      mic.current = null
-      notify('On-device dictation is unavailable. Use your keyboard’s dictation in the message field.')
-    }
-  }
   async function convert() {
     if (!image) return
     const controller = new AbortController()
@@ -198,15 +152,6 @@ export function InputTools({
         onClick={() => (view.current ? show(true) : notify('Open a source file first.'))}
       >
         <ScanText />
-      </button>
-      <button
-        title={listening ? 'Stop dictation' : 'Dictate a message locally'}
-        aria-label={listening ? 'Stop dictation' : 'Dictate a message'}
-        disabled={disabled && !listening}
-        aria-pressed={listening}
-        onClick={speech}
-      >
-        {listening ? <Square /> : <Mic />}
       </button>
       {open &&
         createPortal(

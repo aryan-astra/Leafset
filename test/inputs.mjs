@@ -20,10 +20,6 @@ try {
             expectedInputs: [{ type: 'image' }, { type: 'text', languages: ['en'] }],
             expectedOutputs: [{ type: 'text', languages: ['en'] }],
           }),
-          await (window.SpeechRecognition || window.webkitSpeechRecognition)?.available?.({
-            langs: [navigator.language],
-            processLocally: true,
-          }),
         ]
       } catch {
         return 'unavailable'
@@ -31,20 +27,6 @@ try {
     }),
   )
   await p.evaluate(() => {
-    class Speech {
-      get processLocally() {
-        return true
-      }
-      set processLocally(v) {
-        if (!v) throw Error()
-      }
-      start() {
-        this.onresult({ results: [[{ transcript: 'Test dictation' }]] })
-        this.onend()
-      }
-      abort() {}
-    }
-    Object.defineProperty(window, 'SpeechRecognition', { value: Speech })
     Object.defineProperty(window, 'LanguageModel', {
       value: {
         availability: async () => 'available',
@@ -55,9 +37,7 @@ try {
       },
     })
   })
-  await click('Dictate a message')
-  assert.equal(await p.getByLabel('Message Leafset').inputValue(), 'Test dictation')
-  await p.getByLabel('Message Leafset').fill('')
+  assert.equal(await btn('Dictate a message').count(), 0)
   await click('Find literature')
   await click('Add reference')
   await click('Close')

@@ -1282,9 +1282,6 @@ kbd {
 .composer {
   container-type: inline-size;
 }
-.composer button[aria-pressed='true'] {
-  color: #f8b1a5;
-}
 @container (max-width:460px) {
   .composer button,
   .composer select {
@@ -1405,7 +1402,7 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 @container (max-width:330px) {
   .composer .row {
     display: grid;
-    grid-template-columns: 32px 32px 32px minmax(0, 1fr) 32px;
+    grid-template-columns: 32px 32px minmax(30px, auto) minmax(0, 1fr) 32px;
     gap: 3px;
   }
   .composer .row button:not(.provider) {
