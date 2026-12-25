@@ -62,7 +62,7 @@ export function Plate({
     <Img
       key={k}
       src={staticFile(folder + '/' + takes[k][1] + '.png')}
-      style={{ position: 'absolute', width: 1440, height: 900, top: 0, left: 0, opacity }}
+      style={{ position: 'absolute', width: 1440, height: 'auto', top: 0, left: 0, opacity }}
     />
   )
   const [px, py, o] = track(t, pointer ?? [[0, 0, 0, 0]])
