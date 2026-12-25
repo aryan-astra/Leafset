@@ -235,31 +235,24 @@ export function useDeviceSync(inside: boolean, projectId?: string) {
     mounted = true
     const listen = new AbortController()
     const opts = { signal: listen.signal }
-    let scheduled = 0
+    let flushQueued = false
     const tick = () => {
       if (mounted && !status.paused && validLibrary()) void syncNow()
     }
-    const soon = () => {
-      if (scheduled) return
-      scheduled = window.setTimeout(
-        () => {
-          scheduled = 0
-          tick()
-        },
-        document.hidden ? 100 : 15000,
-      )
+    // The visibility event can start a pass before the editor finishes its
+    // IndexedDB transaction. Give the final committed edit a pass of its own.
+    const afterSave = async () => {
+      if (!document.hidden || flushQueued) return
+      flushQueued = true
+      await inFlight
+      flushQueued = false
+      tick()
     }
     const timer = window.setInterval(() => {
       if (!document.hidden && Date.now() - (status.last || 0) >= status.minutes * 60000) tick()
     }, 30000)
     window.addEventListener('online', tick, opts)
-    window.addEventListener(
-      'leafset-saved',
-      () => {
-        if (document.hidden) soon()
-      },
-      opts,
-    )
+    window.addEventListener('leafset-saved', afterSave, opts)
     window.addEventListener(
       'storage',
       (e) => {
@@ -283,7 +276,6 @@ export function useDeviceSync(inside: boolean, projectId?: string) {
       mounted = false
       listen.abort()
       clearInterval(timer)
-      clearTimeout(scheduled)
       controller?.abort()
     }
   }, [inside])
@@ -300,7 +292,9 @@ export function useDeviceSync(inside: boolean, projectId?: string) {
       active = undefined
       release()
       window.setTimeout(() => {
-        if (mounted) void syncNow()
+        void Promise.resolve(inFlight).then(() => {
+          if (mounted) void syncNow()
+        })
       }, 0)
     }
   }, [inside, projectId])
