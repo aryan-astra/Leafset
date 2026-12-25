@@ -106,6 +106,9 @@ async function device(width) {
 }
 try {
   const a = await device(1366)
+  await a.p.evaluate(() => {
+    localStorage.leafsetTheme = 'hanami'
+  })
   await a.click('Import')
   const chooser = a.p.waitForEvent('filechooser')
   await a.click('Overleaf, Prism or Leafset ZIP')
@@ -160,6 +163,7 @@ try {
     }
   })
   assert.equal(state.size, '13')
+  assert.equal(await b.p.locator('html').getAttribute('data-theme'), 'hanami')
   assert.equal(state.count, 1)
   assert.match(state.body, /Example/)
   await b.click('Pause sync')

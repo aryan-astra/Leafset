@@ -26,8 +26,17 @@ export const libraryName = profile
 export const scope = profile ? ':' + profile.provider + ':' + profile.account : ''
 export function switchLibrary(next?: LibraryProfile) {
   if (demo) return
-  if (next) localStorage.setItem(profileKey, JSON.stringify(next))
-  else localStorage.removeItem(profileKey)
+  if (next) {
+    // Seed only appearance on first use. An existing drive's preferences take
+    // precedence on the first successful pull.
+    const suffix = ':' + next.provider + ':' + next.account
+    for (const key of ['leafsetTheme', 'fontSize', 'projectLayout']) {
+      const value = localStorage.getItem(key)
+      if (value !== null && localStorage.getItem(key + suffix) === null)
+        localStorage.setItem(key + suffix, value)
+    }
+    localStorage.setItem(profileKey, JSON.stringify(next))
+  } else localStorage.removeItem(profileKey)
   sessionStorage.inside = 'yes'
   sessionStorage.openStorage = '1'
   location.reload()
