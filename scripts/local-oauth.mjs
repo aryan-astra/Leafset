@@ -69,7 +69,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   for (const [name, prefix, callback] of [
     ['Google Drive', 'GOOGLE', '/api/storage/google/callback'],
     ['Dropbox', 'DROPBOX', '/api/storage/dropbox/callback'],
-    ['OneDrive', 'ONEDRIVE', '/api/storage/onedrive/callback'],
     ['Claude', 'CLAUDE', '/api/auth/claude/callback'],
   ]) {
     const ready =

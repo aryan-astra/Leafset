@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { storageAuth } from '../scripts/storage-auth.mjs'
 
 const origin = 'https://leafset.example'
-for (const provider of ['google', 'dropbox', 'onedrive']) {
+for (const provider of ['google', 'dropbox']) {
   test(provider + ' consent binds account, callback, browser and refresh grant', async (t) => {
     const id = provider.toUpperCase()
     const config = {
@@ -52,7 +52,6 @@ for (const provider of ['google', 'dropbox', 'onedrive']) {
       return Response.json({
         user: { permissionId: 'fake-person' },
         account_id: 'fake-person',
-        parentReference: { driveId: 'fake-person' },
       })
     })
     assert.deepEqual((await (await call('config')).json()).providers, [provider])
@@ -62,7 +61,7 @@ for (const provider of ['google', 'dropbox', 'onedrive']) {
     const query = new URL(start.url).searchParams
     assert.equal(query.get('state'), start.state)
     assert.equal(query.get('code_challenge_method'), 'S256')
-    assert.match(query.get('scope'), /drive\.file|AppFolder|files\.content\.write/)
+    assert.match(query.get('scope'), /drive\.file|files\.content\.write/)
     assert.ok(!start.url.includes('private-server-secret'))
     assert.match(await (await call('callback?state=x&code=no')).text(), /incomplete/)
     const land = 'callback?state=' + start.state + '&code=synthetic-code'

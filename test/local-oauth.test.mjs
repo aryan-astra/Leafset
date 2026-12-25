@@ -34,11 +34,8 @@ test('local client registration is origin-specific, stays private and survives r
   assert.equal((await config()).LEAFSET_STORAGE_KEY, key)
   assert.equal((await config('http://127.0.0.1:4199')).GOOGLE_CLIENT_ID, undefined)
   assert.deepEqual(await config('https://example.test'), {})
-  await writeFile(
-    new URL('oauth.env', dir),
-    'DROPBOX_CLIENT_ID=test\nDROPBOX_CLIENT_SECRET=synthetic\nONEDRIVE_CLIENT_ID=test\nONEDRIVE_CLIENT_SECRET=synthetic\n',
-  )
-  assert.deepEqual(await providers(), ['google', 'dropbox', 'onedrive'])
+  await writeFile(new URL('oauth.env', dir), 'DROPBOX_CLIENT_ID=test\nDROPBOX_CLIENT_SECRET=synthetic\n')
+  assert.deepEqual(await providers(), ['google', 'dropbox'])
   await writeFile(file, 'broken')
-  assert.deepEqual(await providers(), ['dropbox', 'onedrive'])
+  assert.deepEqual(await providers(), ['dropbox'])
 })

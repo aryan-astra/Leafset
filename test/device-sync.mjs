@@ -23,31 +23,18 @@ const services = {
     'www.dropbox.com',
     'account_info.read files.metadata.read files.content.read files.content.write',
   ],
-  onedrive: [
-    'OneDrive',
-    'login.microsoftonline.com',
-    'offline_access https://graph.microsoft.com/Files.ReadWrite.AppFolder',
-  ],
 }
 let provider, created, consents
 const token = randomBytes(12).toString('hex')
 const errors = [],
   files = new Map()
 globalThis.fetch = async (url) => {
-  if (
-    [
-      'https://api.dropboxapi.com/oauth2/token',
-      'https://oauth2.googleapis.com/token',
-      'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    ].includes(url)
-  )
+  if (['https://api.dropboxapi.com/oauth2/token', 'https://oauth2.googleapis.com/token'].includes(url))
     return Response.json({ access_token: token, refresh_token: token + '-rt', expires_in: 3600 })
   if (url === 'https://api.dropboxapi.com/2/users/get_current_account')
     return Response.json({ account_id: 'synthetic-account' })
   if (url === 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)')
     return Response.json({ user: { permissionId: 'test-account' } })
-  if (url.startsWith('https://graph.microsoft.com/v1.0/me/drive/special/approot?'))
-    return Response.json({ parentReference: { driveId: 'test-account' } })
   throw Error('Unexpected server destination')
 }
 const { server } = await import('../server.mjs')
@@ -115,34 +102,6 @@ async function device(width) {
       }
       if (url.searchParams.get('alt') === 'media')
         return r.fulfill({ headers, body: files.get(decodeURIComponent(url.pathname.split('/').pop())) })
-    }
-    if (url.host === 'graph.microsoft.com' || url.host === 'synthetic.1drv.com') {
-      const headers = { 'access-control-allow-origin': host }
-      if (url.host === 'synthetic.1drv.com') {
-        assert.equal(req.headers().authorization, undefined)
-        return r.fulfill({ headers, body: files.get(url.pathname.slice(1)) })
-      }
-      assert.equal(req.headers().authorization, 'Bearer ' + token)
-      if (url.pathname.endsWith('/special/approot'))
-        return r.fulfill({ headers, json: { id: 'private', folder: {} } })
-      if (url.pathname.endsWith('/items/private/children'))
-        return r.fulfill({
-          headers,
-          json: {
-            value: [...files].map(([name, data]) => ({ name, id: name, file: {}, size: data.length })),
-          },
-        })
-      if (req.method() === 'PUT') {
-        const name = url.pathname.split('private:/')[1].split(':/content')[0]
-        files.set(name, req.postDataBuffer())
-        return r.fulfill({ headers, json: { id: name } })
-      }
-      return r.fulfill({
-        headers,
-        json: {
-          '@microsoft.graph.downloadUrl': 'https://synthetic.1drv.com/' + url.pathname.split('/').pop(),
-        },
-      })
     }
     if (url.host === 'api.dropboxapi.com' || url.host === 'content.dropboxapi.com') {
       const headers = { 'access-control-allow-origin': host }

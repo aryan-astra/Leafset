@@ -14,12 +14,6 @@ const providers = {
     scope: 'account_info.read files.metadata.read files.content.read files.content.write',
     extra: { token_access_type: 'offline' },
   },
-  onedrive: {
-    authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-    token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    scope: 'offline_access https://graph.microsoft.com/Files.ReadWrite.AppFolder',
-    extra: { prompt: 'select_account' },
-  },
 }
 const utf8 = new TextEncoder()
 const base64 = (bytes) =>
@@ -48,8 +42,6 @@ async function identify(id, token) {
   const url = {
     google: 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)',
     dropbox: 'https://api.dropboxapi.com/2/users/get_current_account',
-    onedrive:
-      'https://graph.microsoft.com/v1.0/me/drive/special/approot?$select=id,parentReference,folder',
   }[id]
   const response = await fetch(url, {
     method: id === 'dropbox' ? 'POST' : 'GET',
@@ -59,12 +51,7 @@ async function identify(id, token) {
   })
   if (!response.ok) throw Error('account')
   const profile = await response.json()
-  const stable =
-    id === 'google'
-      ? profile.user?.permissionId
-      : id === 'dropbox'
-        ? profile.account_id
-        : profile.parentReference?.driveId
+  const stable = id === 'google' ? profile.user?.permissionId : profile.account_id
   if (typeof stable !== 'string' || !stable) throw Error('account')
   return hash('leafset/storage/1/' + id + '/' + stable)
 }
@@ -74,7 +61,7 @@ export async function storageAuth(request, env) {
   const identity = url.pathname.match(/^\/api\/auth\/(claude)\/(start|callback|session|disconnect)$/)
   const path =
     identity ||
-    url.pathname.match(/^\/api\/storage\/(google|dropbox|onedrive)\/(start|callback|access|disconnect)$/)
+    url.pathname.match(/^\/api\/storage\/(google|dropbox)\/(start|callback|access|disconnect)$/)
   const headers = new Headers({
     'cache-control': 'no-store',
     'referrer-policy': 'no-referrer',
