@@ -4,7 +4,7 @@ The welcome page uses the Leafset wordmark without an emblem. Draw the star fiel
 
 Remember only the last completed entry method (local, ChatGPT or Claude) in the browser. Cancelling setup leaves the previous badge in place. The badge indicates a previous choice, independent of the current connection state.
 
-Keep **Support me** and the GitHub link at the top right of Welcome. Use the pixel planet from [Little Orbit, study 06](Leafset-Donate.html) and the same planet alone beside the account. Animate the ring on hover and focus. Pause in hidden tabs and respect reduced motion. [Studies 07–12](Leafset-Orbits.html) are interactive previews in both sizes.
+Keep **Support me** and the GitHub link at the top right of Welcome. Use the rose and gold pixel planet from [Bit by Bit, study 08](Leafset-Orbits.html) and the same planet alone beside the account. On hover or keyboard focus the pixels drift apart and return. Pause in hidden tabs and respect reduced motion.
 
 Read the public repository star count through the local server, using the configured GitHub origin or the GitHub URL supplied through `VITE_LEAFSET_REPOSITORY`. The default is [aryan-astra/Leafset](https://github.com/aryan-astra/Leafset). Keep the last available count during outages. Use a dash if the count is unknown. Privacy and Terms have dedicated routes at `/privacy` and `/terms`.
 
