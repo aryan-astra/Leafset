@@ -33,6 +33,7 @@ Start from a blank document, a multi-file research paper or a single-column resu
 
 - **Write and build.** Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to build with pdfLaTeX, XeLaTeX or LuaLaTeX. Double-click the PDF to jump to the corresponding source line with SyncTeX. A failed build keeps the last successful preview on screen.
 - **Bring your files.** Import a source ZIP, a folder, individual files or a PDF for reference. Export the source ZIP and the finished PDF separately.
+- **Work across languages.** [Connect your Sarvam key](docs/integrations.md#sarvam-and-voice) for dictation, read-aloud, translation and text extraction from scans. Keep your preferred writing model or use Sarvam for chat and edits too.
 - **Manage references.** Search your bibliography and insert citations. Search Crossref and arXiv from the editor, review the BibTeX and add it to your project.
 - **Work together.** Exchange invitation and reply codes privately with a trusted editor. Each participant can change files, comment on a passage and keep a local copy. Some networks need a TURN relay that you supply.
 - **Review edits.** Press <kbd>Ctrl</kbd> + <kbd>S</kbd> to save a checkpoint before a revision. Inspect the context you share with a model and review its suggested changes. Leafset runs a separate build to check source edits.

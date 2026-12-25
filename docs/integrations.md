@@ -21,11 +21,25 @@ The on-device option checks for an already installed [Chrome language model](htt
 
 A copy route prepares a prompt for manual use in a provider's own app. Review the content before copying. The provider links carry no project or prompt data. Paste an answer or JSON suggestions back into Leafset. Suggestions must match unique, non-overlapping source passages and pass local validation. External and on-device edits always pause for review. Image handoffs contain only the typed description. Import the result as a file. Nothing silently switches to another account, paid key or external service.
 
+## Sarvam and voice
+
+Choose **Settings → AI connections → Sarvam** or open the microphone in the composer. If prompted in the web edition, pair the local companion first. Create a dedicated key in your [Sarvam workspace](https://indus.sarvam.ai/key-management), paste it into the password field and select **Add key**. Never paste it into chat. The key uses the existing in-memory connection lifecycle. Your Sarvam workspace pays for the service.
+
+The public [model list](https://api.sarvam.ai/v2/models) cannot verify credentials. Add key and Check connection make an authenticated [capabilities request](https://docs.sarvam.ai/api-reference/doc-ai/capabilities) without submitting any content. This requires access to that endpoint. Model refresh lists standard chat models with their reported reasoning levels, context window and image support. Individual features can still be restricted by your workspace. No token balance or personal profile is inferred from the key.
+
+Leave **Keep current routing** selected to use speech or images alongside your existing writing provider. To use Sarvam for writing, choose a model and an available reasoning level, then select questions, edits or both under **Use for**. Model controls are also available beside Send.
+
+- **Dictate** records a local clip of up to 28 seconds. Choose Dictate for polished text or Saaras v4 for a verbatim transcript. Play or discard the clip before selecting **Transcribe with Sarvam**. Check names, numbers and equations before adding the result to your draft. Closing the dialog stops capture. No application-wide listening is enabled.
+- **Read aloud** uses Bulbul v4 Flash. **Translate** uses Sarvam Translate. Select text in the source editor first or paste a passage. With no selection, the field starts with your draft. Both accept up to 2,000 characters per request in Leafset. Review the passage and language before submitting. Translated text can be edited and added to the message without replacing the source.
+- A transcript or translation added to a message is editable. Sending the message shares it with the provider selected for that task. Audio, translation and document requests have separate billing units and are excluded from chat token totals. Check [pricing](https://docs.sarvam.ai/api/getting-started/pricing) and [retention settings](https://docs.sarvam.ai/api/platform/data-retention) before sharing sensitive work.
+
 ## Whiteboard to LaTeX
 
 Choose the scan icon beside the file picker. Select a PNG, JPEG or WebP up to 12 MB. Try **Trace drawing** for a shape or **Transcribe locally** for equations if the browser has an installed vision model. The bundled ChatGPT plan connector validates each input message as text.
 
-With an eligible personal API connection, open **Use a connected image model**, check the model and click **Send photo**. This sends a JPEG rendered from the selected image, resized to at most 1,600 pixels on its longest side. It excludes the filename, project, chat and original metadata. The selected provider may charge for this request. If a model does not advertise its input types, check that it supports images. No other provider is tried automatically. Check the resulting LaTeX before selecting **Insert at cursor**.
+If a PDF is open, select a page and click **Preview page** to render it locally. Choose **Use a connected image model** to ask about a diagram or leave the question blank for LaTeX. **Send photo** shares the optional question and a JPEG of the displayed image, up to 1,600 pixels on its longest side. It excludes the filename, other pages, project, chat and original metadata. Check the image, model and provider before sending. No other provider is tried automatically.
+
+Sarvam lists image models separately from your writing choice. **Read scanned text with Sarvam Vision** uses [Document AI](https://docs.sarvam.ai/doc-ai/parse/response-format) to extract a single page. The service may retain the image and results. Closing the dialog stops local polling and cannot retract an upload. Review the text before adding it to a draft or inserting it into a source file.
 
 Supported API formats include [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision), [Claude vision](https://platform.claude.com/docs/en/build-with-claude/vision) and [Gemini image understanding](https://ai.google.dev/gemini-api/docs/image-understanding). API credentials are separate from plan sign-in.
 
@@ -49,7 +63,7 @@ The server holds API credentials in memory. Key connections expire after an hour
 
 - Create a personal key in [Claude Console](https://platform.claude.com/settings/keys) or [Google AI Studio](https://aistudio.google.com/apikey). Connect it to the corresponding provider. [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-claude.md) runs Claude Code and uses its own sign-in flow. Leafset uses the Claude API directly. It does not collect Claude login tokens or forward subscription credentials. See [Anthropic’s authentication guidance](https://code.claude.com/docs/en/legal-and-compliance).
 - [OpenRouter authorization](https://openrouter.ai/docs/guides/overview/auth/oauth) creates an account-controlled key. Select **Connect OpenRouter**, then follow the authorization link. Manage spending and revoke the key on OpenRouter.
-- The preset APIs include OpenAI, Anthropic, Gemini, Perplexity Sonar, OpenRouter, Groq, DeepSeek, Mistral and xAI. For another OpenAI-compatible service, set the server environment variable `LEAFSET_COMPATIBLE_URL` to its trusted HTTPS API base before starting the server and choose **Custom**. Include the version path if required. The service needs bearer authorization, `GET /models` and `POST /chat/completions`. Never put a key in the URL.
+- The preset APIs include OpenAI, Anthropic, Gemini, Sarvam, Perplexity Sonar, OpenRouter, Groq, DeepSeek, Mistral and xAI. For another OpenAI-compatible service, set the server environment variable `LEAFSET_COMPATIBLE_URL` to its trusted HTTPS API base before starting the server and choose **Custom**. Include the version path if required. The service needs bearer authorization, `GET /models` and `POST /chat/completions`. Never put a key in the URL.
 
 ## Choosing a model
 
