@@ -61,6 +61,7 @@ try {
   const links = new Map()
   const failures = []
   let asks = 0
+  let photos = 0
   let restoreUnavailable = false
   local.on('pageerror', (error) => failures.push(error.message))
   await local.route('**/*', (route) => {
@@ -98,6 +99,15 @@ try {
       links.delete(body.credential)
       return respond({})
     }
+    if (url.pathname === '/api/transcribe') {
+      photos++
+      assert.equal(links.get(body.credential)?.provider, 'Claude')
+      assert.equal(body.model, 'test-claude')
+      assert.equal(body.confirm, true)
+      assert.match(body.jpeg, /^\/9j\//)
+      assert.deepEqual(Object.keys(body).sort(), ['confirm', 'credential', 'jpeg', 'model'])
+      return respond({ text: 'x = y', usage: { input: 18, output: 3 } })
+    }
     if (url.pathname === '/api/ask') {
       assert.equal(links.get(body.credential)?.provider, 'Ollama')
       assert.equal(body.model, 'local-text:latest')
@@ -131,6 +141,23 @@ try {
   await press('Research paper')
   await press('Create project')
   await local.locator('.cm-content').waitFor()
+  await press('Whiteboard to LaTeX')
+  const png = await local.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await local
+    .getByLabel('Whiteboard photo')
+    .setInputFiles({ name: 'example.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await local.getByText('Use a connected image model').click()
+  assert.equal(photos, 0)
+  await press('Send photo to Claude')
+  await local.waitForFunction(() => document.querySelector('dialog textarea')?.value === 'x = y')
+  assert.equal(photos, 1)
+  assert.ok(!(await local.locator('.cm-content').innerText()).includes('x = y'))
+  await press('Close')
+  assert.ok(
+    !(await local.evaluate(() =>
+      JSON.stringify([localStorage, sessionStorage]).includes('example.png'),
+    )),
+  )
   await press('Settings')
   await settings().click()
   await provider.selectOption('Ollama')

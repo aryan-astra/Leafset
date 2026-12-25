@@ -146,7 +146,7 @@ export function Policies({ privacy }: { privacy: boolean }) {
       </nav>
       <article>
         <h1>{title}</h1>
-        <small>Updated 24 December 2026</small>
+        <small>Updated 25 December 2026</small>
         {privacy ? (
           <>
             <p>
@@ -209,6 +209,12 @@ export function Policies({ privacy }: { privacy: boolean }) {
               conversation with the selected provider. Use Preview request to inspect the context first.
               Check your provider’s retention and usage policies. In the web edition, you can also copy
               the prompt and share it yourself.
+            </p>
+            <p>
+              Your last welcome option is saved in this browser. When you connect ChatGPT, Leafset
+              displays the name and email your session provides. In Whiteboard to LaTeX, choosing Send
+              photo shares a resized copy with the selected API provider. Local transcription and tracing
+              stay on this device.
             </p>
             <p>
               You can pair a web tab with Leafset on this computer. Approve each type of access in the

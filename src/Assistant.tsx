@@ -785,6 +785,8 @@ export function Assistant({
             </svg>
           </button>
           <InputTools
+            links={account.links}
+            reportUsage={chat.reportUsage}
             key={chat.current.id}
             view={view}
             insert={insert}

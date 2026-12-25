@@ -1,6 +1,11 @@
 import { createPortal } from 'react-dom'
 import { useState, useRef, useEffect } from 'react'
 import { ScanText } from 'lucide-react'
+import { api } from './changes'
+import { connectionLabel, linkModelName, type Link } from './routing'
+import { refreshConnectionStatus } from './Connections'
+import { demo } from './mode'
+import type { Threads } from './Threads'
 import { Modal } from './Library'
 import type { EditorView } from '@codemirror/view'
 
@@ -52,12 +57,31 @@ function trace(image: HTMLImageElement) {
     '\\endgroup',
   ].join('\n')
 }
+// Flatten only the displayed pixels. Never send filenames, EXIF, chat or source.
+async function photoPixels(img: HTMLImageElement) {
+  await img.decode()
+  const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  const jpeg = canvas.toDataURL('image/jpeg', 0.86).split(',')[1]
+  if (!jpeg || jpeg.length > 2_800_000) throw Error('Crop the image and try again.')
+  return jpeg
+}
 export function InputTools({
+  links,
+  reportUsage,
   view,
   notify,
   insert,
   disabled,
 }: {
+  links: Link[]
+  reportUsage: Threads['reportUsage']
   view: React.RefObject<EditorView | null>
   notify: (s: string) => void
   insert: (s: string) => void
@@ -69,6 +93,17 @@ export function InputTools({
     [text, write] = useState(''),
     [error, fail] = useState('')
   const [busy, wait] = useState(false)
+  const [provider, chooseProvider] = useState('')
+  const choices = demo
+    ? []
+    : links.filter(
+        (l) =>
+          ['OpenAI', 'Gemini', 'Claude'].includes(l.provider) &&
+          l.model &&
+          connectionLabel(l) === 'Connected' &&
+          l.modelMetadata?.[l.model]?.imageInput !== false,
+      )
+  const selected = choices.find((l) => l.provider === provider) ?? (!provider ? choices[0] : undefined)
   const picture = useRef<HTMLImageElement>(null)
   const job = useRef<AbortController | null>(null)
   useEffect(
@@ -86,6 +121,38 @@ export function InputTools({
     preview(link)
     return () => URL.revokeObjectURL(link)
   }, [image])
+  async function transcribe(link: Link) {
+    if (!picture.current || busy) return
+    const controller = new AbortController()
+    job.current = controller
+    wait(true)
+    fail('')
+    try {
+      const jpeg = await photoPixels(picture.current)
+      controller.signal.throwIfAborted()
+      const { text, usage } = await api(
+        'transcribe',
+        { credential: link.credential, model: link.model, effort: link.effort, jpeg, confirm: true },
+        controller.signal,
+      )
+      controller.signal.throwIfAborted()
+      reportUsage(link.provider + ' · ' + linkModelName(link), usage)
+      if (typeof text !== 'string' || !text.trim() || text.length > 30000)
+        throw Error('No usable transcription. Try cropping to one equation.')
+      write(
+        text
+          .trim()
+          .replace(/^```(?:latex|tex)?\s*/i, '')
+          .replace(/```$/, '')
+          .trim(),
+      )
+    } catch (e) {
+      if (!controller.signal.aborted) fail((e as Error).message)
+    } finally {
+      if (!controller.signal.aborted) wait(false)
+      refreshConnectionStatus()
+    }
+  }
   async function convert() {
     if (!image) return
     const controller = new AbortController()
@@ -137,6 +204,7 @@ export function InputTools({
   }
   function close() {
     job.current?.abort()
+    chooseProvider('')
     wait(false)
     setImage(undefined)
     fail('')
@@ -156,7 +224,7 @@ export function InputTools({
       {open &&
         createPortal(
           <Modal title="Whiteboard to LaTeX" close={close}>
-            <p>Choose a photo of a formula or drawing. Processing stays on this device.</p>
+            <p>Choose a formula or diagram. Tracing and local transcription run on this device.</p>
             <input
               aria-label="Whiteboard photo"
               type="file"
@@ -202,10 +270,51 @@ export function InputTools({
                     Trace drawing
                   </button>
                 </div>
-                <small>
-                  Transcription needs an installed browser vision model. Tracing converts dark ink to
-                  LaTeX shapes.
-                </small>
+                <small>Local transcription needs a browser vision model.</small>
+                {choices.length > 0 ? (
+                  <details>
+                    <summary>Use a connected image model</summary>
+                    <div className="connectStack">
+                      <label>
+                        Image model
+                        <select
+                          value={selected?.provider ?? ''}
+                          disabled={busy}
+                          onChange={(e) => chooseProvider(e.target.value)}
+                        >
+                          {!selected && (
+                            <option disabled value="">
+                              Choose a provider
+                            </option>
+                          )}
+                          {choices.map((l) => (
+                            <option key={l.provider} value={l.provider}>
+                              {l.provider} · {linkModelName(l)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <small>
+                        Only the resized photo is shared. The selected model must support images. API
+                        rates apply.
+                      </small>
+                      <button
+                        className="outline"
+                        disabled={!selected || busy}
+                        onClick={() => selected && void transcribe(selected)}
+                      >
+                        {selected ? 'Send photo to ' + selected.provider : 'Choose a provider'}
+                      </button>
+                    </div>
+                  </details>
+                ) : (
+                  !demo && (
+                    <small>
+                      For online transcription, connect a vision model with an OpenAI, Claude or Gemini
+                      API key. The ChatGPT plan connector accepts text only.
+                    </small>
+                  )
+                )}
               </>
             )}
             {error && <p role="alert">{error}</p>}
@@ -215,6 +324,7 @@ export function InputTools({
                   Review LaTeX
                   <textarea
                     placeholder="Transcribe, trace or enter LaTeX…"
+                    disabled={busy}
                     rows={text ? 7 : 3}
                     value={text}
                     onChange={(e) => write(e.target.value)}
