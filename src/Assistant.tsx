@@ -794,8 +794,10 @@ export function Assistant({
             key={chat.current.id}
             view={view}
             insert={insert}
-            notify={reply}
-            disabled={!!proposal || !!working}
+            pdf={pdf}
+            canAppend={15000 - question.length - (question ? 1 : 0)}
+            append={(text) => ask(question ? question + ' ' + text : text)}
+            disabled={!!proposal || !!working || !!pending}
           />
           {chatting ? (
             <select

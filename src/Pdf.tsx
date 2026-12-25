@@ -261,6 +261,37 @@ export default function Pdf({
   )
 }
 /** Material for a read-only question. No page pixels or PDF bytes leave the browser. */
+// Render just the requested page locally. No source bytes or PDF metadata cross the API boundary.
+export async function pagePhoto(bytes: Uint8Array, n: number, signal: AbortSignal) {
+  const task = getDocument({ data: bytes.slice(), enableXfa: false, maxImageSize: 30000000 })
+  const cancel = () => void task.destroy()
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    const doc = await task.promise
+    if (!Number.isInteger(n) || n < 1 || n > doc.numPages)
+      throw Error('Choose a page from 1 to ' + doc.numPages + '.')
+    const page = await doc.getPage(n)
+    const size = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: 1600 / Math.max(size.width, size.height) })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.ceil(viewport.width)
+    canvas.height = Math.ceil(viewport.height)
+    await page.render({ canvas, viewport }).promise
+    signal.throwIfAborted()
+    return await new Promise<File>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) =>
+          blob
+            ? resolve(new File([blob], 'page.png', { type: 'image/png' }))
+            : reject(Error('Cannot render this page.')),
+        'image/png',
+      ),
+    )
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    if (!signal.aborted) await task.destroy()
+  }
+}
 export async function readPdf(bytes: Uint8Array) {
   const task = getDocument({ data: bytes.slice(), enableXfa: false, maxImageSize: 30000000 })
   try {

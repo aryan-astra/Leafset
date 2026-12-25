@@ -1387,6 +1387,22 @@ kbd {
 dialog[aria-label='Whiteboard to LaTeX'] .row {
   flex-wrap: wrap;
 }
+dialog[aria-label='Whiteboard to LaTeX'] .photoPage label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.photoPage input[type='number'] {
+  width: 74px;
+  padding: 7px;
+}
+dialog[aria-label='Whiteboard to LaTeX'] summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+dialog[aria-label='Whiteboard to LaTeX'] details[open] summary {
+  margin-bottom: 8px;
+}
 dialog[aria-label='Whiteboard to LaTeX'] textarea {
   font: 12px/1.6 var(--mono);
 }

@@ -7,6 +7,7 @@ import { refreshConnectionStatus } from './Connections'
 import { demo } from './mode'
 import type { Threads } from './Threads'
 import { Modal } from './Library'
+import { LanguageOptions } from './VoiceTools'
 import type { EditorView } from '@codemirror/view'
 
 type Vision = {
@@ -77,7 +78,9 @@ export function InputTools({
   connect,
   reportUsage,
   view,
-  notify,
+  pdf,
+  append,
+  canAppend,
   insert,
   disabled,
 }: {
@@ -85,7 +88,9 @@ export function InputTools({
   connect: (provider?: string) => void
   reportUsage: Threads['reportUsage']
   view: React.RefObject<EditorView | null>
-  notify: (s: string) => void
+  pdf?: Uint8Array
+  append: (text: string) => void
+  canAppend: number
   insert: (s: string) => void
   disabled: boolean
 }) {
@@ -96,6 +101,11 @@ export function InputTools({
     [error, fail] = useState('')
   const [busy, wait] = useState(false)
   const [provider, chooseProvider] = useState('')
+  const [question, ask] = useState('')
+  const [language, chooseLanguage] = useState('en-IN')
+  const [pageNumber, page] = useState('1')
+  const sarvam =
+    !demo && links.find((l) => l.provider === 'Sarvam' && connectionLabel(l) === 'Connected')
   const choices = demo
     ? []
     : links.flatMap((l) => {
@@ -136,7 +146,25 @@ export function InputTools({
     preview(link)
     return () => URL.revokeObjectURL(link)
   }, [image])
-  async function transcribe(link: Link) {
+  async function loadPage() {
+    if (!pdf || busy) return
+    const controller = (job.current = new AbortController())
+    wait(true)
+    setImage(undefined)
+    fail('')
+    write('')
+    try {
+      const { pagePhoto } = await import('./Pdf')
+      controller.signal.throwIfAborted()
+      const photo = await pagePhoto(pdf, Number(pageNumber), controller.signal)
+      if (!controller.signal.aborted) setImage(photo)
+    } catch (e) {
+      if (!controller.signal.aborted) fail((e as Error).message)
+    } finally {
+      if (!controller.signal.aborted) wait(false)
+    }
+  }
+  async function transcribe(link: Link, ocr = false) {
     if (!picture.current || busy) return
     const controller = new AbortController()
     job.current = controller
@@ -146,14 +174,21 @@ export function InputTools({
       const jpeg = await photoPixels(picture.current)
       controller.signal.throwIfAborted()
       const { text, usage } = await api(
-        'transcribe',
-        { credential: link.credential, model: link.model, effort: link.effort, jpeg, confirm: true },
+        ocr ? 'sarvam-tool' : 'transcribe',
+        {
+          credential: link.credential,
+          jpeg,
+          confirm: true,
+          ...(ocr
+            ? { tool: 'parse', language }
+            : { model: link.model, effort: link.effort, question: question.trim() }),
+        },
         controller.signal,
       )
       controller.signal.throwIfAborted()
-      reportUsage(link.provider + ' · ' + linkModelName(link), usage)
+      if (!ocr) reportUsage(link.provider + ' · ' + linkModelName(link), usage)
       if (typeof text !== 'string' || !text.trim() || text.length > 30000)
-        throw Error('No usable transcription. Try cropping to one equation.')
+        throw Error('No usable text returned. Try cropping the image.')
       write(
         text
           .trim()
@@ -220,6 +255,8 @@ export function InputTools({
   function close() {
     job.current?.abort()
     chooseProvider('')
+    ask('')
+    page('1')
     wait(false)
     setImage(undefined)
     fail('')
@@ -229,17 +266,35 @@ export function InputTools({
   return (
     <>
       <button
-        title="Whiteboard to LaTeX"
+        title="Images, PDF pages and whiteboard to LaTeX"
         aria-label="Whiteboard to LaTeX"
         disabled={disabled}
-        onClick={() => (view.current ? show(true) : notify('Open a source file first.'))}
+        onClick={() => show(true)}
       >
         <ScanText />
       </button>
       {open &&
         createPortal(
           <Modal title="Whiteboard to LaTeX" close={close}>
-            <p>Choose a formula or diagram. Tracing and local transcription run on this device.</p>
+            <p>Choose a formula, diagram or scan. Tracing and local transcription run on this device.</p>
+            {pdf && (
+              <div className="row photoPage">
+                <label>
+                  PDF page{' '}
+                  <input
+                    aria-label="PDF page to read"
+                    type="number"
+                    min="1"
+                    value={pageNumber}
+                    disabled={busy}
+                    onChange={(e) => page(e.target.value)}
+                  />
+                </label>
+                <button className="outline" disabled={busy || !pageNumber} onClick={loadPage}>
+                  Preview page
+                </button>
+              </div>
+            )}
             {!demo && !choices.length && (
               <div className="connectStack">
                 <small>
@@ -297,6 +352,35 @@ export function InputTools({
                   </button>
                 </div>
                 <small>Local transcription needs a browser vision model.</small>
+                {sarvam && (
+                  <details>
+                    <summary>Read scanned text with Sarvam Vision</summary>
+                    <div className="connectStack">
+                      <label>
+                        Document language
+                        <select
+                          disabled={busy}
+                          value={language}
+                          onChange={(e) => chooseLanguage(e.target.value)}
+                        >
+                          <option value="indic">Indic · mixed</option>
+                          <LanguageOptions />
+                        </select>
+                      </label>
+                      <small>
+                        Send only the page shown here. Sarvam may retain this image and the extracted
+                        text. Document API rates apply.
+                      </small>
+                      <button
+                        className="outline"
+                        disabled={busy}
+                        onClick={() => void transcribe(sarvam, true)}
+                      >
+                        Extract text with Sarvam
+                      </button>
+                    </div>
+                  </details>
+                )}
                 {choices.length > 0 && (
                   <details>
                     <summary>Use a connected image model</summary>
@@ -320,9 +404,18 @@ export function InputTools({
                           ))}
                         </select>
                       </label>
+                      <label>
+                        Question about the image (optional)
+                        <input
+                          value={question}
+                          maxLength={1200}
+                          placeholder="Leave blank to transcribe LaTeX"
+                          disabled={busy}
+                          onChange={(e) => ask(e.target.value)}
+                        />
+                      </label>
                       <small>
-                        Only the resized photo is shared. The selected model must support images. API
-                        rates apply.
+                        Only the resized image and your question are shared. API rates apply.
                       </small>
                       <button
                         className="outline"
@@ -336,11 +429,12 @@ export function InputTools({
                 )}
               </>
             )}
+            {busy && <small role="status">Reading the page…</small>}
             {error && <p role="alert">{error}</p>}
             {url && (
               <>
                 <label>
-                  Review LaTeX
+                  Review text or LaTeX
                   <textarea
                     placeholder="Transcribe, trace or enter LaTeX…"
                     disabled={busy}
@@ -349,16 +443,31 @@ export function InputTools({
                     onChange={(e) => write(e.target.value)}
                   />
                 </label>
-                <button
-                  className="primary"
-                  disabled={busy || !text.trim()}
-                  onClick={() => {
-                    insert(text)
-                    close()
-                  }}
-                >
-                  Insert at cursor
-                </button>
+                <div className="row">
+                  <button
+                    className="outline"
+                    disabled={busy || !text.trim() || text.length > canAppend}
+                    onClick={() => {
+                      append(text)
+                      close()
+                    }}
+                  >
+                    Add to message
+                  </button>
+                  {view.current && (
+                    <button
+                      className="primary"
+                      disabled={busy || !text.trim()}
+                      onClick={() => {
+                        insert(text)
+                        close()
+                      }}
+                    >
+                      Insert at cursor
+                    </button>
+                  )}
+                </div>
+                {text.length > canAppend && <small>Shorten the text to fit the message.</small>}
               </>
             )}
           </Modal>,
