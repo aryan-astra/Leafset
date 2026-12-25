@@ -92,6 +92,8 @@ function ComposerTool({
 }
 
 type Request = {
+  // A resize can switch between Chat and Source while the preview is open.
+  mode: string
   credential?: string
   effort?: string
   workspace?: boolean
@@ -262,6 +264,7 @@ export function Assistant({
     }
     if (task === 'Illustration') {
       confirm({
+        mode,
         image: true,
         route,
         model: '',
@@ -301,6 +304,7 @@ export function Assistant({
           : { text: '', partial: false }
         if (controller.signal.aborted) return
         dispatch({
+          mode,
           route,
           credential: link?.credential,
           effort,
@@ -363,6 +367,7 @@ export function Assistant({
       delete context.outline
     }
     dispatch({
+      mode,
       readOnly: !editing,
       proseOnly: editing && writingRequest(question) !== question,
       partial: target !== original,
@@ -490,6 +495,7 @@ export function Assistant({
     }
   }
   function send(j: Request, manual?: string) {
+    const { mode } = j
     confirm(undefined)
     if (j.readOnly) {
       chat.askQuestion(j.file, j.request, async (signal) => {
@@ -967,7 +973,7 @@ export function Assistant({
                 {job.display}
                 {job.effort && ' · ' + job.effort}
               </strong>
-              <span>{job.readOnly ? (job.workspace ? 'Document chat' : 'General chat') : mode}</span>
+              <span>{job.readOnly ? (job.workspace ? 'Document chat' : 'General chat') : job.mode}</span>
             </div>
             <div className="requestBody">
               <div className="requestText" tabIndex={0} role="region" aria-label="Request content">
@@ -1000,9 +1006,9 @@ export function Assistant({
                 <>
                   {job.route === 'Browser' || job.credential
                     ? 'Review suggested edits before applying them.'
-                    : mode === 'Autopilot'
+                    : job.mode === 'Autopilot'
                       ? 'Validated edits apply automatically. Sensitive changes pause for review.'
-                      : mode === 'Manual'
+                      : job.mode === 'Manual'
                         ? 'Approve each edit individually.'
                         : 'Review the batch and choose which edits to apply.'}
                   {job.route === 'Connected' &&
