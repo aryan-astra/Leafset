@@ -28,7 +28,7 @@ import { DeviceWindow } from './DeviceWindow'
 import chatgptIcon from './brand/chatgpt.svg'
 import { apps } from './routing'
 import { Sky } from './Sky'
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
@@ -171,29 +171,66 @@ function App() {
     )
   const [claudeEnabled, allowClaude] = useState(false)
   const [claude, displayClaude] = useState<ClaudeIdentity>()
+  const profileUpdates = useRef<BroadcastChannel | null>(null)
+  const profileVersion = useRef(0)
   const [authorizing, authorize] = useState<AbortController>()
   useEffect(() => {
     if (demo) return
     let live = true
     void connectionOptions()
-      .then(async (options) => {
-        if (!live || !options.claude) return
-        allowClaude(true)
-        const profile = await claudeSession()
-        if (live && profile) displayClaude(profile)
+      .then((options) => {
+        if (live) allowClaude(options.claude)
       })
       .catch(() => {})
     return () => {
       live = false
     }
   }, [])
+  useEffect(() => {
+    if (!claudeEnabled) return
+    const channel =
+      typeof BroadcastChannel === 'function' ? new BroadcastChannel('leafset-claude') : null
+    profileUpdates.current = channel
+    const refresh = () => {
+      const version = ++profileVersion.current
+      void claudeSession()
+        .then((profile) => {
+          if (version === profileVersion.current) displayClaude(profile)
+        })
+        .catch(() => {})
+    }
+    const resume = () => {
+      if (!document.hidden) refresh()
+    }
+    if (channel)
+      channel.onmessage = ({ data }) => {
+        // A tab can request a refresh, but only the server supplies the profile.
+        if (data === 'signed-out') {
+          ++profileVersion.current
+          displayClaude(undefined)
+        } else if (data === 'signed-in') refresh()
+      }
+    refresh()
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      ++profileVersion.current
+      document.removeEventListener('visibilitychange', resume)
+      channel?.close()
+      profileUpdates.current = null
+    }
+  }, [claudeEnabled])
+  function updateClaude(profile?: ClaudeIdentity) {
+    ++profileVersion.current
+    displayClaude(profile)
+    profileUpdates.current?.postMessage(profile ? 'signed-in' : 'signed-out')
+  }
   async function connectClaude() {
     if (authorizing) return
     const controller = new AbortController()
     authorize(controller)
     try {
       const profile = await signInClaude(controller.signal)
-      displayClaude(profile)
+      updateClaude(profile)
       if (screen === 'welcome') enter('Claude')
     } catch (e) {
       if (!controller.signal.aborted) fail((e as Error).message)
@@ -573,7 +610,7 @@ function App() {
                         onClick={async () => {
                           try {
                             await signOutClaude()
-                            displayClaude(undefined)
+                            updateClaude()
                           } catch (e) {
                             fail((e as Error).message)
                           }
