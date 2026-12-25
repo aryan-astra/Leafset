@@ -17,6 +17,7 @@ export function purposeFor(route: string, body: Body): Purpose {
     case 'ask':
     case 'edit':
       return Object.hasOwn(body, 'credential') && body.credential !== undefined ? 'models' : 'plan'
+    case 'transcribe':
     case 'add-key':
     case 'check-key':
     case 'restore-links':

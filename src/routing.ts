@@ -38,6 +38,7 @@ export type Link = {
   state?: 'restoring' | 'unavailable' | 'reconnect'
 }
 export type ModelMetadata = {
+  imageInput?: boolean
   displayName?: string
   contextWindow?: number
   inputLimit?: number

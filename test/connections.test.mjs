@@ -5,6 +5,46 @@ import { connection, callback } from '../scripts/connections.mjs'
 const host = '127.0.0.1:4173'
 const call = (route, data) =>
   connection(route, data, undefined, host, { instructions: 'review', input: 'draft' })
+test('Photo transcription requires an explicit key route and sends only the chosen image', async (t) => {
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/models'))
+      return Response.json({
+        data: [{ id: 'vision' }, { id: 'text', input_modalities: ['text'] }],
+        models: [{ name: 'models/vision', supportedGenerationMethods: ['generateContent'] }],
+      })
+    sent.push(JSON.parse(options.body))
+    return Response.json({
+      content: [{ type: 'text', text: 'a=b' }],
+      output: [{ type: 'message', content: [{ type: 'output_text', text: 'a=b' }] }],
+      candidates: [{ content: { parts: [{ text: 'a=b' }] } }],
+    })
+  })
+  const jpeg = Buffer.from([255, 216, 255, ...Array(24).fill(1), 255, 217]).toString('base64')
+  for (const provider of ['Claude', 'Gemini', 'OpenAI', 'Groq']) {
+    const { credential } = await call('add-key', { provider, key: randomUUID() })
+    const data = {
+      credential,
+      model: 'vision',
+      jpeg,
+      confirm: true,
+      target: 'private source',
+      context: { conversation: 'private conversation' },
+    }
+    assert.ok((await call('transcribe', { ...data, confirm: false })).error)
+    assert.ok((await call('transcribe', { ...data, jpeg: 'https://example.test' })).error)
+    if (provider !== 'Gemini') assert.ok((await call('transcribe', { ...data, model: 'text' })).error)
+    const result = await call('transcribe', data)
+    if (provider === 'Groq') assert.ok(result.error)
+    else assert.equal(result.text, 'a=b')
+  }
+  assert.equal(sent.length, 3)
+  assert.equal(sent[0].messages[0].content[0].source.data, jpeg)
+  assert.equal(sent[1].contents[0].parts[0].inlineData.data, jpeg)
+  assert.equal(sent[1].generationConfig, undefined)
+  assert.equal(sent[2].input[0].content[1].image_url, 'data:image/jpeg;base64,' + jpeg)
+  assert.doesNotMatch(JSON.stringify(sent), /private|draft/)
+})
 test('User keys stay scoped to their own provider and explicit request', async (t) => {
   const key = randomUUID()
   const calls = []

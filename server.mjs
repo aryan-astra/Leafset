@@ -89,6 +89,7 @@ async function api(route, data, signal) {
   if (route === 'literature') return literature(data, signal)
   if (
     [
+      'transcribe',
       'add-key',
       'check-key',
       'restore-links',
@@ -239,12 +240,16 @@ export const server = createServer(async (req, res) => {
     const abort = new AbortController()
     res.on('close', () => abort.abort())
     try {
+      const limit = ['/api/drive-save', '/api/cloud-save'].includes(url)
+        ? 68_000_000
+        : url === '/api/transcribe'
+          ? 2_810_000
+          : 480000
       let body = ''
       req.setEncoding('utf8')
       for await (const part of req) {
         body += part
-        if (body.length > (['/api/drive-save', '/api/cloud-save'].includes(url) ? 68_000_000 : 480000))
-          return deny()
+        if (body.length > limit) return deny()
       }
       return json(await api(url.slice(5), JSON.parse(body), abort.signal))
     } catch (err) {

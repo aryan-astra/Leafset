@@ -224,7 +224,10 @@ export async function catalog(link, signal) {
             m.name.replace(/^models\//, '')
           : m.id
       if (validModel(id) && (provider !== 'Ollama' || !/[:-]cloud(?:$|:)/i.test(id)))
-        models.set(id, modelMetadata(provider, m))
+        models.set(id, {
+          ...modelMetadata(provider, m),
+          ...(Array.isArray(inputs) && { imageInput: inputs.includes('image') }),
+        })
     }
     const cursor =
       provider === 'Gemini'
@@ -237,7 +240,7 @@ export async function catalog(link, signal) {
   if (isLocal(provider) && models.size > 0) await enrichLocalCatalog(link, models, signal)
   return { models: [...models.keys()].sort(), modelMetadata: Object.fromEntries(models) }
 }
-export async function complete(link, model, system, input, signal, effort, workspace = false) {
+export async function complete(link, model, system, input, signal, effort, workspace = false, jpeg) {
   check(validModel(model), 'Choose a model in AI connections.')
   const { provider } = link
   const metadata = link.discovery.modelMetadata
@@ -264,6 +267,11 @@ export async function complete(link, model, system, input, signal, effort, works
     body.response_format = workspace ? workspaceFormat : reviewFormat
   } else if (provider === 'Claude') {
     path = '/messages'
+    if (jpeg)
+      user.content = [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } },
+        { type: 'text', text: input },
+      ]
     body = { model, system, messages: [user], max_tokens: 4096 }
     extract = (r) =>
       r?.content
@@ -272,10 +280,12 @@ export async function complete(link, model, system, input, signal, effort, works
         .join('')
   } else if (provider === 'Gemini') {
     path = '/models/' + encodeURIComponent(model) + ':generateContent'
+    const parts = [{ text: input }]
+    if (jpeg) parts.unshift({ inlineData: { mimeType: 'image/jpeg', data: jpeg } })
     body = {
       system_instruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: input }] }],
-      generationConfig: { responseMimeType: 'application/json' },
+      contents: [{ role: 'user', parts }],
+      ...(!jpeg && { generationConfig: { responseMimeType: 'application/json' } }),
     }
     extract = (r) =>
       r?.candidates?.[0]?.content?.parts
@@ -285,6 +295,16 @@ export async function complete(link, model, system, input, signal, effort, works
   } else if (provider === 'OpenAI' || (provider === 'Perplexity' && !sonar)) {
     path = provider === 'OpenAI' ? '/responses' : '/v1/responses'
     body = { model, instructions: system, input, store: false }
+    if (jpeg)
+      body.input = [
+        {
+          role: 'user',
+          content: [
+            { type: 'input_text', text: input },
+            { type: 'input_image', image_url: 'data:image/jpeg;base64,' + jpeg },
+          ],
+        },
+      ]
     extract = (r) =>
       r?.output
         ?.filter((m) => m.type === 'message')
