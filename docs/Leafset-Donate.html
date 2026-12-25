@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Donate · Leafset studies</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0c0c0d;
+      color: #f1efeb;
+      font:
+        14px/1.45 Inter,
+        system-ui,
+        sans-serif;
+      margin: 0;
+      color-scheme: dark;
+    }
+    main {
+      overflow-x: clip;
+      margin: auto;
+      width: min(820px, 94%);
+      padding: clamp(22px, 6vh, 76px) 16px 28px;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    header {
+      margin-bottom: 26px;
+    }
+    strong {
+      font:
+        700 28px Georgia,
+        serif;
+      letter-spacing: -1.4px;
+    }
+    header small {
+      font: 12px system-ui;
+      color: #aaa6a0;
+      letter-spacing: 0.2px;
+      margin-left: 13px;
+    }
+    h1 {
+      letter-spacing: -1.9px;
+      font:
+        normal clamp(36px, 6vw, 52px)/1.05 Georgia,
+        serif;
+      margin: 0;
+    }
+    p,
+    footer {
+      color: #aca9a6;
+      font-size: 13px;
+    }
+    p {
+      margin: 9px 0 26px;
+    }
+    button {
+      background: none;
+      color: inherit;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:focus-visible {
+      outline: 2px solid #eee;
+      outline-offset: 5px;
+    }
+    #all {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border: 1px solid #383838;
+      border-radius: 18px;
+      font-size: 12px;
+    }
+    #all:hover {
+      background: #222;
+    }
+    .line {
+      display: grid;
+      align-items: center;
+      grid-template-columns: minmax(0, 1.15fr) minmax(144px, 1fr) minmax(95px, 0.7fr);
+      min-height: clamp(78px, 10.6vh, 111px);
+      border-bottom: 1px solid #ffffff14;
+    }
+    .caption {
+      min-height: 30px;
+      color: #979699;
+      font:
+        11px/1.45 ui-monospace,
+        Consolas,
+        monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .caption span:not(:first-child),
+    .sample {
+      justify-self: center;
+    }
+    .name {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      text-align: left;
+      line-height: 1.4;
+      min-height: 44px;
+    }
+    .name b {
+      font: 12px/1 monospace;
+      color: #929197;
+      letter-spacing: 0.06em;
+    }
+    .name small {
+      display: block;
+      font-size: 12px;
+      color: #939396;
+      margin-top: 3px;
+    }
+    .sample {
+      width: 104px;
+      height: 38px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: 25px;
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: -0.18px;
+      color: var(--fg);
+      border-radius: 24px;
+      background: var(--bg);
+      box-shadow: inset 0 0 0 1px var(--rim);
+      transition:
+        transform 0.22s,
+        box-shadow 0.28s;
+    }
+    .sample i {
+      position: relative;
+      z-index: 1;
+      font-style: normal;
+      pointer-events: none;
+    }
+    .sample canvas {
+      position: absolute;
+      pointer-events: none;
+      left: -52px;
+      top: -44px;
+    }
+    .sample:before {
+      content: '';
+      position: absolute;
+      inset: -5px;
+    }
+    .sample.compact {
+      padding: 0;
+      width: 34px;
+      height: 34px;
+    }
+    .sample:hover,
+    .sample:focus-visible {
+      box-shadow:
+        inset 0 0 0 1px var(--rim),
+        0 0 22px var(--light);
+      transform: translateY(-1px);
+    }
+    .sample:active {
+      transform: scale(0.96);
+    }
+    footer {
+      padding-top: 18px;
+      font-size: 12px;
+    }
+    output {
+      color: #e7cda5;
+    }
+    @media (max-width: 570px) {
+      main {
+        padding-inline: 5px;
+      }
+      .line {
+        grid-template-columns: 1fr 120px 70px;
+        min-height: 88px;
+      }
+      .caption {
+        min-height: 30px;
+        font-size: 10px;
+      }
+      .name {
+        display: block;
+        font-size: 13px;
+      }
+      .name small,
+      header small {
+        display: none;
+      }
+      .name b {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+      }
+      footer {
+        font-size: 11px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sample {
+        transition: none;
+        transform: none !important;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div><strong>Leafset</strong><small>Interaction studies</small></div>
+      <button id="all">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="1.4"
+        >
+          <path d="M2 7a6 6 0 1 1 1 4M2 2v5h5" /></svg
+        >Replay all
+      </button>
+    </header>
+    <h1>Six ways to say thanks</h1>
+    <p>Hover, focus or tap a button to see it move. Choose a name to replay both sizes.</p>
+    <div class="line caption"><span>Study</span><span>Welcome</span><span>Sidebar</span></div>
+    <section></section>
+    <footer>
+      <span>Preview only · No payment links</span><output aria-live="polite">Original size</output>
+    </footer>
+  </main>
+  <script>
+    const studies = [
+      [
+        'Stardust',
+        'A heart scatters into pixels.',
+        '#2c171d',
+        '#ffbfae',
+        '#ff6b75',
+        '#fff2d5',
+        ['.rr..rr.', 'rhrrrrhr', 'rhrrrrrr', 'rrrrrrrr', '.rrrrrr.', '..drrd..', '...dd...'],
+      ],
+      [
+        'Moon garden',
+        'A meadow releases its petals.',
+        '#251c38',
+        '#e3c7ff',
+        '#ef90bd',
+        '#ffeabb',
+        [
+          '...rr.rr...',
+          '..rhrrhhr..',
+          '..rhhhhhrr.',
+          '.rrhhrhhhr.',
+          'rhhhhghhhhr',
+          'rrhrgggrhrr',
+          '..rhhrhhr..',
+          '.rhhhrhhhr.',
+          '.rrhr.rhrd.',
+          '..rr...rr..',
+        ],
+      ],
+      [
+        'First light',
+        'A tiny sun clears the ridge.',
+        '#36211c',
+        '#ffdeaa',
+        '#ff9c50',
+        '#fff6bd',
+        [
+          '....h....',
+          '..h.r.h..',
+          '...rrr...',
+          '..rhhhr..',
+          'hrrhghrrh',
+          '..rhhhr..',
+          '...rrr...',
+          '..h.r.h..',
+          '....h....',
+        ],
+      ],
+      [
+        'Flat white',
+        'Coffee steam curls into hearts.',
+        '#f2e4cd',
+        '#452818',
+        '#9b4e31',
+        '#d58a49',
+        [
+          'rrrrrrrr..',
+          'rhhhhhrrrr',
+          'rhgghhrr.r',
+          'rhhghhrr.r',
+          'rhhhhhrrrr',
+          '.rhhhhrr..',
+          '..rrrrr...',
+          '..........',
+          'rrrrrrrrr.',
+        ],
+      ],
+      [
+        'Paper trail',
+        'A folded letter takes flight.',
+        '#132a25',
+        '#b6e9d1',
+        '#79cfb1',
+        '#edfff1',
+        [
+          '.........h',
+          '.......hhg',
+          '.....hhhgr',
+          '...hhhggr.',
+          '.hhhhhgrr.',
+          'hhhgrhhr..',
+          '..rrghhr..',
+          '..rghhh...',
+          '..rh..h...',
+          '..r.......',
+        ],
+      ],
+      [
+        'Little orbit',
+        'A ring of light drifts free.',
+        '#1d1d20',
+        '#ecebef',
+        '#aaa7bd',
+        '#fffff1',
+        [
+          '.....hhh....',
+          '...hhhhhrr..',
+          '..hghhhhrr.h',
+          '..hhhhrrr.h.',
+          '..hhrggrhh..',
+          '..grhhhrrr..',
+          '.hhhrrrdr...',
+          'h..rrrdd....',
+          '....ddd.....',
+        ],
+      ],
+    ]
+    const reduce = matchMedia('(prefers-reduced-motion:reduce)')
+    const replay = [],
+      tau = 2 * Math.PI
+    function sprite(c, map, x, y, scale, palette) {
+      for (let i = 0; i < map.length; i++)
+        for (let j = 0; j < map[i].length; j++) {
+          const color = palette[map[i][j]]
+          if (color) {
+            c.fillStyle = color
+            c.fillRect(
+              Math.round(x + (j - map[0].length / 2) * scale),
+              Math.round(y + (i - map.length / 2) * scale),
+              scale,
+              scale,
+            )
+          }
+        }
+    }
+    function mount(line, id, small) {
+      const [name, , base, ink, red, high, icon] = studies[id],
+        w = small ? 34 : 104,
+        h = small ? 34 : 38,
+        cx = small ? 17 : 22,
+        cy = h / 2
+      const b = document.createElement('button'),
+        canvas = document.createElement('canvas')
+      b.className = 'sample' + (small ? ' compact' : '')
+      b.setAttribute('aria-label', name + (small ? ' sidebar' : ' welcome') + ' · Donate')
+      b.style.cssText = '--bg:' + base + ';--fg:' + ink + ';--rim:' + ink + '48;--light:' + red + '32'
+      canvas.width = (w + 104) * 2
+      canvas.height = (h + 88) * 2
+      canvas.style.width = w + 104 + 'px'
+      canvas.setAttribute('aria-hidden', 'true')
+      b.append(canvas)
+      if (!small) b.insertAdjacentHTML('beforeend', '<i>Donate</i>')
+      line.append(b)
+      const c = canvas.getContext('2d')
+      c.scale(2, 2)
+      c.translate(52, 44)
+      let seed = 42 + id * 876
+      const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      const stars = Array.from({ length: 36 }, () => [random() * w, random() * h, random() * tau])
+      const cloud = Array.from({ length: 28 }, () => [random(), random(), random(), random()])
+      const palette = {
+        r: red,
+        h: high,
+        g: id === 3 ? '#ffebc9' : id === 4 ? '#b7ead6' : '#ffca76',
+        d: id === 0 ? '#d83e58' : '#736985',
+      }
+      function dot(x, y, k, col, a = 1) {
+        c.fillStyle = col
+        c.globalAlpha = a
+        c.fillRect(Math.round(x), Math.round(y), k, k)
+        c.globalAlpha = 1
+      }
+      function draw(t, dx = 0) {
+        c.clearRect(-52, -44, w + 104, h + 88)
+        const u = Math.sin(t * Math.PI) ** 2,
+          phase = t * tau
+        c.save()
+        c.beginPath()
+        c.roundRect(1, 1, w - 2, h - 2, h / 2)
+        c.clip()
+        const bg = c.createLinearGradient(0, 0, 0, h)
+        bg.addColorStop(0, base)
+        bg.addColorStop(0.7, ['#381924', '#40234a', '#6c301e', '#faecd0', '#1b3830', '#2e2e36'][id])
+        bg.addColorStop(1, ['#6b2735', '#9b5985', '#c46a34', '#ebd1b4', '#285447', '#4b4859'][id])
+        c.fillStyle = bg
+        c.fillRect(0, 0, w, h)
+        for (const [x, y, p] of stars)
+          if (x < 34 || y < 9 || y > h - 10 || x > w - 14)
+            dot(x + u * dx * 3, y, 1 + (p > 5.7), ink, 0.18 + 0.16 * Math.sin(p + phase))
+        if (id === 1 || id === 2 || id === 4) {
+          for (let k = 0; k < 2; k++)
+            for (let x = -2; x < w; x += 2) {
+              const ridge =
+                id === 2 ? Math.abs(((x + 17 * k) % 36) - 18) * 0.38 : Math.sin(x * 0.13 + k * 2) * 2
+              const top = Math.round(h - 6 + 3 * k - ridge - Math.sin(x / 14 + k) * 2)
+              c.fillStyle = k ? base : ink + '33'
+              c.fillRect(x, top, 2, h - top)
+              if (id === 1 && k && x % 6 === 0) dot(x, top - 1 - (x % 5) * u, 2, x % 4 ? red : high, 0.8)
+            }
+        }
+        if (id === 0)
+          for (let j = 0; j < 12; j++)
+            dot(w - 10 - (j % 4) * 3, 8 + Math.floor(j / 4) * 4, 2, red, 0.4 * (1 - u))
+        if (id === 3)
+          for (let j = 0; j < 3; j++)
+            for (let y = 0; y < 4; y++)
+              dot(cx - 5 + j * 4 + Math.sin(y + phase + j), 11 - y * 2 - u * 2, 1, red, 0.65 - y * 0.1)
+        c.restore()
+        const lift = [1.8, 1.6, 5, 1, 4, 2][id] * u
+        if (id === 5)
+          for (let j = 0; j < 33; j++) {
+            const theta = j * 0.19 + phase
+            dot(
+              cx + Math.cos(theta) * (14 + 7 * u),
+              cy + Math.sin(theta) * 4 - Math.cos(theta) * 5,
+              1,
+              high,
+              0.46,
+            )
+          }
+        if (id === 4)
+          for (let j = 1; j <= 5; j++)
+            dot(cx - 5 - 3 * j, cy + 4 + Math.sin(j + phase) * 2, 1, red, 0.65)
+        sprite(c, icon, cx + u * dx * 2, cy + (id === 3 ? 3 : 0) - lift, 2, palette)
+        if (t === 0) return
+        for (let i = 0; i < cloud.length; i++) {
+          const [a, r, s, k] = cloud[i],
+            q = (t - a * 0.23) / 0.77
+          if (q <= 0 || q >= 1) continue
+          const fade = Math.sin(q * Math.PI) ** 0.75,
+            sign = i % 2 ? 1 : -1
+          let x = cx,
+            y = cy,
+            z = 1 + (i % 3)
+          switch (id) {
+            case 0: {
+              const angle = s * tau,
+                R = 11 + (19 + r * 19) * q
+              x += Math.cos(angle) * R + (i % 4 === 0 && !small ? w - 2 * cx : 0)
+              y += Math.sin(angle) * R * 0.97
+              break
+            }
+            case 1:
+              x = s * w + q * (a * 44 - 12) + Math.sin(7 * q + k * 5) * 5
+              y = h - 3 - q * (38 + 31 * r)
+              if (x > 34 && x < w - 9 && y > 9 && y < h - 9) continue
+              if (i % 4 === 0) dot(x + 2, y - 1, 2, high, fade * 0.8)
+              break
+            case 2:
+              x += Math.cos(s * Math.PI) * (12 + 32 * q)
+              y -= Math.sin(s * Math.PI) * (15 + r * 33 * q) + q * 6
+              if (i % 6 === 0) dot(x - 1, y + 1, 4, high, fade * 0.42)
+              break
+            case 3:
+              if (i >= 12) continue
+              x += Math.sin(6 * q + r * 3) * 7 + sign * q * 10
+              y -= 9 + (22 + 26 * s) * q
+              if (i % 5 === 1) {
+                c.globalAlpha = fade
+                sprite(c, studies[0][5], x, y, 1, { r: '#e89373', h: '#ffe4c6', d: '#c57050' })
+                c.globalAlpha = 1
+                continue
+              }
+              break
+            case 4:
+              if (i) continue
+              for (let j = 6; j >= 0; j--) {
+                const at = q - j * 0.052
+                if (at < 0) continue
+                x = cx + at * (small ? 28 : 95)
+                y = cy - Math.sin(at * Math.PI * 0.65) * 46
+                if (j) dot(x, y, 2, red, fade * (1 - j / 7))
+              }
+              c.globalAlpha = fade
+              sprite(c, icon, x, y, 1, palette)
+              c.globalAlpha = 1
+              continue
+            case 5: {
+              const angle = s * tau + q * 4,
+                rad = 14 + q * (23 + r * 13)
+              x += Math.cos(angle) * rad
+              y += Math.sin(angle) * rad * 0.55 - Math.cos(angle) * rad * 0.65
+              z = i % 4 ? 1 : 2
+              break
+            }
+          }
+          if (x > 33 && x < w - 9 && y > 10 && y < h - 10) continue
+          dot(x + dx * u * 5, y, z, k < 0.3 ? high : id === 3 ? '#cf9774' : red, fade * 0.95)
+        }
+      }
+      let raf = 0,
+        dx = 0
+      function play() {
+        cancelAnimationFrame(raf)
+        const start = performance.now()
+        function frame(now) {
+          const t = Math.max(0, (now - start) / 1470)
+          if (t >= 1 || reduce.matches) {
+            draw(0)
+            return
+          }
+          draw(t, dx)
+          raf = requestAnimationFrame(frame)
+        }
+        raf = requestAnimationFrame(frame)
+      }
+      b.onpointermove = (e) => (dx = (2 * (e.clientX - b.getBoundingClientRect().left)) / w - 1)
+      b.onpointerenter = (e) => {
+        if (e.pointerType === 'mouse') play()
+      }
+      b.onpointerleave = () => (dx = 0)
+      b.onfocus = () => {
+        if (b.matches(':focus-visible')) play()
+      }
+      b.onclick = () => {
+        play()
+        document.querySelector('output').textContent = name + ' · ' + (small ? 'Sidebar' : 'Welcome')
+      }
+      draw(0)
+      return play
+    }
+    studies.forEach(([name, hint], id) => {
+      const row = document.createElement('div')
+      row.className = 'line'
+      row.innerHTML =
+        '<button class="name"><b>0' +
+        (id + 1) +
+        '</b><span>' +
+        name +
+        '<small>' +
+        hint +
+        '</small></span></button>'
+      document.querySelector('section').append(row)
+      const play = [mount(row, id, false), mount(row, id, true)]
+      const pair = () => play.forEach((f) => f())
+      row.firstChild.onclick = pair
+      replay.push(pair)
+    })
+    document.getElementById('all').onclick = () => replay.forEach((f) => f())
+  </script>
+</html>
