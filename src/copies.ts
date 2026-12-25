@@ -1,5 +1,19 @@
 import type { Project } from './project'
 import { persist } from './storage'
+import type { decodeSync, encodeSync } from './syncArchive'
+export function uploadArchive(p: Project, id: string, parent: string, starred: boolean) {
+  const { name, main, engine, files, created, updated, comments } = p
+  return work<Awaited<ReturnType<typeof encodeSync>>>({
+    task: 'encode',
+    project: { name, main, engine, files, created, updated, comments },
+    id,
+    parent,
+    starred,
+  })
+}
+export function downloadArchive(bytes: Uint8Array, id: string, parent: string, version: string) {
+  return work<Awaited<ReturnType<typeof decodeSync>>>({ task: 'decode', bytes, id, parent, version })
+}
 function work<T>(input: unknown) {
   return new Promise<T>((resolve, reject) => {
     const worker = new Worker(new URL('./backup.worker.ts', import.meta.url), { type: 'module' })
