@@ -188,6 +188,13 @@ export function Policies({ privacy }: { privacy: boolean }) {
               selected provider. Local transcription, tracing and page previews stay on this device.
             </p>
             <p>
+              If you sign in with Claude, Leafset verifies your identity on the server. An encrypted,
+              HTTP-only cookie holds your approved display name, verified email if available and a
+              portrait seed for up to eight hours. Sign out of Claude in Settings to clear it. Leafset
+              discards Claude’s sign-in tokens after verification. Signing in does not send your work to
+              Claude, connect a drive or enable model billing.
+            </p>
+            <p>
               Connecting Sarvam checks your key through its Document AI capabilities endpoint. Recording
               starts when you choose Start recording. Transcribe with Sarvam sends that clip. Read aloud
               and Translate send the passage shown. Extract text sends a resized page image. Sarvam may
