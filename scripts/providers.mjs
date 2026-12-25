@@ -2,7 +2,7 @@ import { effortParameters, modelMetadata } from './modelMetadata.mjs'
 import { tokenUsage } from './tokenUsage.mjs'
 import { workspaceTool } from './workspace.mjs'
 
-const bases = {
+export const cloudProviders = Object.freeze({
   OpenAI: 'https://api.openai.com/v1',
   Claude: 'https://api.anthropic.com/v1',
   Gemini: 'https://generativelanguage.googleapis.com/v1beta',
@@ -13,11 +13,14 @@ const bases = {
   DeepSeek: 'https://api.deepseek.com',
   Grok: 'https://api.grok.com/v1',
   Perplexity: 'https://api.perplexity.ai',
+})
+const bases = {
+  ...cloudProviders,
   Ollama: 'http://127.0.0.1:11434/v1',
   'LM Studio': 'http://127.0.0.1:1234/v1',
 }
 // A custom base is a local operator choice, never supplied by imported projects or web requests.
-const custom = process.env.LEAFSET_COMPATIBLE_URL
+const custom = typeof window === 'undefined' && process.env.LEAFSET_COMPATIBLE_URL
 if (custom && /^https:\/\//.test(custom)) bases.Compatible = custom.replace(/\/+$/, '')
 const reviewFormat = {
   type: 'json_schema',
@@ -82,6 +85,9 @@ export function check(condition, message) {
 export async function remote(url, init, signal, binary = false, timeout = 90000) {
   const response = await fetch(url, {
     ...init,
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]),
   })
@@ -110,13 +116,18 @@ export async function remote(url, init, signal, binary = false, timeout = 90000)
     check(total <= limit, 'Response exceeds the size limit.')
     parts.push(chunk)
   }
-  const bytes = Buffer.concat(parts)
-  return binary ? bytes : JSON.parse(bytes.toString())
+  if (binary) return Buffer.concat(parts)
+  return JSON.parse(await new Blob(parts).text())
 }
 
-function headers({ provider, key }) {
+function headers({ provider, key, browser }) {
   if (provider === 'Sarvam') return key ? { 'api-subscription-key': key } : {}
-  if (provider === 'Claude') return { 'x-api-key': key, 'anthropic-version': '2026-10-21' }
+  if (provider === 'Claude')
+    return {
+      'x-api-key': key,
+      'anthropic-version': '2026-10-21',
+      ...(browser && { 'anthropic-dangerous-direct-browser-access': 'true' }),
+    }
   if (provider === 'Gemini') return { 'x-goog-api-key': key }
   return key ? { Authorization: 'Bearer ' + key } : {}
 }
@@ -124,6 +135,12 @@ export function validModel(id) {
   return typeof id === 'string' && /^[\w][\w.:/@+-]{0,199}$/.test(id)
 }
 async function request(link, path, signal, body, base = bases[link.provider]) {
+  if (link.browser)
+    check(
+      Object.hasOwn(cloudProviders, link.provider) &&
+        new URL(base + path).origin === new URL(cloudProviders[link.provider]).origin,
+      'Choose a supported cloud provider.',
+    )
   let requestHeaders = headers(link)
   if (body) requestHeaders = { ...requestHeaders, 'Content-Type': 'application/json' }
   try {
@@ -140,6 +157,12 @@ async function request(link, path, signal, body, base = bases[link.provider]) {
       throw new ProviderError(link.provider + ' timed out. Try again when the server is ready.')
     if (error instanceof SyntaxError)
       throw new ProviderError(link.provider + ' returned an unreadable response.')
+    if (link.browser)
+      throw new ProviderError(
+        'Could not reach ' +
+          link.provider +
+          '. Check your network. If the provider blocks browser requests (CORS), connect through local Leafset.',
+      )
     throw new ProviderError(
       isLocal(link.provider)
         ? 'Could not reach ' +
@@ -216,7 +239,11 @@ export async function catalog(link, signal, verify = true) {
   const seen = new Set()
   let query = ''
   for (let page = 0; page < 10; page++) {
-    const result = await request(provider === 'Sarvam' ? { provider } : link, path + query, signal)
+    const result = await request(
+      provider === 'Sarvam' ? { provider, browser: link.browser } : link,
+      path + query,
+      signal,
+    )
     const list = provider === 'Gemini' || provider === 'Grok' ? result?.models : result?.data
     check(Array.isArray(list), provider + ' returned an invalid model catalog.')
     for (const m of list) {
