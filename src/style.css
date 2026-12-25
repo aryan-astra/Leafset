@@ -340,6 +340,9 @@ header {
   white-space: nowrap;
 }
 @media (max-width: 520px) {
+  .welcome .guest .lastEntry {
+    position: static;
+  }
   .welcome .lastEntry {
     inset-inline-start: auto;
     right: 9px;

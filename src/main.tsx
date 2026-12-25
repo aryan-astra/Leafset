@@ -291,6 +291,7 @@ function App() {
             <p>A LaTeX workspace for papers and resumes.</p>
             <button
               className="pill primary"
+              aria-description={last === 'ChatGPT' ? 'Last used' : undefined}
               onClick={
                 connected && session.sharing ? () => chooseProvider('Connected') : account.connect
               }
@@ -301,13 +302,18 @@ function App() {
             </button>
             <button
               className="pill claude"
+              aria-description={last === 'Claude' ? 'Last used' : undefined}
               onClick={() => (hosted ? show('Connect Claude') : connections('Claude'))}
             >
               <span className="claudeSymbol" aria-hidden="true" />
               {hosted ? 'Continue with Claude' : 'Use Claude API key'}
               {badge('Claude')}
             </button>
-            <button className="guest" onClick={() => enter('Local')}>
+            <button
+              className="guest"
+              aria-description={last === 'Local' ? 'Last used' : undefined}
+              onClick={() => enter('Local')}
+            >
               Continue locally <ArrowRight />
               {badge('Local')}
             </button>
