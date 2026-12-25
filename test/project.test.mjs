@@ -132,6 +132,22 @@ test('Autopilot distinguishes unchanged document structure from edits inside mat
     assert.equal(caution([{ before, after: before.replace(from, to) }]), true)
   assert.equal(caution([{ before, after: before.replace('Summer', 'Winter') }]), false)
 })
+test('Autopilot reviews changed link destinations while leaving link text editable', () => {
+  for (const link of [
+    '\\href{https://example.org/paper}{Read more}',
+    '\\url {https://example.org/paper}',
+    '\\href[page=2]{https://example.org/paper}{Read more}',
+    '\\hyperref[paper]{Read more}',
+  ]) {
+    const redirected = link.replace('paper', 'other')
+    assert.equal(caution([{ before: link, after: redirected }]), true, link)
+    assert.throws(() => checkProse(link, redirected))
+  }
+  const before = '\\href{https://example.org/paper}{Read more}'
+  const after = before.replace('Read more', 'See details')
+  assert.equal(caution([{ before, after }]), false)
+  assert.doesNotThrow(() => checkProse(before, after))
+})
 test('sensitive edits require review and unrelated files stay out of excerpts', () => {
   for (const before of ['24 weeks', 'see \\cite{sample}', '$x^2$'])
     assert.equal(caution([{ before, after: 'Other' }]), true)

@@ -63,7 +63,7 @@ export function caution(edits: Edit[]) {
   const check = (text: string) =>
     JSON.stringify(
       text.match(
-        /\\begin\{(equation\*?|align\*?|math|displaymath|gather\*?)\}[\s\S]*?\\end\{\1\}|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|bibliography|usepackage|documentclass|begin|end)\*?(?:\[[^\]]*\])*\{[^}]*\}|\\[a-zA-Z@]+|\$[^$]+\$|\d+(?:[.,]\d+)*/g,
+        /\\begin\{(equation\*?|align\*?|math|displaymath|gather\*?)\}[\s\S]*?\\end\{\1\}|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\hyperref\s*\[[^\]]*\]|\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|bibliography|usepackage|documentclass|begin|end|href|url|nolinkurl|hyperlink|hypertarget)\*?\s*(?:\[[^\]]*\]\s*)*\{[^}]*\}|\\[a-zA-Z@]+|\$[^$]+\$|\d+(?:[.,]\d+)*/g,
       ) || [],
     )
   return edits.some((e) => check(e.before) !== check(e.after))
