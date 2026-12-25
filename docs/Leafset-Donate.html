@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Donate · Leafset studies</title>
+  <title>Support me · Leafset studies</title>
   <style>
     * {
       box-sizing: border-box;
@@ -126,7 +126,7 @@
       margin-top: 3px;
     }
     .sample {
-      width: 104px;
+      width: 132px;
       height: 38px;
       position: relative;
       display: flex;
@@ -188,7 +188,7 @@
         padding-inline: 5px;
       }
       .line {
-        grid-template-columns: 1fr 120px 70px;
+        grid-template-columns: 1fr 138px 58px;
         min-height: 88px;
       }
       .caption {
@@ -238,6 +238,7 @@
       </button>
     </header>
     <h1>Six ways to say thanks</h1>
+    <p><a style="color: #ecdbc4" href="Leafset-Orbits.html">See six new Little Orbit variations →</a></p>
     <p>Hover, focus or tap a button to see it move. Choose a name to replay both sizes.</p>
     <div class="line caption"><span>Study</span><span>Welcome</span><span>Sidebar</span></div>
     <section></section>
@@ -374,21 +375,21 @@
     }
     function mount(line, id, small) {
       const [name, , base, ink, red, high, icon] = studies[id],
-        w = small ? 34 : 104,
+        w = small ? 34 : 132,
         h = small ? 34 : 38,
         cx = small ? 17 : 22,
         cy = h / 2
       const b = document.createElement('button'),
         canvas = document.createElement('canvas')
       b.className = 'sample' + (small ? ' compact' : '')
-      b.setAttribute('aria-label', name + (small ? ' sidebar' : ' welcome') + ' · Donate')
+      b.setAttribute('aria-label', name + (small ? ' sidebar' : ' welcome') + ' · Support me')
       b.style.cssText = '--bg:' + base + ';--fg:' + ink + ';--rim:' + ink + '48;--light:' + red + '32'
       canvas.width = (w + 104) * 2
       canvas.height = (h + 88) * 2
       canvas.style.width = w + 104 + 'px'
       canvas.setAttribute('aria-hidden', 'true')
       b.append(canvas)
-      if (!small) b.insertAdjacentHTML('beforeend', '<i>Donate</i>')
+      if (!small) b.insertAdjacentHTML('beforeend', '<i>Support me</i>')
       line.append(b)
       const c = canvas.getContext('2d')
       c.scale(2, 2)

@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Little Orbit · Leafset</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0c0c0d;
+      color: #f1efeb;
+      font:
+        14px/1.45 Inter,
+        system-ui,
+        sans-serif;
+      margin: 0;
+      color-scheme: dark;
+    }
+    main {
+      overflow-x: clip;
+      margin: auto;
+      width: min(820px, 94%);
+      padding: clamp(22px, 6vh, 76px) 16px 28px;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    header {
+      margin-bottom: 26px;
+    }
+    strong {
+      font:
+        700 28px Georgia,
+        serif;
+      letter-spacing: -1.4px;
+    }
+    header small {
+      font: 12px system-ui;
+      color: #aaa6a0;
+      letter-spacing: 0.2px;
+      margin-left: 13px;
+    }
+    h1 {
+      letter-spacing: -1.9px;
+      font:
+        normal clamp(36px, 6vw, 52px)/1.05 Georgia,
+        serif;
+      margin: 0;
+    }
+    p,
+    footer {
+      color: #aca9a6;
+      font-size: 13px;
+    }
+    p {
+      margin: 9px 0 26px;
+    }
+    button {
+      background: none;
+      color: inherit;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:focus-visible {
+      outline: 2px solid #eee;
+      outline-offset: 5px;
+    }
+    #all {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border: 1px solid #383838;
+      border-radius: 18px;
+      font-size: 12px;
+    }
+    #all:hover {
+      background: #222;
+    }
+    .line {
+      display: grid;
+      align-items: center;
+      grid-template-columns: minmax(0, 1.15fr) minmax(144px, 1fr) minmax(95px, 0.7fr);
+      min-height: clamp(72px, 10.4vh, 106px);
+      border-bottom: 1px solid #ffffff14;
+    }
+    .caption {
+      min-height: 30px;
+      color: #979699;
+      font:
+        11px/1.45 ui-monospace,
+        Consolas,
+        monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .caption span:not(:first-child),
+    .sample {
+      justify-self: center;
+    }
+    .name {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      text-align: left;
+      line-height: 1.4;
+      min-height: 44px;
+    }
+    .name b {
+      font: 12px/1 monospace;
+      color: #929197;
+      letter-spacing: 0.06em;
+    }
+    .name small {
+      display: block;
+      font-size: 12px;
+      color: #939396;
+      margin-top: 3px;
+    }
+    .sample {
+      width: 132px;
+      height: 38px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: 27px;
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: -0.18px;
+      color: var(--fg);
+      border-radius: 24px;
+      background: var(--bg);
+      box-shadow: inset 0 0 0 1px var(--rim);
+      transition:
+        transform 0.22s,
+        box-shadow 0.28s;
+    }
+    .sample i {
+      position: relative;
+      z-index: 1;
+      font-style: normal;
+      pointer-events: none;
+    }
+    .sample canvas {
+      position: absolute;
+      pointer-events: none;
+      left: -52px;
+      top: -44px;
+    }
+    .sample:before {
+      content: '';
+      position: absolute;
+      inset: -5px;
+    }
+    .sample.compact {
+      padding: 0;
+      width: 34px;
+      height: 34px;
+    }
+    .sample:hover,
+    .sample:focus-visible {
+      box-shadow:
+        inset 0 0 0 1px var(--rim),
+        0 0 22px var(--light);
+      transform: translateY(-1px);
+    }
+    .sample:active {
+      transform: scale(0.96);
+    }
+    footer {
+      padding-top: 18px;
+      font-size: 12px;
+    }
+    output {
+      color: #e7cda5;
+    }
+    @media (max-width: 570px) {
+      main {
+        padding-inline: 5px;
+      }
+      .line {
+        grid-template-columns: 1fr 138px 58px;
+        min-height: 88px;
+      }
+      .caption {
+        min-height: 30px;
+        font-size: 10px;
+      }
+      .name {
+        display: block;
+        font-size: 13px;
+      }
+      .name small,
+      header small {
+        display: none;
+      }
+      .name b {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+      }
+      footer {
+        font-size: 11px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sample {
+        transition: none;
+        transform: none !important;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div><strong>Leafset</strong><small>Orbit studies · 02</small></div>
+      <button id="all">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="1.4"
+        >
+          <path d="M2 7a6 6 0 1 1 1 4M2 2v5h5" /></svg
+        >Replay all
+      </button>
+    </header>
+    <h1>Six little orbits</h1>
+    <p>
+      Hover or tap to play. Select a name to compare both sizes.
+      <a style="color: #e8d4b7" href="Leafset-Donate.html">Original six ↗</a>
+    </p>
+    <div class="line caption"><span>Study</span><span>Welcome</span><span>Sidebar</span></div>
+    <section></section>
+    <footer>
+      <span>Preview only · No payment links</span><output aria-live="polite">Original size</output>
+    </footer>
+  </main>
+  <script>
+    const studies = [
+      ['Saturn return', 'A moon follows an ivory ring.', '#18181d', '#f6f4f1', '#cabcdd', '#fff6dc'],
+      ['Bit by bit', 'Pixels slip free and drift home.', '#201b2c', '#fff2e1', '#dc9eb4', '#ffd99d'],
+      ['Penumbra', 'A crescent crosses a solar flare.', '#131316', '#f9efdf', '#ff965c', '#fff1c1'],
+      ['Double star', 'Twin suns trail ribbons of light.', '#102120', '#e2f7ef', '#75daca', '#f8d2a4'],
+      [
+        'Paper planet',
+        'A folded page sails around the rim.',
+        '#f3e7d3',
+        '#362b26',
+        '#be6035',
+        '#592e26',
+      ],
+      ['Event horizon', 'A fine ring spills into stardust.', '#16151a', '#efeaf4', '#aaa0d3', '#f7edff'],
+    ]
+    const reduce = matchMedia('(prefers-reduced-motion:reduce)')
+    const replay = [],
+      tau = 2 * Math.PI
+    function mount(line, id, small) {
+      const [name, , base, ink, red, high] = studies[id],
+        w = small ? 34 : 132,
+        h = small ? 34 : 38,
+        cx = small ? 17 : 22,
+        cy = h / 2
+      const b = document.createElement('button'),
+        canvas = document.createElement('canvas')
+      b.className = 'sample' + (small ? ' compact' : '')
+      b.setAttribute('aria-label', name + (small ? ' sidebar' : ' welcome') + ' · Support me')
+      b.style.cssText = '--bg:' + base + ';--fg:' + ink + ';--rim:' + ink + '48;--light:' + red + '32'
+      canvas.width = (w + 104) * 2
+      canvas.height = (h + 88) * 2
+      canvas.style.width = w + 104 + 'px'
+      canvas.setAttribute('aria-hidden', 'true')
+      b.append(canvas)
+      if (!small) b.insertAdjacentHTML('beforeend', '<i>Support me</i>')
+      line.append(b)
+      const c = canvas.getContext('2d')
+      c.scale(2, 2)
+      c.translate(52, 44)
+      let seed = 42 + id * 876
+      const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      const stars = Array.from({ length: 36 }, () => [random() * w, random() * h, random() * tau])
+      const cloud = Array.from({ length: 28 }, () => [random(), random(), random(), random()])
+
+      function draw(t, dx = 0) {
+        const phase = t * tau,
+          u = Math.sin(t * Math.PI) ** 2,
+          angle = phase - Math.sin(phase) * 0.6
+        c.clearRect(-52, -44, w + 104, h + 88)
+        function dot(x, y, r, color, alpha = 1) {
+          c.globalAlpha = alpha
+          c.fillStyle = color
+          c.beginPath()
+          c.arc(x, y, r, 0, tau)
+          c.fill()
+          c.globalAlpha = 1
+        }
+        function sparkle(x, y, r, color) {
+          c.fillStyle = color
+          c.beginPath()
+          c.moveTo(x, y - r)
+          c.quadraticCurveTo(x, y, x + r * 0.78, y)
+          c.quadraticCurveTo(x, y, x, y + r)
+          c.quadraticCurveTo(x, y, x - r * 0.78, y)
+          c.quadraticCurveTo(x, y, x, y - r)
+          c.fill()
+        }
+        function ellipse(x, y, rx, ry, tilt, stroke, width, from = 0, to = tau) {
+          c.beginPath()
+          c.ellipse(x, y, rx, ry, tilt, from, to)
+          c.lineWidth = width
+          c.strokeStyle = stroke
+          c.stroke()
+        }
+        function haze(x, y, r, col, alpha = 1) {
+          const glow = c.createRadialGradient(x, y, 0, x, y, r)
+          glow.addColorStop(0, col)
+          glow.addColorStop(1, col + '00')
+          c.fillStyle = glow
+          c.globalAlpha = alpha
+          c.fillRect(x - r, y - r, 2 * r, 2 * r)
+          c.globalAlpha = 1
+        }
+        function ring(a, rx, ry, tilt) {
+          const x = rx * Math.cos(a),
+            y = ry * Math.sin(a)
+          return [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)]
+        }
+        c.save()
+        c.beginPath()
+        c.roundRect(0.8, 0.8, w - 1.6, h - 1.6, h / 2)
+        c.clip()
+        const bg = c.createLinearGradient(0, 0, w, h)
+        bg.addColorStop(0, base)
+        bg.addColorStop(0.25, ['#282731', '#382537', '#282023', '#1b3532', '#fff8e9', '#2d293a'][id])
+        bg.addColorStop(1, base)
+        c.fillStyle = bg
+        c.fillRect(0, 0, w, h)
+        for (const [x, y, p] of stars)
+          if (x < 32 || y < 7 || y > h - 8 || x > w - 13)
+            dot(x + u * 2 * dx, y, 0.38 + p * 0.055, ink, 0.24 + 0.18 * Math.sin(p + phase))
+        if (!small && id === 4)
+          for (let i = 0; i < 3; i++) ellipse(120, 49, 51 + i * 4, 17 + i * 2, -0.21, red + '50', 0.6)
+        if (!small && id === 1)
+          for (let j = 0; j < 10; j++) {
+            c.fillStyle = j % 2 ? red + '99' : high + '77'
+            c.fillRect(117 + (j % 4) * 3, 26 + Math.floor(j / 4) * 3 - Math.floor(7 * u), 2, 2)
+          }
+        haze(cx, cy, 23, red, 0.15 + 0.13 * u)
+        c.restore()
+        c.save()
+        c.translate(cx + dx * u * 2, cy - u * 1.4)
+        c.lineCap = 'round'
+        if (id === 0) {
+          const tilt = -0.46 - 0.35 * u
+          ellipse(0, 0, 13 + 3 * u, 4, tilt, red, 1.15, Math.PI, tau)
+          const shade = c.createLinearGradient(-3, -8, 4, 7)
+          shade.addColorStop(0, '#fff7e0')
+          shade.addColorStop(0.5, '#efd6b2')
+          shade.addColorStop(0.52, '#ccb9b1')
+          shade.addColorStop(1, '#796d88')
+          dot(0, 0, 8, shade)
+          ellipse(0, 0, 13 + 3 * u, 4, tilt, base, 2.8, 0, Math.PI)
+          ellipse(0, 0, 13 + 3 * u, 4, tilt, high, 1.15, 0, Math.PI)
+          const [x, y] = ring(angle + 0.8, 15 + 6 * u, 6, tilt)
+          dot(x, y, 1.55, high)
+          sparkle(-8, -8, 2 + u, high)
+        } else if (id === 1) {
+          const map = [
+            '....hhh...',
+            '..hhhhgr..',
+            '.hhhhggrr.',
+            '.hhgrrrrdd',
+            'hgggrrdrrd',
+            'hgrrrddd.d',
+            '.rrrddd.d.',
+            '..ddddd...',
+          ]
+          for (let i = 0; i < 36; i++) {
+            const [x, y] = ring((i * tau) / 36 + phase, 14 + 14 * u, 4 + u * 2, -0.48)
+            c.fillStyle = i % 3 ? red : high
+            c.fillRect(Math.round(x), Math.round(y), 1, 1)
+          }
+          map.forEach((row, i) =>
+            [...row].forEach((v, j) => {
+              if (v === '.') return
+              const offset = (i + j * 7) * 2.31,
+                spread = u * (j + i > 10 ? 9 : 1)
+              c.fillStyle = { h: '#fff2d8', g: high, r: red, d: '#946484' }[v]
+              c.fillRect(
+                Math.round(-10 + j * 2 + spread * Math.cos(offset + angle)),
+                Math.round(-8 + i * 2 + spread * Math.sin(offset + angle)),
+                2,
+                2,
+              )
+            }),
+          )
+          for (let i = 0; i < 18; i++) {
+            const [x, y] = ring(i * 0.64 + angle, 13 + u * 27, 3 + u * 6, -0.48)
+            c.fillStyle = i % 3 ? high : red
+            c.fillRect(Math.round(x), Math.round(y), 2, 2)
+          }
+        } else if (id === 2) {
+          haze(0, 0, 15 + u * 11, red, 0.75)
+          dot(0, 0, 8, high)
+          dot(-3.2 + u * 6, -1, 8, '#19161b')
+          ellipse(0, 0, 8.35, 8.35, 0, red, 0.9)
+          const [x, y] = ring(-0.6 + angle, 8.35, 8.35, 0)
+          haze(x, y, 8 + u * 14, red, 0.86)
+          sparkle(x, y, 4 + u * 7, high)
+          for (let i = 0; i < 9; i++) {
+            const a = i * 2.4 + phase
+            dot(Math.cos(a) * (12 + u * i), Math.sin(a) * (12 + u * i), 0.6, high, 0.62)
+          }
+        } else if (id === 3) {
+          const a = angle - 0.48
+          for (let i = 0; i < 2; i++) {
+            const col = i ? red : high,
+              theta = a + i * Math.PI,
+              r = 6 + u * 4
+            for (let j = 40; j >= 0; j--) {
+              const [x, y] = ring(theta - j * 0.054, r + j * 0.14, r + j * 0.14, 0)
+              dot(x, y, 0.3 + 1.5 * (1 - j / 40), col, (1 - j / 41) * 0.43)
+            }
+            const [x, y] = ring(theta, r, r, 0)
+            haze(x, y, 8, col, 0.5)
+            dot(x, y, i ? 4.3 : 3.6, col)
+            dot(x - 1, y - 1, 1.3, '#ffffff', 0.65)
+          }
+          sparkle(0, 0, 1.8 + u * 2.3, ink)
+        } else if (id === 4) {
+          c.rotate(-0.3 + u * 0.25)
+          dot(0, 0, 7.8, '#db8a52')
+          ellipse(0, 0, 12.5, 5, -0.25, high, 1)
+          c.fillStyle = '#fff2d8'
+          c.strokeStyle = high
+          c.lineWidth = 1
+          c.beginPath()
+          c.moveTo(-5, -7)
+          c.lineTo(2, -7)
+          c.lineTo(5, -4)
+          c.lineTo(5, 6)
+          c.lineTo(-5, 6)
+          c.closePath()
+          c.fill()
+          c.stroke()
+          c.beginPath()
+          c.moveTo(2, -7)
+          c.lineTo(2, -4)
+          c.lineTo(5, -4)
+          c.stroke()
+          c.fillStyle = red
+          c.fillRect(-3, -1, 6, 1)
+          c.fillRect(-3, 2, 4, 1)
+          const [x, y] = ring(angle - 0.38, 14 + 7 * u, 6 + 8 * u, -0.22)
+          c.translate(x, y)
+          c.rotate(angle)
+          sparkle(0, 0, 3.4, red)
+        } else {
+          const tilt = -0.46 + u * 0.48
+          haze(0, 0, 13, red, 0.9)
+          dot(0, 0, 7.6, '#111016')
+          ellipse(0, 0, 7.8, 7.8, 0, high, 1.25)
+          ellipse(0, 0, 14, 2.5, tilt, red, 1.3)
+          for (const [a, r, s, k] of cloud) {
+            const [x, y] = ring(
+              a * tau + angle * (1 + s),
+              12 + r * 3 + u * k * 31,
+              2.2 + u * s * 11,
+              tilt - 0.5 * u,
+            )
+            dot(x, y, 0.45 + 0.51 * k, s > 0.5 ? high : red, 0.82)
+          }
+          const [x, y] = ring(angle + Math.PI, 14, 2.5, tilt)
+          sparkle(x, y, 2.9 + 2 * u, high)
+        }
+        c.restore()
+      }
+      let raf = 0,
+        dx = 0
+      function play() {
+        cancelAnimationFrame(raf)
+        const start = performance.now()
+        function frame(now) {
+          const t = Math.max(0, (now - start) / 1470)
+          if (t >= 1 || reduce.matches) {
+            draw(0)
+            return
+          }
+          draw(t, dx)
+          raf = requestAnimationFrame(frame)
+        }
+        raf = requestAnimationFrame(frame)
+      }
+      b.onpointermove = (e) => (dx = (2 * (e.clientX - b.getBoundingClientRect().left)) / w - 1)
+      b.onpointerenter = (e) => {
+        if (e.pointerType === 'mouse') play()
+      }
+      b.onpointerleave = () => (dx = 0)
+      b.onfocus = () => {
+        if (b.matches(':focus-visible')) play()
+      }
+      b.onclick = () => {
+        play()
+        document.querySelector('output').textContent = name + ' · ' + (small ? 'Sidebar' : 'Welcome')
+      }
+      draw(0)
+      return play
+    }
+    studies.forEach(([name, hint], id) => {
+      const row = document.createElement('div')
+      row.className = 'line'
+      row.innerHTML =
+        '<button class="name"><b>' +
+        String(id + 7).padStart(2, '0') +
+        '</b><span>' +
+        name +
+        '<small>' +
+        hint +
+        '</small></span></button>'
+      document.querySelector('section').append(row)
+      const play = [mount(row, id, false), mount(row, id, true)]
+      const pair = () => play.forEach((f) => f())
+      row.firstChild.onclick = pair
+      replay.push(pair)
+    })
+    document.getElementById('all').onclick = () => replay.forEach((f) => f())
+  </script>
+</html>
