@@ -1,5 +1,7 @@
 import { readLimitedText } from '../../scripts/literature.mjs'
 
+export const feedbackBodyLimit = 24 * 1024
+
 const reply = (status) =>
   Response.json({ ok: status === 200 }, { status, headers: { 'Cache-Control': 'no-store' } })
 
@@ -58,7 +60,7 @@ export async function onRequest({ request, env }) {
 
   let data
   try {
-    data = validateFeedback(JSON.parse(await readLimitedText(request, 24 * 1024)))
+    data = validateFeedback(JSON.parse(await readLimitedText(request, feedbackBodyLimit)))
   } catch {
     return reply(400)
   }

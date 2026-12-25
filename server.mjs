@@ -7,6 +7,7 @@ import { loadChatGPT, planApprovals, planConfig, planModels, planResponse } from
 import { cloud } from './scripts/cloud.mjs'
 import { callback, connection } from './scripts/connections.mjs'
 import { literature } from './scripts/literature.mjs'
+import { feedbackProxy } from './scripts/feedback-proxy.mjs'
 import { createServer } from 'node:http'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
@@ -245,6 +246,10 @@ export const server = createServer(async (req, res) => {
       return deny()
     const abort = new AbortController()
     res.on('close', () => abort.abort())
+    if (url === '/api/feedback') {
+      res.statusCode = await feedbackProxy(req, abort.signal)
+      return json({ ok: res.statusCode >= 200 && res.statusCode < 300 })
+    }
     try {
       const limit = ['/api/drive-save', '/api/cloud-save'].includes(url)
         ? 68_000_000
