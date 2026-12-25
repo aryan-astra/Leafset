@@ -25,6 +25,9 @@ playwright-report/
 .DS_Store
 Thumbs.db
 private/
+client_secret*.json
+google-drive.json
+oauth.env
 sessions/
 projects/
 uploads/
