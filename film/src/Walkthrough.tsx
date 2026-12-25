@@ -1,5 +1,5 @@
 import { AbsoluteFill, Html5Audio, Sequence, staticFile, Track } from 'remotion'
-import { Captions, Face, Footage, step, useTime } from './Footage'
+import { Captions, Face, Footage, font, step, useTime } from './Footage'
 import { Night, OrbitStory } from './OrbitStory'
 
 function Enter() {
@@ -10,16 +10,16 @@ function Enter() {
         shots={[[0, 'show60/welcome']]}
         lens={[
           [0, 720, 449, 1.33],
-          [1.07, 720, 458, 2.27],
+          [0.83333, 720, 458, 2.27],
         ]}
         cursor={[
           [0, 905, 672, 0],
-          [0.4, 854, 626, 1],
-          [1.06, 758, 582, 1],
-          [1.26, 758, 582, 1],
-          [1.53, 758, 582, 0],
+          [0.31667, 854, 626, 1],
+          [0.83333, 758, 582, 1],
+          [0.98333, 758, 582, 1],
+          [1.2, 758, 582, 0],
         ]}
-        hits={[1.28]}
+        hits={[1]}
       />
     </AbsoluteFill>
   )
@@ -30,17 +30,17 @@ function Templates() {
       shots={[[0, 'show60/templates']]}
       lens={[
         [0, 720, 389, 1.31],
-        [0.93, 720, 383, 1.33],
-        [1.87, 720, 376, 1.35],
+        [0.66667, 720, 383, 1.33],
+        [1.35, 720, 376, 1.35],
       ]}
       cursor={[
         [0, 446, 286, 0],
-        [0.54, 599, 210],
-        [0.96, 599, 210],
-        [1.73, 1253, 41],
-        [1.95, 1253, 41],
+        [0.38333, 599, 210],
+        [0.68333, 599, 210],
+        [1.25, 1253, 41],
+        [1.4, 1253, 41],
       ]}
-      hits={[1.88]}
+      hits={[1.35]}
     />
   )
 }
@@ -50,15 +50,15 @@ function Import() {
       shots={[[0, 'show60/import']]}
       lens={[
         [0, 720, 475, 1.64],
-        [1.72, 720, 425, 1.91],
+        [1.16667, 720, 468, 1.81],
       ]}
       cursor={[
         [0, 1105, 252, 0],
-        [0.71, 786, 404, 1],
-        [1.57, 776, 398, 1],
-        [1.96, 776, 398, 0],
+        [0.48333, 786, 404, 1],
+        [1.06667, 776, 398, 1],
+        [1.31667, 776, 398, 0],
       ]}
-      hits={[1.79]}
+      hits={[1.2]}
     />
   )
 }
@@ -67,29 +67,29 @@ function Choice() {
     <Footage
       shots={[
         [0, 'show60/connections'],
-        [0.44, 'show60/providers'],
-        [0.85, 'show60/gemini-hover'],
-        [1.1, 'show60/gemini'],
-        [1.79, 'show60/gemini-key'],
+        [0.36667, 'show60/providers'],
+        [0.7, 'show60/gemini-hover'],
+        [0.9, 'show60/gemini'],
+        [1.46667, 'show60/gemini-key'],
       ]}
       lens={[
         [0, 720, 450, 2.25],
-        [0.52, 720, 367, 2.04],
-        [0.99, 720, 367, 2.04],
-        [1.41, 720, 469, 1.46],
-        [2.26, 720, 471, 1.49],
+        [0.43333, 720, 367, 2.04],
+        [0.81667, 720, 367, 2.04],
+        [1.16667, 720, 469, 1.46],
+        [1.85, 720, 471, 1.49],
       ]}
       cursor={[
         [0, 807, 465],
-        [0.34, 870, 511],
-        [0.47, 870, 511],
-        [0.87, 655, 299],
-        [1.15, 655, 299],
-        [1.55, 638, 526],
-        [1.68, 638, 526],
-        [1.97, 716, 528, 0],
+        [0.28333, 870, 511],
+        [0.38333, 870, 511],
+        [0.71667, 655, 299],
+        [0.95, 655, 299],
+        [1.26667, 638, 526],
+        [1.38333, 638, 526],
+        [1.61667, 716, 528, 0],
       ]}
-      hits={[0.44, 1.1, 1.65]}
+      hits={[0.36667, 0.9, 1.35]}
     />
   )
 }
@@ -98,23 +98,23 @@ function LocalModels() {
     <Footage
       shots={[
         [0, 'show60/providers'],
-        [0.4, 'show60/providers-hover'],
-        [1.21, 'show60/ollama'],
+        [0.35, 'show60/providers-hover'],
+        [1.08333, 'show60/ollama'],
       ]}
       lens={[
         [0, 720, 356, 2.15],
-        [1.13, 720, 358, 2.19],
-        [1.62, 720, 464, 2.37],
-        [2.67, 720, 467, 2.41],
+        [1, 720, 358, 2.19],
+        [1.45, 720, 464, 2.37],
+        [2.38333, 720, 467, 2.41],
       ]}
       cursor={[
         [0, 798, 274],
-        [0.49, 735, 388],
-        [1.25, 735, 388],
-        [1.87, 800, 523],
-        [2.64, 799, 523, 0],
+        [0.43333, 735, 388],
+        [1.11667, 735, 388],
+        [1.66667, 800, 523],
+        [2.35, 799, 523, 0],
       ]}
-      hits={[1.21]}
+      hits={[1.08333]}
     />
   )
 }
@@ -151,15 +151,15 @@ function Pick() {
       source
       tag="Simulated ChatGPT session"
       shots={[
-        [0, 'edit60/start'],
-        [0.39, 'edit60/chooser'],
-        [0.95, 'edit60/models'],
-        [1.29, 'edit60/models-hover'],
-        [1.98, 'edit60/astra'],
-        [2.57, 'edit60/efforts'],
-        [3.02, 'edit60/efforts-hover'],
-        [3.8, 'edit60/extra'],
-        [4.34, 'edit60/active'],
+        [0, 'pluto60/start'],
+        [0.39, 'pluto60/chooser'],
+        [0.95, 'pluto60/models'],
+        [1.29, 'pluto60/models-hover'],
+        [1.98, 'pluto60/astra'],
+        [2.57, 'pluto60/efforts'],
+        [3.02, 'pluto60/efforts-hover'],
+        [3.8, 'pluto60/extra'],
+        [4.34, 'pluto60/active'],
       ]}
       lens={[
         [0, 352, 738, 2.1],
@@ -194,10 +194,10 @@ function Draft() {
       source
       tag="Simulated ChatGPT session"
       shots={[
-        [0, 'edit60/composer'],
-        [0.27, 'edit60/ready'],
-        [2.1, 'edit60/prompt'],
-        [2.57, 'edit60/thinking'],
+        [0, 'pluto60/composer'],
+        [0.27, 'pluto60/ready'],
+        [2.1, 'pluto60/prompt'],
+        [2.57, 'pluto60/thinking'],
       ]}
       lens={[
         [0, 352, 747, 2.37],
@@ -216,7 +216,24 @@ function Draft() {
         [3.13, 637, 839, 0],
       ]}
       hits={[0.25, 2.57]}
-      reveal={{ file: 'edit60/prompt', from: 0.29, to: 2.1, x: 31, y: 803, w: 226, h: 24, chars: 37 }}
+      reveal={{
+        file: 'pluto60/prompt',
+        from: 0.29,
+        to: 2.1,
+        x: 31,
+        y: 803,
+        w: 392.21,
+        h: 24,
+        chars: 63,
+        stops: [
+          0, 7.81, 14.91, 22.87, 26.02, 33.32, 36.47, 44.15, 47.8, 55.49, 63.29, 73.69, 77.35, 84.93,
+          92.35, 99.78, 107.36, 115.04, 119.29, 124.19, 127.46, 134.89, 138.04, 142.29, 149.85, 153.51,
+          160.93, 168.62, 175.92, 183.6, 191.57, 199.15, 206.01, 209.67, 217.97, 221.12, 228.81, 233.06,
+          240.73, 243.8, 249.67, 253.32, 261.28, 264.43, 271.29, 275.55, 282.91, 290.59, 298.02, 305.6,
+          309.25, 314.06, 318.96, 326.54, 337.92, 341.58, 345.83, 353.52, 361.1, 364.76, 373.1, 380.78,
+          388.46, 392.21,
+        ],
+      }}
     />
   )
 }
@@ -225,9 +242,9 @@ function Changes() {
     <Footage
       tag="Simulated ChatGPT session"
       shots={[
-        [0, 'edit60/review'],
-        [2.57, 'edit60/review-hover'],
-        [2.88, 'edit60/accepted'],
+        [0, 'pluto60/review'],
+        [2.57, 'pluto60/review-hover'],
+        [2.88, 'pluto60/accepted'],
       ]}
       lens={[
         [0, 671, 527, 1.36],
@@ -240,8 +257,8 @@ function Changes() {
       cursor={[
         [0, 489, 677, 0],
         [0.74, 368, 633],
-        [1.21, 278, 653],
-        [1.71, 278, 653],
+        [1.21, 275, 633],
+        [1.71, 275, 633],
         [2.57, 658, 114],
         [2.91, 658, 114],
         [3.36, 666, 180, 0],
@@ -256,10 +273,10 @@ function Modes() {
       source
       tag="Editing modes"
       shots={[
-        [0, 'edit60/active'],
-        [0.32, 'edit60/modes'],
-        [0.98, 'edit60/modes-hover'],
-        [2.56, 'edit60/modes-autopilot'],
+        [0, 'pluto60/active'],
+        [0.32, 'pluto60/modes'],
+        [0.98, 'pluto60/modes-hover'],
+        [2.56, 'pluto60/modes-autopilot'],
       ]}
       lens={[
         [0, 352, 756, 2.22],
@@ -287,21 +304,21 @@ function Illustrations() {
   return (
     <Footage
       shots={[
-        [0, 'show60/attached'],
-        [0.53, 'show60/image'],
+        [0, 'pluto60/attached'],
+        [0.36667, 'pluto60/image'],
       ]}
       lens={[
         [0, 404, 274, 2.39],
-        [0.56, 404, 267, 2.41],
-        [1.35, 404, 262, 2.42],
+        [0.4, 404, 267, 2.41],
+        [0.95, 404, 262, 2.42],
       ]}
       cursor={[
         [0, 184, 314],
-        [0.38, 109, 209],
-        [0.59, 109, 209],
-        [1.13, 384, 203, 0],
+        [0.26667, 109, 209],
+        [0.41667, 109, 209],
+        [0.8, 384, 203, 0],
       ]}
-      hits={[0.53]}
+      hits={[0.36667]}
     />
   )
 }
@@ -309,22 +326,22 @@ function Trace() {
   return (
     <Footage
       shots={[
-        [0, 'detail/sketch'],
-        [1.09, 'detail/trace'],
+        [0, 'pluto60/sketch'],
+        [0.61667, 'pluto60/trace'],
       ]}
       lens={[
-        [0, 720, 459, 1.39],
-        [0.77, 720, 460, 1.42],
-        [1.62, 720, 466, 1.29],
-        [2.41, 720, 466, 1.31],
+        [0, 720, 490, 1.82],
+        [0.43333, 720, 506, 1.97],
+        [0.91667, 720, 590, 1.71],
+        [1.36667, 720, 601, 1.74],
       ]}
       cursor={[
         [0, 867, 375, 0],
-        [0.81, 735, 499],
-        [1.17, 735, 499],
-        [1.8, 765, 586, 0],
+        [0.46667, 732, 583],
+        [0.66667, 732, 583],
+        [1.01667, 765, 586, 0],
       ]}
-      hits={[1.09]}
+      hits={[0.61667]}
     />
   )
 }
@@ -332,41 +349,127 @@ function Dictate() {
   return (
     <Footage
       shots={[
-        [0, 'show60/voice'],
-        [0.41, 'show60/recording'],
-        [1.46, 'show60/recorded'],
-        [2.08, 'show60/transcript'],
+        [0, 'pluto60/voice'],
+        [0.2, 'pluto60/recording'],
+        [0.71667, 'pluto60/recorded'],
+        [1.03333, 'pluto60/transcript'],
       ]}
       lens={[
         [0, 720, 463, 2.27],
-        [1.48, 720, 468, 2.31],
-        [2.14, 720, 478, 1.76],
-        [3.2, 720, 483, 1.81],
+        [0.73333, 720, 468, 2.31],
+        [1.06667, 720, 478, 1.76],
+        [1.58333, 720, 483, 1.81],
       ]}
       cursor={[
         [0, 831, 470],
-        [0.31, 769, 510],
-        [1.49, 769, 510],
-        [1.94, 780, 591],
-        [2.11, 780, 591],
-        [2.76, 830, 614, 0],
+        [0.15, 769, 510],
+        [0.73333, 769, 510],
+        [0.96667, 780, 591],
+        [1.05, 780, 591],
+        [1.36667, 830, 614, 0],
       ]}
       tag="Dictation example"
-      hits={[0.41, 1.46, 2.08]}
+      hits={[0.2, 0.71667, 1.03333]}
     />
   )
 }
-function Cite() {
+function Distance() {
+  const t = useTime()
+  return (
+    <AbsoluteFill
+      style={{
+        background: '#f9f7f0',
+        color: '#162f49',
+        justifyContent: 'center',
+        alignItems: 'center',
+        fontFamily: font,
+        paddingBottom: 64,
+      }}
+    >
+      <div style={{ fontSize: 44, letterSpacing: -1.6, marginBottom: 55 }}>
+        Pluto’s distance from the Sun
+      </div>
+      <svg width={1360} height={420} viewBox="0 0 1360 420">
+        <g transform="translate(680 190)">
+          {[-1, 1].map((sign, i) => (
+            <g key={sign}>
+              <path
+                d={'M0 0 H' + (sign === -1 ? -348 : 578)}
+                stroke="#203d53"
+                strokeWidth="3"
+                pathLength={1}
+                strokeDasharray="1 1"
+                strokeDashoffset={1 - step(t, -0.1, 0.37 + i * 0.1)}
+              />
+              <g
+                transform={'translate(' + (sign === -1 ? -348 : 578) + ' 0)'}
+                opacity={step(t, -0.08, 0.32 + i * 0.11)}
+              >
+                <circle r="14" fill="#ac4229" />
+                <text y="-58" textAnchor="middle" fill="#162f49" fontSize="56" fontFamily="Georgia">
+                  {i ? '49.3 AU' : '29.7 AU'}
+                </text>
+                <text
+                  y="92"
+                  textAnchor="middle"
+                  fill="#162f49"
+                  fontSize="46"
+                  fontFamily="Georgia"
+                  fontStyle="italic"
+                >
+                  {i ? 'a (1 + e)' : 'a (1 − e)'}
+                </text>
+              </g>
+            </g>
+          ))}
+          <circle r="39" fill="#dc8831" />
+          <text textAnchor="middle" fontFamily="Georgia" fontSize="42" y="96">
+            Sun
+          </text>
+        </g>
+      </svg>
+      <div style={{ fontSize: 35, letterSpacing: -0.7 }}>a ≈ 39.5 AU &nbsp; · &nbsp; e ≈ 0.249</div>
+    </AbsoluteFill>
+  )
+}
+function Resume() {
   return (
     <Footage
       shots={[
-        [0, 'main/references'],
-        [0.78, 'main/reference-match'],
+        [0, 'resume60/wide-before'],
+        [1.26, 'resume60/wide-cursor'],
+        [1.48, 'resume60/wide-in'],
+        [1.65, 'resume60/wide-py'],
+        [1.81, 'resume60/wide-pyth'],
+        [1.99, 'resume60/wide-typed'],
+        [2.24, 'resume60/wide-edited'],
+        [2.82, 'resume60/wide-hover'],
+        [3.04, 'resume60/wide-building'],
+        [3.36, 'resume60/wide-after'],
+        [3.56, 'resume60/wide-pdf', 0.14],
       ]}
       lens={[
-        [0, 720, 461, 2.28],
-        [1.74, 720, 443, 2.42],
+        [0, 720, 390, 1.34],
+        [0.46, 720, 390, 1.34],
+        [1.18, 348, 353, 2.82],
+        [2.28, 348, 353, 2.88],
+        [2.83, 720, 385, 1.35],
+        [3.18, 720, 385, 1.35],
+        [3.5, 720, 395, 1.36],
+        [3.89, 695, 489, 1.54],
+        [4.7, 684, 510, 1.59],
       ]}
+      cursor={[
+        [0, 492, 449, 0],
+        [0.88, 341, 376, 1],
+        [1.21, 275, 349, 1],
+        [1.36, 275, 349, 0],
+        [2.26, 338, 376, 0],
+        [2.87, 749, 29, 1],
+        [3.06, 749, 29, 1],
+        [3.31, 786, 64, 0],
+      ]}
+      hits={[1.26, 3.04]}
     />
   )
 }
@@ -374,22 +477,22 @@ function Publish() {
   return (
     <Footage
       shots={[
-        [0, 'edit60/accepted'],
-        [0.58, 'edit60/final'],
+        [0, 'pluto60/accepted'],
+        [0.5, 'pluto60/final'],
       ]}
       lens={[
         [0, 720, 384, 1.335],
-        [0.46, 720, 384, 1.335],
-        [1.31, 1070, 515, 2.72],
-        [1.75, 1070, 524, 2.75],
+        [0.38333, 720, 384, 1.335],
+        [1.11667, 1070, 515, 2.72],
+        [1.48333, 1070, 524, 2.75],
       ]}
       cursor={[
         [0, 827, 83, 0],
-        [0.36, 738, 29, 1],
-        [0.62, 738, 29, 1],
-        [0.9, 755, 47, 0],
+        [0.3, 738, 29, 1],
+        [0.53333, 738, 29, 1],
+        [0.76667, 755, 47, 0],
       ]}
-      hits={[0.55]}
+      hits={[0.46667]}
     />
   )
 }
@@ -397,14 +500,17 @@ function Share() {
   return (
     <Footage
       shots={[
-        [0, 'peers/invite'],
-        [1.17, 'peers/comment-posted'],
+        [0, 'pluto60/invite'],
+        [0.7, 'pluto60/invite-hover'],
       ]}
       lens={[
         [0, 720, 469, 2.16],
-        [1.1, 720, 470, 2.26],
-        [1.4, 720, 465, 1.77],
-        [2.47, 720, 514, 1.86],
+        [1.38, 720, 471, 2.31],
+      ]}
+      cursor={[
+        [0, 882, 458, 0],
+        [0.68, 811, 589, 1],
+        [1.28, 811, 589, 1],
       ]}
     />
   )
@@ -414,8 +520,8 @@ function Privacy() {
     <Footage
       shots={[
         [0, 'show60/storage'],
-        [2.2, 'show60/preview'],
-        [3.68, 'show60/preview-context'],
+        [2.2, 'pluto60/preview'],
+        [3.68, 'pluto60/preview-context'],
       ]}
       lens={[
         [0, 720, 464, 1.83],
@@ -458,34 +564,34 @@ export function Walkthrough() {
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
       <Face />
       <Html5Audio src={staticFile('showmix/main.wav')} name="Narration, score and foley" />
-      <Track name="The geometry of orbits">
-        <Sequence name="The shape of an orbit" from={0} durationInFrames={153}>
+      <Track name="Pluto on its own terms">
+        <Sequence name="Pluto’s orbit" from={0} durationInFrames={333}>
           <OrbitStory />
         </Sequence>
-        <Sequence name="Leafset" from={153} durationInFrames={135}>
+        <Sequence name="Leafset" from={333} durationInFrames={90}>
           <Night />
         </Sequence>
-        <Sequence name="Continue locally" from={288} durationInFrames={96}>
+        <Sequence name="Continue locally" from={423} durationInFrames={75}>
           <Enter />
         </Sequence>
-        <Sequence name="Templates" from={384} durationInFrames={117}>
+        <Sequence name="Templates" from={498} durationInFrames={84}>
           <Templates />
         </Sequence>
-        <Sequence name="Bring an existing project" from={501} durationInFrames={120}>
+        <Sequence name="Bring an existing project" from={582} durationInFrames={81}>
           <Import />
         </Sequence>
-        <Sequence name="Your API key" from={621} durationInFrames={135}>
+        <Sequence name="Your API key" from={663} durationInFrames={111}>
           <Choice />
         </Sequence>
-        <Sequence name="Ollama" from={756} durationInFrames={165}>
+        <Sequence name="Ollama" from={774} durationInFrames={147}>
           <LocalModels />
         </Sequence>
         <Sequence name="Connection requirements" from={921} durationInFrames={257}>
           <Plans />
         </Sequence>
-        <Sequence name="The geometry of orbits in Leafset" from={1178} durationInFrames={55}>
+        <Sequence name="A paper about Pluto" from={1178} durationInFrames={55}>
           <Footage
-            shots={[[0, 'edit60/start']]}
+            shots={[[0, 'pluto60/start']]}
             lens={[
               [0, 720, 430, 1.34],
               [0.66, 720, 430, 1.36],
@@ -506,23 +612,26 @@ export function Walkthrough() {
         <Sequence name="Assisted and Autopilot" from={1920} durationInFrames={294}>
           <Modes />
         </Sequence>
-        <Sequence name="Images" from={2214} durationInFrames={84}>
+        <Sequence name="Images" from={2214} durationInFrames={59}>
           <Illustrations />
         </Sequence>
-        <Sequence name="Whiteboard" from={2298} durationInFrames={150}>
+        <Sequence name="Whiteboard" from={2273} durationInFrames={85}>
           <Trace />
         </Sequence>
-        <Sequence name="Dictation" from={2448} durationInFrames={192}>
+        <Sequence name="Dictation" from={2358} durationInFrames={95}>
           <Dictate />
         </Sequence>
-        <Sequence name="Check the references" from={2640} durationInFrames={99}>
-          <Cite />
+        <Sequence name="Check the math" from={2453} durationInFrames={73}>
+          <Distance />
         </Sequence>
-        <Sequence name="Build the PDF" from={2739} durationInFrames={99}>
+        <Sequence name="Build the PDF" from={2526} durationInFrames={84}>
           <Publish />
         </Sequence>
-        <Sequence name="Collaboration" from={2838} durationInFrames={141}>
+        <Sequence name="Collaboration" from={2610} durationInFrames={84}>
           <Share />
+        </Sequence>
+        <Sequence name="Engineering resume" from={2694} durationInFrames={285}>
+          <Resume />
         </Sequence>
         <Sequence name="Storage and context" from={2979} durationInFrames={312}>
           <Privacy />
@@ -536,28 +645,29 @@ export function Walkthrough() {
       </Track>
       <Captions
         lines={[
-          [0.27, 2.64, 'What gives an orbit its shape?'],
-          [2.67, 4.99, 'Let’s write the answer in Leafset.'],
-          [5.06, 6.36, 'Continue locally.'],
-          [6.4, 7.79, 'Start with a template,'],
-          [7.84, 10.25, 'or import your own LaTeX project.'],
-          [10.41, 12.42, 'Bring your own API key,'],
-          [12.5, 15.31, 'or run a local model with Ollama.'],
+          [0.14, 2.91, 'Pluto never got the memo.'],
+          [2.96, 5.53, 'Its orbit tilts seventeen degrees.'],
+          [5.61, 8.15, 'Let’s explain why in Leafset.'],
+          [8.27, 9.7, 'Open a template'],
+          [9.7, 10.99, 'or import your own paper.'],
+          [11.08, 12.8, 'Bring an API key,'],
+          [12.84, 15.31, 'or run a local model with Ollama.'],
           [15.39, 17.52, 'Claude sign-in is invite-only.'],
           [17.59, 20.52, 'ChatGPT plans need the Windows companion.'],
-          [20.62, 23.34, 'Here, we’ll choose GPT-6.3 Astra'],
+          [20.62, 23.34, 'We’ll use GPT-6.3 Astra'],
           [23.34, 25.12, 'with extra high reasoning.'],
-          [25.24, 27.12, 'Let’s add a section'],
-          [27.18, 29.55, 'explaining eccentricity.'],
-          [29.69, 31.89, 'In Manual, review each edit.'],
+          [25.22, 27.39, 'Ask it to explain how eccentricity'],
+          [27.39, 29.6, 'changes Pluto’s distance from the Sun.'],
+          [29.69, 31.89, 'In Manual mode, review each edit.'],
           [32, 34.32, 'Assisted previews the whole change.'],
           [34.39, 36.87, 'Autopilot applies it after checks.'],
-          [36.91, 38.28, 'Attach an image,'],
-          [38.34, 40.78, 'sketch a diagram on the whiteboard,'],
-          [40.89, 43.89, 'or dictate a question with Sarvam.'],
-          [44.05, 45.61, 'Check your citations,'],
-          [45.67, 47.09, 'build the PDF,'],
-          [47.31, 49.53, 'and invite a coauthor to review it.'],
+          [36.91, 37.91, 'Attach an image,'],
+          [37.91, 39.34, 'trace a diagram,'],
+          [39.34, 40.78, 'or dictate a question.'],
+          [40.83, 42.96, 'Check the math, build your PDF,'],
+          [43.01, 44.78, 'and invite a coauthor.'],
+          [44.9, 47.32, 'Now put that project on your resume.'],
+          [47.32, 49.5, 'Mention the tools you used.'],
           [49.63, 51.8, 'Files stay local by default.'],
           [51.85, 54.79, 'AI requests send context to your provider.'],
           [54.91, 57.06, 'Try Leafset, send feedback,'],
