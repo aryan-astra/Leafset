@@ -33,13 +33,13 @@ async function checked(event, action) {
 const panel = () => page.getByRole('button', { name: /^Diagnostics/ }).click()
 try {
   for (const route of ['privacy', 'terms']) {
-    await page.goto(host + '/' + route)
+    await checked('visit', () => page.goto(host + '/' + route))
     await page.locator('article h1').waitFor()
     assert.ok(await page.locator('article').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   }
-  await page.goto(host)
+  await checked('visit', () => page.goto(host))
   await click('Continue locally')
-  await page.getByRole('button', { name: 'Allow diagnostics' }).waitFor()
+  await page.getByRole('button', { name: 'Turn off analytics' }).waitFor()
   await page.setViewportSize({ width: 320, height: 720 })
   assert.ok(await page.locator('.metricNotice').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   assert.ok(
@@ -51,15 +51,19 @@ try {
           document.querySelector('.metricNotice').getBoundingClientRect().top,
       ),
   )
-  await click('No thanks')
+  assert.deepEqual(posts, Array(3).fill({ event: 'visit', reason: 'ok' }))
+  assert.equal(await page.evaluate(() => localStorage.getItem('leafset-insights-v1')), null)
+  await click('Turn off analytics')
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).waitFor()
   await page.setViewportSize({ width: 1366, height: 810 })
-  assert.equal(posts.length, 0)
+  assert.equal(posts.length, 3)
   assert.equal(external.length, 0)
   await click('Settings')
   await panel()
-  await checked('visit', () => page.getByLabel('Share optional diagnostics').check())
+  await checked('visit', () => page.getByLabel('Share usage analytics').check())
+  assert.deepEqual(posts.at(-1), { event: 'visit', reason: 'ok' })
+  await checked('active', () => page.getByLabel('Share optional diagnostics').check())
   await click('Close')
   await click('Blank document')
   await checked('project', () => click('Create project'))
@@ -89,6 +93,7 @@ try {
   await checked('report', () => click('Send report'))
   assert.equal(posts.at(-1).detail.files[0].name, 'main.tex')
   await checked('forget', () => page.getByLabel('Share optional diagnostics').uncheck())
+  assert.ok(await page.getByLabel('Share usage analytics').isChecked())
   assert.ok(posts.every(valid))
   assert.ok(
     external.every((v) => ['static.cloudflareinsights.com', 'cloudflareinsights.com'].includes(v)),

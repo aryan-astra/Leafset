@@ -1,101 +1,117 @@
 import { useState, useEffect } from 'react'
 import { Activity, ChevronRight, Check } from 'lucide-react'
-import { choice, enabled, observe, choose, latestFailure, sendNames } from './diagnostics'
+import {
+  choice,
+  showNotice,
+  hasReports,
+  paused,
+  privacySignal,
+  observe,
+  choose,
+  latestFailure,
+  sendNames,
+  type Sharing,
+} from './diagnostics'
 import './diagnostics.css'
 
 function useChoice() {
   const [, refresh] = useState(0)
   useEffect(() => observe(() => refresh((n) => n + 1)), [])
-  return enabled()
+  return choice()
 }
 export function DiagnosticsNotice() {
   useChoice()
-  const [hidden, hide] = useState(false)
-  if (
-    hidden ||
-    choice() ||
-    navigator.doNotTrack === '1' ||
-    (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl
-  )
-    return null
+  if (paused)
+    return (
+      <aside className="metricNotice" role="alert">
+        Analytics paused in this tab. Browser storage could not save your choice for future visits.
+      </aside>
+    )
+  if (!showNotice()) return null
   return (
-    <aside className="metricNotice" aria-label="Optional diagnostics">
-      <strong>Help improve Leafset</strong>
+    <aside className="metricNotice" aria-label="Usage analytics">
+      <strong>Usage analytics are on</strong>
       <p>
-        Share usage, device and error data, including file counts and sizes. Names and contents stay
-        private.{' '}
+        Leafset counts visits, actions and errors without a browser ID or document details.{' '}
         <a href="/privacy" target="_blank" rel="noreferrer">
           Privacy
         </a>
       </p>
       <div>
-        <button
-          onClick={() => {
-            hide(true)
-            void choose(false)
-          }}
-        >
-          No thanks
-        </button>
-        <button
-          onClick={() => {
-            hide(true)
-            void choose(true)
-          }}
-        >
-          Allow diagnostics
-        </button>
+        <button onClick={() => void choose('off')}>Turn off analytics</button>
+        <button onClick={() => void choose('analytics')}>Dismiss</button>
       </div>
     </aside>
   )
 }
 export function DiagnosticsLink({ open }: { open: () => void }) {
-  const on = useChoice()
+  const mode = useChoice()
   return (
     <button className="setting" onClick={open}>
       <Activity />
       <span className="fill">Diagnostics</span>
-      <small>{on ? 'On' : 'Off'}</small>
+      <small>{{ off: 'Off', analytics: 'Analytics', diagnostics: 'Detailed' }[mode]}</small>
       <ChevronRight />
     </button>
   )
 }
 export function DiagnosticsSettings() {
-  const on = useChoice()
+  const mode = useChoice()
+  const blocked = privacySignal()
   const issue = latestFailure()
   const [notice, setNotice] = useState('')
   const [reviewed, set] = useState<typeof issue>()
   const [busy, wait] = useState(false)
+  async function update(next: Sharing) {
+    const removing = hasReports() && next !== 'diagnostics'
+    wait(true)
+    set(undefined)
+    const ok = await choose(next)
+    wait(false)
+    setNotice(
+      !ok
+        ? 'Could not finish updating diagnostics. Check your connection and browser storage.'
+        : removing
+          ? 'Stored Leafset reports for this browser were removed. Reload open tabs to stop Cloudflare Web Analytics.'
+          : '',
+    )
+  }
   return (
     <div className="metricPanel">
+      {blocked && <p>Your browser’s privacy signal has turned off analytics and diagnostics.</p>}
+      {blocked && hasReports() && (
+        <button className="outline" disabled={busy} onClick={() => void update('off')}>
+          Remove stored reports
+        </button>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={mode !== 'off'}
+          disabled={busy || blocked}
+          onChange={(e) => void update(e.target.checked ? 'analytics' : 'off')}
+        />
+        Share usage analytics
+      </label>
       <p>
-        Share browser and device details, page performance, usage and error categories. This includes
-        build times, file counts and sizes. Your text, PDF, filenames and chat stay out of automatic
-        reports.
+        By default Leafset counts visits, actions and error categories by day, without a browser ID or
+        document details. Turning this off also stops detailed diagnostics.
       </p>
       <label>
         <input
           type="checkbox"
-          checked={on}
-          disabled={busy}
-          onChange={async (e) => {
-            const allow = e.target.checked
-            wait(true)
-            set(undefined)
-            const ok = await choose(allow)
-            wait(false)
-            setNotice(
-              !ok
-                ? 'Could not finish updating diagnostics. Check your connection and browser storage.'
-                : allow
-                  ? 'Diagnostics are on.'
-                  : 'Diagnostics are off. Stored Leafset reports for this browser were removed. Reload for the change to take effect in Cloudflare Web Analytics.',
-            )
-          }}
+          checked={mode === 'diagnostics'}
+          disabled={busy || blocked || mode === 'off'}
+          onChange={(e) => void update(e.target.checked ? 'diagnostics' : 'analytics')}
         />{' '}
         Share optional diagnostics
       </label>
-      {on && issue && (
+      <p>
+        Detailed reports add a random browser ID, device details, build times, file counts and sizes,
+        plus Cloudflare Web Analytics for page performance. Text, PDFs, filenames and chats stay out of
+        automatic reports.
+      </p>
+      {mode === 'diagnostics' && issue && (
         <section>
           <strong>Latest issue · {issue.event}</strong>
           <p>

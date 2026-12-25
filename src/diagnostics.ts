@@ -7,21 +7,45 @@ const change = 'leafset-insights-change'
 let current: Project | undefined
 let last: { event: Area; reason: Reason; detail: Metrics; files: FileInfo[] } | undefined
 let started = false
+let visited = false
+export let paused = false
 let beacon = false
 let heartbeat: number | undefined
 const recent = new Map<string, number>()
 const requests = new Set<Promise<boolean>>()
 
-export function choice() {
+export type Sharing = 'off' | 'analytics' | 'diagnostics'
+
+export function privacySignal() {
+  return (
+    navigator.doNotTrack === '1' ||
+    (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true
+  )
+}
+function saved() {
   if (!hosted) return 'off'
   try {
-    return localStorage.getItem(preference) || ''
+    return localStorage.getItem(preference)
   } catch {
     return 'off'
   }
 }
-export function enabled() {
-  return /^[0-9a-f-]{36}$/.test(choice())
+function identifier(value: string | null) {
+  return value && /^[0-9a-f]{8}-[0-9a-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(value)
+    ? value
+    : undefined
+}
+export function choice(): Sharing {
+  if (!hosted || paused || privacySignal()) return 'off'
+  const value = saved()
+  if (value === null || value === 'analytics') return 'analytics'
+  return identifier(value) ? 'diagnostics' : 'off'
+}
+export function showNotice() {
+  return choice() === 'analytics' && saved() === null
+}
+export function hasReports() {
+  return !!identifier(saved())
 }
 export function observe(fn: () => void) {
   window.addEventListener(change, fn)
@@ -122,7 +146,7 @@ function device(): Omit<Metrics, 'engine' | 'count' | 'bytes' | 'largest' | 'ms'
     memory: Math.round((navigator as Navigator & { deviceMemory?: number }).deviceMemory || 0),
   }
 }
-async function send(event: Area | 'forget', id: string, reason?: Reason, detail?: Metrics) {
+async function send(event: Area | 'forget', id?: string, reason?: Reason, detail?: Metrics) {
   try {
     const result = await fetch('/api/insights', {
       method: 'POST',
@@ -140,13 +164,16 @@ async function send(event: Area | 'forget', id: string, reason?: Reason, detail?
   }
 }
 function publish(event: Area, reason: Reason, detail: Metrics) {
-  const request = send(event, choice(), reason, detail)
+  const id = identifier(saved())
+  if (!id || privacySignal()) return false
+  const request = send(event, id, reason, detail)
   requests.add(request)
   void request.finally(() => requests.delete(request))
   return request
 }
 export function record(event: Area, error?: unknown, ms = 0, project = current, line = 0, column = 0) {
-  if (!hosted || !enabled()) return
+  const mode = choice()
+  if (mode === 'off') return
   try {
     const reason = error === undefined ? 'ok' : reasonFor(error)
     if (reason !== 'ok') {
@@ -154,6 +181,10 @@ export function record(event: Area, error?: unknown, ms = 0, project = current, 
       const now = Date.now()
       if (now - (recent.get(key) || 0) < 15000) return
       recent.set(key, now)
+    }
+    if (mode === 'analytics') {
+      if (event !== 'active' && event !== 'report') void send(event, undefined, reason)
+      return
     }
     const { files, ...summary } = measure(event === 'active' ? undefined : project)
     const detail: Metrics = {
@@ -174,14 +205,22 @@ export function record(event: Area, error?: unknown, ms = 0, project = current, 
   }
 }
 export async function sendNames() {
-  if (!enabled() || !last?.files.length) return false
+  if (choice() !== 'diagnostics' || !last?.files.length) return false
   const result = await publish('report', last.reason, { ...last.detail, files: last.files })
   if (result) last = undefined
   return result
 }
-function start() {
-  if (!enabled() || heartbeat !== undefined) return
-  record('visit', undefined, performance.now())
+function sync() {
+  const mode = choice()
+  if (mode !== 'diagnostics') stop()
+  if (mode === 'off') return
+  if (!visited) {
+    visited = true
+    record('visit', undefined, performance.now())
+  } else if (mode === 'diagnostics' && heartbeat === undefined) {
+    record('active')
+  }
+  if (mode !== 'diagnostics' || heartbeat !== undefined) return
   heartbeat = window.setInterval(() => {
     if (!document.hidden) record('active')
   }, 120000)
@@ -208,28 +247,36 @@ function stop() {
   recent.clear()
   last = undefined
 }
-export async function choose(allow: boolean) {
-  if (!hosted) return false
-  const old = choice()
+export async function choose(mode: Sharing) {
+  if (!hosted || (mode !== 'off' && privacySignal())) return false
+  const old = identifier(saved())
   try {
-    if (allow) {
-      if (!enabled()) localStorage.setItem(preference, crypto.randomUUID())
-      start()
+    if (mode === 'diagnostics') {
+      // Keep an outstanding erasure request until the server confirms it.
+      if (!old && !(await erase())) return false
+      if (!old) localStorage.setItem(preference, crypto.randomUUID())
     } else {
-      localStorage.setItem(preference, 'off')
-      stop()
-      if (old.length === 36) localStorage.setItem(preference + '-delete', old)
+      localStorage.setItem(preference, mode)
+      if (old) localStorage.setItem(preference + '-delete', old)
     }
+    paused = false
+    sync()
     window.dispatchEvent(new Event(change))
-    if (!allow) return erase()
+    if (old && mode !== 'diagnostics') return erase()
     return true
   } catch {
+    // A full or blocked store must not keep reporting after an opt-out.
+    if (mode !== 'diagnostics') {
+      paused = true
+      stop()
+      window.dispatchEvent(new Event(change))
+    }
     return false
   }
 }
 export async function erase() {
   try {
-    const id = localStorage.getItem(preference + '-delete')
+    const id = identifier(localStorage.getItem(preference + '-delete'))
     if (!id) return true
     await Promise.allSettled([...requests])
     if (!(await send('forget', id))) return false
@@ -267,13 +314,12 @@ export function install() {
   window.addEventListener('unhandledrejection', (e) => record('application', e.reason ?? 'unknown'))
   window.addEventListener('storage', (e) => {
     if (e.key === preference || e.key === null) {
-      if (enabled()) start()
-      else stop()
+      sync()
       window.dispatchEvent(new Event(change))
     }
   })
   window.addEventListener('online', () => void erase())
   void erase()
-  start()
+  sync()
 }
 install()
