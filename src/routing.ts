@@ -16,6 +16,7 @@ export const providers = [
   'OpenAI',
   'Claude',
   'Gemini',
+  'Sarvam',
   'OpenRouter',
   'DeepSeek',
   'Perplexity',
@@ -61,7 +62,11 @@ export function selectLinkModel(
 ): Link {
   const listed = link.models.includes(model)
   const manualModel =
-    !listed && allowUnlisted && !isLocalProvider(link.provider) && modelIDPattern.test(model)
+    !listed &&
+    allowUnlisted &&
+    link.provider !== 'Sarvam' &&
+    !isLocalProvider(link.provider) &&
+    modelIDPattern.test(model)
   const selected = listed || manualModel ? model : (link.models[0] ?? '')
   return {
     ...link,

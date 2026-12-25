@@ -74,6 +74,7 @@ async function photoPixels(img: HTMLImageElement) {
 }
 export function InputTools({
   links,
+  connect,
   reportUsage,
   view,
   notify,
@@ -81,6 +82,7 @@ export function InputTools({
   disabled,
 }: {
   links: Link[]
+  connect: (provider?: string) => void
   reportUsage: Threads['reportUsage']
   view: React.RefObject<EditorView | null>
   notify: (s: string) => void
@@ -96,14 +98,27 @@ export function InputTools({
   const [provider, chooseProvider] = useState('')
   const choices = demo
     ? []
-    : links.filter(
-        (l) =>
+    : links.flatMap((l) => {
+        if (connectionLabel(l) !== 'Connected') return []
+        // Pick a vision model independently of the user's writing model.
+        if (l.provider === 'Sarvam')
+          return l.models
+            .filter((m) => l.modelMetadata?.[m]?.imageInput)
+            .map((model) => ({
+              ...l,
+              model,
+              effort: model === l.model ? l.effort : undefined,
+            }))
+        if (
           ['OpenAI', 'Gemini', 'Claude'].includes(l.provider) &&
           l.model &&
-          connectionLabel(l) === 'Connected' &&
-          l.modelMetadata?.[l.model]?.imageInput !== false,
-      )
-  const selected = choices.find((l) => l.provider === provider) ?? (!provider ? choices[0] : undefined)
+          l.modelMetadata?.[l.model]?.imageInput !== false
+        )
+          return [l]
+        return []
+      })
+  const optionId = (l: Link) => (l.provider === 'Sarvam' ? l.provider + '/' + l.model : l.provider)
+  const selected = choices.find((l) => optionId(l) === provider) ?? (!provider ? choices[0] : undefined)
   const picture = useRef<HTMLImageElement>(null)
   const job = useRef<AbortController | null>(null)
   useEffect(
@@ -225,6 +240,17 @@ export function InputTools({
         createPortal(
           <Modal title="Whiteboard to LaTeX" close={close}>
             <p>Choose a formula or diagram. Tracing and local transcription run on this device.</p>
+            {!demo && !choices.length && (
+              <div className="connectStack">
+                <small>
+                  For online transcription, choose a vision model from Sarvam, OpenAI, Claude or Gemini.
+                  The ChatGPT plan connection accepts text only.
+                </small>
+                <button className="outline" disabled={busy} onClick={() => connect('Sarvam')}>
+                  Connect an image model
+                </button>
+              </div>
+            )}
             <input
               aria-label="Whiteboard photo"
               type="file"
@@ -271,14 +297,14 @@ export function InputTools({
                   </button>
                 </div>
                 <small>Local transcription needs a browser vision model.</small>
-                {choices.length > 0 ? (
+                {choices.length > 0 && (
                   <details>
                     <summary>Use a connected image model</summary>
                     <div className="connectStack">
                       <label>
                         Image model
                         <select
-                          value={selected?.provider ?? ''}
+                          value={selected ? optionId(selected) : ''}
                           disabled={busy}
                           onChange={(e) => chooseProvider(e.target.value)}
                         >
@@ -288,7 +314,7 @@ export function InputTools({
                             </option>
                           )}
                           {choices.map((l) => (
-                            <option key={l.provider} value={l.provider}>
+                            <option key={optionId(l)} value={optionId(l)}>
                               {l.provider} · {linkModelName(l)}
                             </option>
                           ))}
@@ -307,13 +333,6 @@ export function InputTools({
                       </button>
                     </div>
                   </details>
-                ) : (
-                  !demo && (
-                    <small>
-                      For online transcription, connect a vision model with an OpenAI, Claude or Gemini
-                      API key. The ChatGPT plan connector accepts text only.
-                    </small>
-                  )
                 )}
               </>
             )}

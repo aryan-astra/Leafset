@@ -256,6 +256,7 @@ export function Connections({
   function assigned(provider: string) {
     const chat = rules.Chat === 'Key:' + provider,
       edit = rules.Edit === 'Key:' + provider
+    if (!chat && !edit && provider === 'Sarvam') return 'none'
     return chat === edit ? 'both' : chat ? 'Chat' : 'Edit'
   }
   const [provider, choose] = useState(initial || links[0]?.provider || 'OpenAI')
@@ -443,7 +444,7 @@ export function Connections({
               </select>
             </label>
           )}
-          {!local && !demo && (
+          {!local && !demo && provider !== 'Sarvam' && (
             <details open={current.manualModel || undefined}>
               <summary>Use a model ID</summary>
               <label>
@@ -507,7 +508,7 @@ export function Connections({
             }}
           >
             <Check />
-            Use model
+            {provider === 'Sarvam' && task === 'none' ? 'Keep current routing' : 'Use model'}
           </button>
         </>
       ) : (
@@ -538,6 +539,15 @@ export function Connections({
                 {provider === 'Claude' ? 'Claude Console' : 'Google AI Studio'}
               </a>
               . API usage is separate from your {provider} subscription.
+            </small>
+          )}
+          {provider === 'Sarvam' && !demo && (
+            <small>
+              <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">
+                Get a Sarvam key <ArrowUpRight />
+              </a>{' '}
+              for your workspace. Leafset checks access through Document AI without uploading a file.
+              Your workspace pays for any requests you send.
             </small>
           )}
           {provider === 'Compatible' && (

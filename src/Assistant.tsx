@@ -788,6 +788,7 @@ export function Assistant({
           </button>
           <InputTools
             links={account.links}
+            connect={(provider) => account.connections(provider, p)}
             reportUsage={chat.reportUsage}
             key={chat.current.id}
             view={view}
