@@ -2,6 +2,14 @@
 
 Open **Leafset60** for the 60-second walkthrough or **Sarvam15** for the 15-second read-aloud spot. Both compositions are 1920 × 1080 at 60 fps. The captions are part of the picture.
 
+## The Pluto example
+
+The opening adapts the portfolio’s tilted orbit and “you are here” annotation. The inner paths are schematic. The diagram turns edge-on to show the inclination relative to Earth’s orbital plane. The second diagram uses the semimajor axis and eccentricity to compare Pluto’s nearest and farthest distances from the Sun. Its two dots represent different times.
+
+The figures are rounded from [NASA’s Pluto data](https://www.nasa.gov/wp-content/uploads/2009/12/pluto_lithograph.pdf) and [Pluto Facts](https://science.nasa.gov/dwarf-planets/pluto/facts/). The opening labels Neptune’s migration as one possible explanation, following [Renu Malhotra’s 1995 paper](https://arxiv.org/abs/astro-ph/9504036).
+
+The archive includes the finished paper and a fictional engineering resume in `examples/`. To open one in Leafset, choose **Import**, select its ZIP file and build the PDF. The resume shot compresses the build time.
+
 ## Preview and edit
 
 The local `Leafset-Shorts-Source.zip` contains both short compositions, the screen captures they use, the typography and the two finished stereo mixes. Extract the archive, open its folder and use Node 24 with npm.
