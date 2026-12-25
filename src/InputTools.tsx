@@ -180,7 +180,7 @@ export default function InputTools({
           confirm: true,
           ...(ocr
             ? { tool: 'parse', language }
-            : { model: link.model, effort: link.effort, question: question.trim() }),
+            : { model: link.model, effort: link.effort, question: question.trim() || undefined }),
         },
         controller.signal,
       )
