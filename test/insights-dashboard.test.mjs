@@ -5,6 +5,43 @@ import { DatabaseSync } from 'node:sqlite'
 import { request } from 'node:http'
 import { dashboard, sql } from '../scripts/insights.mjs'
 
+test('default analytics and feedback are bounded and independent of opt-in records', async (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(await readFile(new URL('../scripts/insights.sql', import.meta.url), 'utf8'))
+  db.exec(`
+    INSERT INTO analytics_daily VALUES
+      (date('now'), 'visit', 'ok', 7),
+      (date('now', '-29 days'), 'build', 'syntax', 3),
+      (date('now', '-30 days'), 'download', 'ok', 4);
+    INSERT INTO feedback(ts,kind,message,email) VALUES
+      (unixepoch()-7776001,'bug','expired',NULL),
+      (unixepoch()-7775000,'contact','oldest',NULL),
+      (unixepoch(),'feedback','<img>','example@example.test');
+  `)
+  const analytics = db.prepare(sql.analytics).all()
+  assert.deepEqual(
+    analytics.map(({ event, reason, count }) => [event, reason, count]),
+    [
+      ['visit', 'ok', 7],
+      ['build', 'syntax', 3],
+    ],
+  )
+  assert.equal(db.prepare(sql.daily).all().length, 0)
+  const feedback = db.prepare(sql.feedback)
+  assert.deepEqual(
+    feedback.all().map((r) => r.message),
+    ['<img>', 'oldest'],
+  )
+  assert.equal(feedback.get().email, 'example@example.test')
+  const insert = db.prepare("INSERT INTO feedback(ts,kind,message) VALUES(unixepoch(),'bug',?)")
+  for (let i = 0; i < 101; i++) insert.run(String(i))
+  const rows = feedback.all()
+  assert.equal(rows.length, 100)
+  assert.equal(rows[0].message, '100')
+  assert.equal(rows.at(-1).message, '1')
+})
+
 test('the dashboard reads the D1 schema with bounded reports and separate failure counts', async (t) => {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())

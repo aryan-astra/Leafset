@@ -8,6 +8,10 @@ import { promisify } from 'node:util'
 
 const execute = promisify(execFile)
 export const sql = {
+  analytics:
+    "SELECT day, event, reason, count FROM analytics_daily WHERE day BETWEEN date('now','-29 days') AND date('now') ORDER BY day DESC, count DESC, event, reason",
+  feedback:
+    "SELECT id, datetime(ts,'unixepoch') AS time, kind, message, email FROM feedback WHERE ts > unixepoch()-7776000 ORDER BY ts DESC, id DESC LIMIT 100",
   overview: 'SELECT overview.*, totals.enrollments FROM overview LEFT JOIN totals ON totals.id = 1',
   daily: 'SELECT * FROM daily',
   usage:

@@ -243,6 +243,16 @@
         monospace;
       overflow-wrap: anywhere;
     }
+    #feedback {
+      margin-top: 12px;
+      max-height: 396px;
+      overflow: auto;
+    }
+    #feedback p {
+      margin: 0 16px 16px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     footer {
       margin-top: 26px;
       border-top: 1px solid var(--line);
@@ -279,15 +289,50 @@
     }
   </style>
   <header>
-    <div class="filters"><strong>Leafset</strong><small>Private diagnostics</small></div>
+    <div class="filters"><strong>Leafset</strong><small>Private insights</small></div>
     <div class="filters">
       <span id="status" role="status">Connecting…</span><button id="refresh">Refresh</button>
     </div>
   </header>
   <main>
-    <h1>Usage and reliability</h1>
-    <small>Opted-in browsers · Last 30 days · UTC · Updates every minute while visible</small>
-    <div id="metrics" class="stats"></div>
+    <h1>Usage and feedback</h1>
+    <small>All times in UTC · Updates every minute while visible</small>
+    <section>
+      <div class="row">
+        <h2>Default usage analytics</h2>
+        <label
+          >View
+          <select id="analyticsView">
+            <option value="daily">Daily totals</option>
+            <option value="categories">Event categories</option>
+          </select>
+        </label>
+      </div>
+      <small>Last 30 calendar days · Counts exclude opt-in diagnostics and have no browser IDs.</small>
+      <div id="totals" class="stats"></div>
+      <div id="analytics" class="scroll"></div>
+    </section>
+    <section>
+      <div class="row">
+        <h2>Feedback</h2>
+        <label
+          >Type
+          <select id="feedbackKind">
+            <option value="">All</option>
+            <option value="feedback">Feedback</option>
+            <option value="bug">Bug report</option>
+            <option value="contact">Contact</option>
+          </select>
+        </label>
+      </div>
+      <small id="feedbackCount"></small>
+      <div id="feedback"></div>
+    </section>
+    <section>
+      <h2>Opt-in diagnostics</h2>
+      <small>Participating browsers only · Last 30 days unless otherwise marked</small>
+      <div id="metrics" class="stats"></div>
+    </section>
     <section>
       <div class="row">
         <h2>Daily activity</h2>
@@ -347,8 +392,8 @@
     </section>
   </main>
   <footer>
-    Keep this dashboard private. Reports may include filenames. Avoid sharing screenshots or the browser
-    launch link. Stop the local server with Ctrl+C.
+    Keep this dashboard private. Messages, email addresses and filenames can identify people. Avoid
+    sharing screenshots or the browser launch link. Stop the local server with Ctrl+C.
   </footer>
   <script>
     const key = location.hash.slice(1)
@@ -383,6 +428,77 @@
     }
     let data,
       reports = []
+    function stats(id, metrics) {
+      byId(id).replaceChildren(
+        ...metrics.map(([title, value]) => {
+          const el = node('div', title, 'stat')
+          el.append(node('b', number(value)))
+          return el
+        }),
+      )
+    }
+    function showAnalytics() {
+      const days = new Map()
+      for (const { day, event, reason, count } of data.analytics) {
+        if (!days.has(day))
+          days.set(day, {
+            day,
+            visit: 0,
+            project: 0,
+            built: 0,
+            build: 0,
+            download: 0,
+            joined: 0,
+            errors: 0,
+          })
+        const item = days.get(day)
+        if (Object.hasOwn(item, event) && event !== 'day') item[event] += count
+        if (reason !== 'ok') item.errors += count
+      }
+      const rows = [...days.values()]
+      const total = (field) => rows.reduce((sum, r) => sum + r[field], 0)
+      stats('totals', [
+        ['Visits', total('visit')],
+        ['Projects opened', total('project')],
+        ['Successful builds', total('built')],
+        ['Errors', total('errors')],
+      ])
+      if (byId('analyticsView').value === 'categories')
+        return table(
+          'analytics',
+          ['Day', 'Event', 'Reason', 'Count'],
+          data.analytics.map((r) => [r.day, r.event, r.reason, r.count]),
+        )
+      table(
+        'analytics',
+        ['Day', 'Visits', 'Projects', 'Built', 'Failed', 'Downloads', 'Joins', 'Errors'],
+        rows.map((r) => [r.day, r.visit, r.project, r.built, r.build, r.download, r.joined, r.errors]),
+      )
+    }
+    function showFeedback() {
+      const kind = byId('feedbackKind').value
+      const matches = data.feedback.filter((r) => !kind || r.kind === kind)
+      byId('feedbackCount').textContent =
+        matches.length + ' of ' + data.feedback.length + ' messages · Latest 100 within 90 days'
+      const list = byId('feedback')
+      list.replaceChildren()
+      if (!matches.length) list.append(node('div', 'No matching messages.', 'empty'))
+      for (const { time, kind, message, email } of matches) {
+        const row = node('details')
+        const summary = node('summary')
+        const label = kind === 'bug' ? 'Bug report' : kind === 'contact' ? 'Contact' : 'Feedback'
+        summary.append(node('time', time), node('strong', label))
+        const body = node('p', message)
+        body.dir = 'auto'
+        row.append(summary, body)
+        if (email) {
+          const contact = node('details', null, 'names')
+          contact.append(node('summary', 'Reveal reply email'), node('p', email))
+          row.append(contact)
+        }
+        list.append(row)
+      }
+    }
     function groupUsage() {
       const group = byId('group')
       const groups = new Map()
@@ -494,7 +610,10 @@
       }
     }
     function show(snapshot) {
+      const feedbackChanged = JSON.stringify(data?.feedback) !== JSON.stringify(snapshot.feedback)
       data = snapshot
+      showAnalytics()
+      if (feedbackChanged) showFeedback()
       const o = data.overview[0]
       const total = (field) => data.daily.reduce((sum, day) => sum + day[field], 0)
       const metrics = [
@@ -507,13 +626,7 @@
         ['Failed builds', total('failures')],
         ['Errors', data.errors.reduce((sum, item) => sum + item.total, 0)],
       ]
-      byId('metrics').replaceChildren(
-        ...metrics.map(([title, value]) => {
-          const el = node('div', title, 'stat')
-          el.append(node('b', number(value)))
-          return el
-        }),
-      )
+      stats('metrics', metrics)
       table(
         'daily',
         ['Day', 'Browsers', 'Opens', 'Projects', 'Built', 'Failed', 'Avg build', 'Errors'],
@@ -580,6 +693,12 @@
       }
     }
     button.onclick = refresh
+    byId('analyticsView').onchange = () => {
+      if (data) showAnalytics()
+    }
+    byId('feedbackKind').onchange = () => {
+      if (data) showFeedback()
+    }
     byId('group').onchange = () => {
       if (data) groupUsage()
     }
