@@ -40,6 +40,8 @@ try {
       return route.abort()
     }
     const json = (body) => route.fulfill({ json: body })
+    if (url.pathname === '/api/storage/config' && route.request().method() === 'GET' && !url.search)
+      return json({ providers: [], claude: false })
     if (url.pathname === '/api/session') return json({ sharing: true, status: 'connected' })
     if (url.pathname === '/api/models')
       return json({ models: [{ slug: 'dynamic', displayName: 'Current model' }] })
