@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './changes'
-import { purposes, type Purpose, purposeFor, webOrigin } from './device'
+import { notifyPlanChange, planChannel, purposes, type Purpose, purposeFor, webOrigin } from './device'
 import { Brand } from './brand/Brand'
 import { Check, LoaderCircle } from 'lucide-react'
 
@@ -15,12 +15,16 @@ const permissions = {
 }
 
 // Accept only handles issued through this specific port. A second tab cannot adopt a local session.
-function serve(kind: Purpose, port: MessagePort, done: () => void) {
+function serve(kind: Purpose, port: MessagePort, done: () => void, approval?: string) {
   const owned = new Map<string, string>()
+  const updates =
+    kind === 'plan' && typeof BroadcastChannel === 'function' ? new BroadcastChannel(planChannel) : null
+  if (updates) updates.onmessage = stop
   const life = new AbortController()
   function stop() {
     if (life.signal.aborted) return
     life.abort()
+    updates?.close()
     window.removeEventListener('pagehide', stop)
     clearInterval(timer)
     port.postMessage('end')
@@ -55,7 +59,10 @@ function serve(kind: Purpose, port: MessagePort, done: () => void) {
           (!Array.isArray(body.credentials) || !body.credentials.every(owns)))
       )
         throw Error('Reconnect on this device.')
-      const result = await api(route, body, signal)
+      // The approved account stays in this popup. The hosted tab cannot change it.
+      const request = kind === 'plan' ? { ...body, pairing: false, planApproval: approval } : body
+      const result = await api(route, request, signal)
+      if (result.stalePlan) return stop()
       if (result.handle) owned.set(result.handle, 'agent-stop')
       if (result.ticket) owned.set(result.ticket, 'stop-auth')
       if (result.credential)
@@ -74,12 +81,21 @@ function serve(kind: Purpose, port: MessagePort, done: () => void) {
   return stop
 }
 
+type PlanPreview = {
+  status: string
+  sharing: boolean
+  approval?: string
+  identity?: { name?: string; email?: string }
+  profileLabel?: string
+}
+
 export function DeviceWindow({ kind }: { kind: Purpose }) {
   const [ready, setReady] = useState(false)
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const [stop, setStop] = useState<() => void>()
   const [ended, finish] = useState(false)
+  const [plan, preview] = useState<PlanPreview>()
   useEffect(() => {
     function request(e: MessageEvent) {
       if (
@@ -94,26 +110,49 @@ export function DeviceWindow({ kind }: { kind: Purpose }) {
     window.opener?.postMessage({ type: 'leafset-ready', kind }, webOrigin)
     return () => window.removeEventListener('message', request)
   }, [kind])
-  async function allow() {
+  useEffect(() => {
+    if (!ready || kind !== 'plan') return
+    const controller = new AbortController()
+    void api('session', { pairing: true }, controller.signal)
+      .then(preview)
+      .catch((e) => {
+        if (!controller.signal.aborted) warn(e.message)
+      })
+    return () => controller.abort()
+  }, [ready, kind])
+  async function allow(newProfile = false) {
     if (!ready || busy || ended || stop) return
     warn('')
     wait(true)
     try {
       if (kind === 'plan') {
-        const state = await api('session')
-        const auth = state.sharing
-          ? state
-          : await api('signin', { reconsent: state.status === 'connected' })
-        if (!auth.sharing || auth.status !== 'connected')
-          throw Error('Plan access is off. Check your ChatGPT connection and try again.')
+        if (newProfile || !plan?.approval) {
+          const auth = await api('signin', {
+            pairing: true,
+            newProfile,
+            reconsent: !newProfile && plan?.status === 'connected',
+          })
+          notifyPlanChange()
+          preview(auth)
+          if (!auth.sharing || !auth.approval)
+            throw Error('Plan access is off. Check your ChatGPT connection and try again.')
+          return // Show the signed-in account before granting this tab access.
+        }
+        const check = await api('session', { planApproval: plan.approval })
+        if (check.stalePlan || !check.sharing) {
+          preview(await api('session', { pairing: true }))
+          throw Error('The active account changed. Review it before connecting.')
+        }
       }
       if (!window.opener || window.opener.closed) throw Error('Reopen this connection from Leafset.')
       const { port1, port2 } = new MessageChannel()
       window.opener.postMessage({ type: 'leafset-approved', kind }, webOrigin, [port2])
-      const close = serve(kind, port1, () => finish(true))
+      const close = serve(kind, port1, () => finish(true), plan?.approval)
       setStop(() => close)
       window.opener.focus()
     } catch (e) {
+      if (kind === 'plan' && !stop && newProfile)
+        preview(await api('session', { pairing: true }).catch(() => undefined))
       warn((e as Error).message)
     } finally {
       wait(false)
@@ -154,18 +193,33 @@ export function DeviceWindow({ kind }: { kind: Purpose }) {
               Approve only if you opened this window from leafset.pages.dev. Closing it ends access for
               that tab.
             </small>
-            <button className="primary" disabled={busy} onClick={allow}>
+            {plan?.status === 'connected' && (
+              <p role="status">
+                Signed in as{' '}
+                <strong>{plan.identity?.email || plan.identity?.name || plan.profileLabel}</strong>
+              </p>
+            )}
+            <button
+              className="primary"
+              disabled={busy || (kind === 'plan' && !plan && !error)}
+              onClick={() => allow()}
+            >
               {busy ? (
                 <>
                   <LoaderCircle className="spin" />
                   Finish signing in
                 </>
-              ) : kind === 'plan' ? (
+              ) : kind === 'plan' && !plan?.approval ? (
                 'Continue with ChatGPT'
               ) : (
                 'Allow connection'
               )}
             </button>
+            {plan?.profileLabel && (
+              <button className="outline" disabled={busy} onClick={() => allow(true)}>
+                Use another ChatGPT account
+              </button>
+            )}
             <button
               onClick={() => {
                 if (busy) void api('cancel').catch(() => {})

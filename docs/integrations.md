@@ -8,10 +8,12 @@ With [Claude sign-in configured](storage-sync.md#local-operator-setup), **Contin
 
 For direct connections, [run the latest local build](local-setup.md#run-the-prepared-copy) at `http://127.0.0.1:4173` on the same computer. Open the connection in your web tab, allow the pop-up and check its address before approving it. Keep the window open. Your project stays in the web library.
 
-- **ChatGPT** → **Connect my ChatGPT plan** opens the local sign-in prompt. The local service manages plan authorization. To remove its saved sign-in, disconnect in the local edition.
+- **ChatGPT** → **Connect my ChatGPT plan** opens the local Windows companion. Sign in with your own eligible Plus or Pro account, check the account shown and select **Allow connection**. Choose **Use another ChatGPT account** to add a different account or workspace. This changes the active account in local Leafset and ends previous tab approvals. Disconnect in the local edition to remove the active account’s saved credentials.
 - **Claude** → **Use Claude API key** or **Settings → AI connections** lets you connect your own provider after approval. A Claude API key has separate billing from a Claude subscription.
 - **Settings → Storage** supports [direct device sync](storage-sync.md) and local folders without pairing. **Manual backup options** can use the paired local window.
 - **Project settings → Local agent · MCP** requires both device approval and enabling access for that project.
+
+The [local ChatGPT sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) registers each account and workspace separately. The companion stores an opaque host ID for the Windows user and sends it on subsequent sign-ins. No developer account or API key is needed. You can also switch in local **Settings → ChatGPT**. Review [ChatGPT usage](https://chatgpt.com/settings/usage) for app limits. The [five-hour Plus allowance](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) is shared across apps.
 
 The browser pairs only the requesting tab and its local window. The web tab handles keys and tokens you type and sends them to the local window through a browser message channel. Cloudflare does not receive them. Each window grants a separate permission. Close it or select Disconnect there to end access. Reloading the web tab requires pairing again. Reconnect and resume cloud backups after a disconnection.
 

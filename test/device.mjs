@@ -15,6 +15,8 @@ const failures = []
 const calls = []
 const sample = randomUUID()
 const credential = randomUUID()
+let planApproval = randomUUID()
+let planAccount = 'first@example.invalid'
 const link = {
   credential,
   provider: 'Claude',
@@ -35,6 +37,7 @@ await context.route('**/*', async (r) => {
   if (['https://chatgpt.com/', 'https://claude.ai/new'].includes(req.url()))
     return r.fulfill({ contentType: 'text/html', body: '<title>Provider</title>' })
   if (origin === webOrigin || origin === localOrigin) {
+    if (origin === webOrigin && path === '/api/insights') return r.fulfill({ status: 204 })
     if (path === '/api/storage/config') return r.fulfill({ json: { providers: [] } })
     if (path === '/api/repository') return r.fulfill({ json: { stars: 1, slug: 'aryan-astra/Leafset' } })
     if (!path.startsWith('/api/') && (path === '/' || /^\/(?:assets\/)?[\w.-]+$/.test(path))) {
@@ -49,7 +52,22 @@ await context.route('**/*', async (r) => {
       const body = req.postDataJSON()
       calls.push(path)
       const ok = (json) => r.fulfill({ json })
-      if (path === '/api/session') return ok({ status: 'connected', sharing: true })
+      if (path === '/api/signin' || path === '/api/session') {
+        if (path === '/api/signin') {
+          if (!body.newProfile || body.reconsent) return ok({ error: 'Unexpected sign-in' })
+          planAccount = body.pairing ? 'other@example.invalid' : 'third@example.invalid'
+          planApproval = randomUUID()
+        }
+        if ('planApproval' in body && body.planApproval !== planApproval) return ok({ stalePlan: true })
+        return ok({
+          status: 'connected',
+          sharing: true,
+          identity: { email: planAccount },
+          ...(body.pairing && { profileLabel: 'Personal', approval: planApproval }),
+        })
+      }
+      if (path === '/api/ask' && !body.credential && body.planApproval !== planApproval)
+        return ok({ stalePlan: true })
       if (path === '/api/models')
         return ok({ models: [{ slug: 'plan-test', displayName: 'Plan test' }] })
       if (path === '/api/add-key' && body.key === sample && body.provider === 'Claude') return ok(link)
@@ -127,10 +145,22 @@ try {
   const cancel = page.waitForEvent('popup')
   await click('Connect my ChatGPT plan')
   const cancelled = await cancel
+  await cancelled.getByText(planAccount, { exact: true }).waitFor()
   await click('Cancel', cancelled)
   await page.getByText('Connection cancelled.').waitFor()
-  assert.deepEqual(calls, [])
-  const plan = await approve('Connect my ChatGPT plan', 'Continue with ChatGPT')
+  assert.deepEqual(calls, ['/api/session'])
+  const popup = page.waitForEvent('popup')
+  await click('Connect my ChatGPT plan')
+  const plan = await popup
+  await plan.setViewportSize({ width: 320, height: 568 })
+  await plan.getByText(planAccount, { exact: true }).waitFor()
+  await click('Use another ChatGPT account', plan)
+  await plan.getByText('other@example.invalid', { exact: true }).waitFor()
+  assert.equal(await plan.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  assert.equal(await page.getByText('other@example.invalid', { exact: true }).count(), 0)
+  assert.equal(calls.includes('/api/models'), false)
+  await click('Allow connection', plan)
+  await plan.getByText('Connected to leafset.pages.dev', { exact: true }).waitFor()
   await click('Research paper')
   await click('Create project')
   await page.locator('.cm-content').waitFor()
@@ -166,7 +196,14 @@ try {
   await page.getByText(/^Saved .*zip/).waitFor()
   await click('Disconnect')
   await click('Close')
-  await click('Disconnect', plan)
+  const local = await context.newPage()
+  await local.goto(localOrigin)
+  await click('Continue locally', local)
+  await click('Settings', local)
+  await click('Use another ChatGPT account', local)
+  await plan.getByText('Disconnected. You can close this window.').waitFor()
+  assert.equal(planAccount, 'third@example.invalid')
+  await local.close()
   await agent.close()
   await models.close()
   await storage.close()

@@ -1,6 +1,13 @@
 // One capability per approved window. No public HTTP listener or cross-origin API cookies.
 export const localOrigin = 'http://127.0.0.1:4173'
 export const webOrigin = 'https://leafset.pages.dev'
+export const planChannel = 'leafset-chatgpt'
+export function notifyPlanChange() {
+  if (typeof BroadcastChannel !== 'function') return
+  const channel = new BroadcastChannel(planChannel)
+  channel.postMessage('changed')
+  channel.close()
+}
 export const purposes = {
   plan: 'ChatGPT',
   models: 'AI connections',

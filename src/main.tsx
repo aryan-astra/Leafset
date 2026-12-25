@@ -23,7 +23,7 @@ import { PortraitPicker } from './PortraitPicker'
 import { PageOrbit } from './PreviewArt'
 import { demo } from './mode'
 import { hosted } from './hosted'
-import { disconnectDevice, localOrigin, purposes, type Purpose } from './device'
+import { disconnectDevice, localOrigin, planChannel, purposes, type Purpose } from './device'
 import { DeviceLink, useDevice } from './DeviceLink'
 import { DeviceWindow } from './DeviceWindow'
 import chatgptIcon from './brand/chatgpt.svg'
@@ -110,6 +110,8 @@ function App() {
   const [error, fail] = useState('')
   const [session, auth] = useState<Session>({ status: 'disconnected', sharing: false })
   const plan = useDevice('plan')
+  const [planVersion, updatePlan] = useState(0)
+  const planUpdates = useRef<BroadcastChannel | null>(null)
   const cloud = useDevice('storage')
   const chatgpt = useChatGPTModels(session.sharing)
   const [waiting, wait] = useState(false)
@@ -151,6 +153,20 @@ function App() {
     })
   }, [])
   useEffect(() => {
+    if (hosted || demo || typeof BroadcastChannel !== 'function') return
+    const channel = new BroadcastChannel(planChannel)
+    planUpdates.current = channel
+    channel.onmessage = () => {
+      sessionStorage.removeItem('creditsOff')
+      auth({ status: 'disconnected', sharing: false })
+      updatePlan((v) => v + 1)
+    }
+    return () => {
+      channel.close()
+      planUpdates.current = null
+    }
+  }, [])
+  useEffect(() => {
     if (hosted && !plan) {
       auth({ status: 'disconnected', sharing: false })
       sessionStorage.removeItem('creditsOff')
@@ -163,7 +179,7 @@ function App() {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [plan])
+  }, [plan, planVersion])
   const [last, remember] = useState(() => (demo ? null : localStorage.getItem('lastEntry')))
   const badge = (method: string) =>
     last === method && (
@@ -271,15 +287,19 @@ function App() {
     if (!demo) sessionStorage.removeItem('inside')
     navigate('back', () => set('welcome'))
   }
-  async function signIn() {
+  async function signIn(newProfile = false) {
     wait(true)
     show('')
     fail('')
     try {
       const state = await api('signin', {
-        reconsent: session.status === 'connected' && !session.sharing,
+        reconsent: !newProfile && session.status === 'connected' && !session.sharing,
+        newProfile,
       })
+      sessionStorage.removeItem('creditsOff')
+      planUpdates.current?.postMessage('changed')
       auth(state)
+      if (session.sharing && state.sharing) chatgpt.refreshModels()
       if (state.status !== 'connected')
         throw Error('The ChatGPT connection is unavailable. Continue locally to edit and compile.')
       if (state.sharing) chooseProvider('Connected')
@@ -591,6 +611,11 @@ function App() {
                     Connect ChatGPT
                   </button>
                 )}
+                {!hosted && !demo && connected && (
+                  <button className="outline" onClick={() => signIn(true)}>
+                    Use another ChatGPT account
+                  </button>
+                )}
                 {demo ? (
                   <small>Preview requests stay on this device.</small>
                 ) : (
@@ -603,7 +628,10 @@ function App() {
                         onClick={async () => {
                           try {
                             if (hosted) disconnectDevice('plan')
-                            else auth(await api('disconnect'))
+                            else {
+                              auth(await api('disconnect'))
+                              planUpdates.current?.postMessage('changed')
+                            }
                             sessionStorage.removeItem('creditsOff')
                           } catch (e) {
                             fail((e as Error).message)
@@ -707,8 +735,11 @@ function App() {
                 . Under Connected App Limits, turn on Leafset and save. Choose 100% to allow the full
                 plan allowance. Keep extra credits off to avoid paid usage.
               </p>
-              <button className="primary submit" onClick={signIn}>
+              <button className="primary submit" onClick={() => signIn()}>
                 Continue with ChatGPT <ArrowRight />
+              </button>
+              <button className="outline" onClick={() => signIn(true)}>
+                Use another ChatGPT account
               </button>
             </>
           )}
