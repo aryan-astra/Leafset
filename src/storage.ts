@@ -30,14 +30,17 @@ export function watchProjects(refresh: () => void) {
   const resume = () => {
     if (!document.hidden) schedule()
   }
+  const restore = (event: PageTransitionEvent) => {
+    if (event.persisted) resume()
+  }
   updates?.addEventListener('message', schedule)
   document.addEventListener('visibilitychange', resume)
-  window.addEventListener('pageshow', resume)
+  window.addEventListener('pageshow', restore)
   return () => {
     clearTimeout(timer)
     updates?.removeEventListener('message', schedule)
     document.removeEventListener('visibilitychange', resume)
-    window.removeEventListener('pageshow', resume)
+    window.removeEventListener('pageshow', restore)
   }
 }
 let local: Promise<IDBDatabase> | undefined

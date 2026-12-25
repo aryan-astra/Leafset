@@ -141,7 +141,7 @@ function App() {
         const data = await (await import('./demo')).examples()
         list(data)
         if (demo === 'editor') open(data.find((p) => p.files['methods.tex']) ?? data[0])
-      } else await reload()
+      } else if (screen === 'library') await reload()
     }
     initial().catch((error) => {
       record('startup', error)
