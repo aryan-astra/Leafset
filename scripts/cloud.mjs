@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { check, failure } from './providers.mjs'
 
-const graph = 'https://graph.microsoft.com/v1.0/me/drive'
 const dropboxApi = 'https://api.dropboxapi.com/2/files/'
 const dropboxContent = 'https://content.dropboxapi.com/2/files/'
 const maxZip = 48 * 1024 * 1024
@@ -11,7 +10,6 @@ const backupName = (name) =>
 
 async function request(url, options, signal, format = 'json') {
   const response = await fetch(url, { ...options, signal, redirect: 'manual' })
-  if (format === 'redirect' && response.status === 302) return response.headers.get('location')
   check(
     response.ok,
     response.status === 401 || response.status === 403
@@ -59,86 +57,44 @@ function dropboxArgs(value) {
 }
 
 async function connect({ provider, key }, signal) {
-  check(provider === 'Dropbox' || provider === 'OneDrive', 'Choose a supported cloud provider.')
+  check(provider === 'Dropbox', 'Choose a supported cloud provider.')
   check(typeof key === 'string' && /^[!-~]{16,8192}$/.test(key), 'Enter your cloud access token.')
-  let root
-  if (provider === 'Dropbox') await dropboxList(key, '', signal)
-  else {
-    const folder = await request(graph + '/special/approot', { headers: authorization(key) }, signal)
-    check(typeof folder.id === 'string' && folder.folder, 'Could not open the OneDrive app folder.')
-    root = graph + '/items/' + encodeURIComponent(folder.id)
-  }
+  await dropboxList(key, '', signal)
   const credential = randomUUID(),
     expires = Date.now() + 3600000
-  links.set(credential, { provider, key, root, expires })
+  links.set(credential, { key, expires })
   return { credential, provider, expires }
 }
 
-async function list({ provider, key, root }, page, signal) {
+async function list({ key }, page, signal) {
   check(
     page === undefined || (typeof page === 'string' && page.length < 16000),
     'Select a valid backup page.',
   )
-  if (provider === 'Dropbox') {
-    const result = await dropboxList(key, page, signal)
-    const files = (result.entries || []).filter((f) => f['.tag'] === 'file' && backupName(f.name))
-    files.sort((a, b) => b.name.localeCompare(a.name))
-    return {
-      files: files.map(({ name, size }) => ({ id: name, name, size })),
-      nextPageToken: result.has_more ? result.cursor : '',
-    }
-  }
-  const params = new URLSearchParams({
-    $top: '100',
-    $select: 'name,size,file',
-    $orderby: 'lastModifiedDateTime desc',
-  })
-  if (page) params.set('$skiptoken', page)
-  const result = await request(root + '/children?' + params, { headers: authorization(key) }, signal)
-  const files = (result.value || []).filter((f) => f.file && backupName(f.name))
-  const next = result['@odata.nextLink']
+  const result = await dropboxList(key, page, signal)
+  const files = (result.entries || []).filter((f) => f['.tag'] === 'file' && backupName(f.name))
+  files.sort((a, b) => b.name.localeCompare(a.name))
   return {
     files: files.map(({ name, size }) => ({ id: name, name, size })),
-    nextPageToken: next ? new URL(next).searchParams.get('$skiptoken') : '',
+    nextPageToken: result.has_more ? result.cursor : '',
   }
 }
 
-async function read({ provider, key, root }, name, signal) {
+async function read({ key }, name, signal) {
   check(backupName(name), 'Select a Leafset ZIP backup.')
-  const headers = authorization(key)
-  let zip
-  if (provider === 'Dropbox') {
-    zip = await request(
-      dropboxContent + 'download',
-      {
-        method: 'POST',
-        headers: { ...headers, 'Dropbox-API-Arg': dropboxArgs({ path: '/' + name }) },
-      },
-      signal,
-      'bytes',
-    )
-  } else {
-    const location = await request(
-      root + ':/' + encodeURIComponent(name) + ':/content',
-      { headers },
-      signal,
-      'redirect',
-    )
-    const url = new URL(location)
-    check(
-      url.protocol === 'https:' &&
-        !url.username &&
-        !url.password &&
-        !url.port &&
-        /\.(1drv|sharepoint|onedrive)\.com$/.test(url.hostname),
-      'OneDrive supplied an unexpected download address.',
-    )
-    zip = await request(url, {}, signal, 'bytes')
-  }
+  const zip = await request(
+    dropboxContent + 'download',
+    {
+      method: 'POST',
+      headers: { ...authorization(key), 'Dropbox-API-Arg': dropboxArgs({ path: '/' + name }) },
+    },
+    signal,
+    'bytes',
+  )
   return { bytes: zip.toString('base64') }
 }
 
-async function save({ provider, key, root }, data, signal) {
+async function save({ key }, data, signal) {
   check(
     data.confirm === true &&
       backupName(data.name) &&
@@ -149,25 +105,18 @@ async function save({ provider, key, root }, data, signal) {
   const body = Buffer.from(data.bytes, 'base64')
   check(body.length <= maxZip && body[0] === 80 && body[1] === 75, 'Choose a ZIP under 48 MB.')
   const headers = { ...authorization(key), 'Content-Type': 'application/octet-stream' }
-  const file =
-    provider === 'Dropbox'
-      ? await request(
-          dropboxContent + 'upload',
-          {
-            method: 'POST',
-            body,
-            headers: {
-              ...headers,
-              'Dropbox-API-Arg': dropboxArgs({ path: '/' + data.name, mode: 'overwrite', mute: true }),
-            },
-          },
-          signal,
-        )
-      : await request(
-          root + ':/' + encodeURIComponent(data.name) + ':/content',
-          { method: 'PUT', headers, body },
-          signal,
-        )
+  const file = await request(
+    dropboxContent + 'upload',
+    {
+      method: 'POST',
+      body,
+      headers: {
+        ...headers,
+        'Dropbox-API-Arg': dropboxArgs({ path: '/' + data.name, mode: 'overwrite', mute: true }),
+      },
+    },
+    signal,
+  )
   return { id: file.id }
 }
 

@@ -48,6 +48,10 @@ test('Dropbox ZIP upload, list pages, download and disconnect use an authorized 
   assert.deepEqual(await cloud('cloud-save', { credential, name, bytes, confirm: true }), {
     id: 'fake-file',
   })
+  assert.match(
+    (await cloud('cloud-read', { credential, id: '../another.zip' })).error,
+    /Select a Leafset ZIP/,
+  )
   const downloaded = await cloud('cloud-read', { credential, id: name })
   assert.equal(restore(Buffer.from(downloaded.bytes, 'base64'), name).files['main.tex'], 'example')
   await cloud('cloud-forget', { credential })
@@ -55,52 +59,9 @@ test('Dropbox ZIP upload, list pages, download and disconnect use an authorized 
   assert.equal(calls.length, 5)
 })
 
-test('OneDrive confines operations to its app folder and strips credentials from the download', async (t) => {
-  const endpoint = 'https://graph.microsoft.com/v1.0/me/drive/items/app-id'
-  let download = 'https://abc.files.1drv.com/mock-download'
-  t.mock.method(globalThis, 'fetch', async (resource, options) => {
-    const url = String(resource)
-    if (url === download) {
-      assert.equal(options.headers, undefined)
-      return new Response(zip)
-    }
-    assert.equal(options.headers.Authorization, 'Bearer ' + key)
-    if (url.endsWith('/special/approot')) return Response.json({ id: 'app-id', folder: {} })
-    if (url.startsWith(endpoint + '/children?')) {
-      const next = new URL(url).searchParams.get('$skiptoken')
-      return Response.json(
-        next
-          ? { value: [{ name, size: zip.length, file: {} }] }
-          : {
-              value: [],
-              '@odata.nextLink': 'https://graph.microsoft.com/example?$skiptoken=test-page',
-            },
-      )
-    }
-    assert.equal(url, endpoint + ':/' + encodeURIComponent(name) + ':/content')
-    if (options.method === 'PUT') {
-      assert.deepEqual(options.body, zip)
-      return Response.json({ id: 'fake-file' })
-    }
-    return Response.redirect(download)
-  })
-  const { credential } = await cloud('cloud-connect', { provider: 'OneDrive', key })
-  const { nextPageToken } = await cloud('cloud-list', { credential })
-  assert.equal(nextPageToken, 'test-page')
-  assert.deepEqual((await cloud('cloud-list', { credential, page: nextPageToken })).files, [
-    { id: name, name, size: zip.length },
-  ])
-  assert.deepEqual(await cloud('cloud-save', { credential, name, bytes, confirm: true }), {
-    id: 'fake-file',
-  })
-  assert.deepEqual(await cloud('cloud-read', { credential, id: name }), { bytes })
+test('Reject unknown backup services before using a credential', async () => {
   assert.match(
-    (await cloud('cloud-read', { credential, id: '../another.zip' })).error,
-    /Select a Leafset ZIP/,
-  )
-  download = 'https://example.test/mock-download'
-  assert.match(
-    (await cloud('cloud-read', { credential, id: name })).error,
-    /unexpected download address/,
+    (await cloud('cloud-connect', { provider: 'unsupported', key })).error,
+    /supported cloud provider/,
   )
 })
