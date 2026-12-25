@@ -366,6 +366,8 @@ function App() {
     else show('')
   }
   const connected = session.status === 'connected'
+  const claudeTesting =
+    hosted && claudeEnabled && !claude && import.meta.env.VITE_LEAFSET_CLAUDE_PUBLIC !== 'true'
   return (
     <div className="app" style={{ '--code-size': size + 'px' } as React.CSSProperties}>
       {active ? (
@@ -415,7 +417,8 @@ function App() {
               {badge('ChatGPT')}
             </button>
             <button
-              className="pill claude"
+              className={claudeEnabled ? 'pill claudeSignIn' : 'pill claude'}
+              aria-describedby={claudeTesting ? 'claudeTesters' : undefined}
               aria-description={last === 'Claude' ? 'Last used' : undefined}
               onClick={() => {
                 if (claudeEnabled) {
@@ -429,6 +432,9 @@ function App() {
               {claudeEnabled || hosted ? 'Continue with Claude' : 'Use Claude API key'}
               {badge('Claude')}
             </button>
+            {claudeTesting && (
+              <small id="claudeTesters">Claude sign-in is limited to invited testers.</small>
+            )}
             <button
               className="guest"
               aria-description={last === 'Local' ? 'Last used' : undefined}
@@ -613,10 +619,10 @@ function App() {
               </div>
               {claudeEnabled && (
                 <div className="providerSettings">
-                  <div className="setting">
-                    <span className="claudeSymbol" aria-hidden="true" />
-                    <span className="fill">Claude profile</span>
-                    {claude ? (
+                  {claude ? (
+                    <div className="setting">
+                      <span className="claudeSymbol" aria-hidden="true" />
+                      <span className="fill">Claude profile</span>
                       <button
                         onClick={async () => {
                           try {
@@ -630,15 +636,31 @@ function App() {
                         <LogOut />
                         Sign out of Claude
                       </button>
-                    ) : (
-                      <button onClick={connectClaude}>Sign in with Claude</button>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <button className="claudeSignIn" onClick={connectClaude}>
+                      <span className="claudeSymbol" aria-hidden="true" />
+                      Sign in with Claude
+                    </button>
+                  )}
                   <small>
                     {claude && (claude.identity.name || claude.identity.email)
                       ? (claude.identity.name || claude.identity.email) + ' · '
                       : ''}
+                    {claudeTesting && 'Claude sign-in is limited to invited testers. '}
                     Profile only. Choose a model separately for writing.
+                    {!claude && (
+                      <>
+                        {' '}
+                        <a href="/privacy" target="_blank" rel="noreferrer">
+                          Privacy
+                        </a>{' '}
+                        ·{' '}
+                        <a href="/terms" target="_blank" rel="noreferrer">
+                          Terms
+                        </a>
+                      </>
+                    )}
                   </small>
                   <button className="outline" onClick={() => connections('Claude', snapshot)}>
                     Claude model options

@@ -369,6 +369,43 @@ header {
   background: currentColor;
   mask: url('./brand/claude.svg') center / contain no-repeat;
 }
+/* Anthropic's dark sign-in button. Keep the separate API-key option unchanged. */
+.welcome .pill.claudeSignIn {
+  margin: 13px 0 15px;
+}
+#claudeTesters {
+  margin: -6px 0 11px;
+  color: #bcbab7;
+  font-size: 12px;
+}
+button.claudeSignIn {
+  background: #141413;
+  color: #faf9f5;
+  border: 1px solid #73726c;
+  border-radius: 8px;
+  padding: 8px 12px;
+  gap: 10px;
+  min-height: 40px;
+  height: auto;
+  font:
+    500 14px/1.4286 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  letter-spacing: normal;
+}
+button.claudeSignIn:hover:not(:disabled) {
+  background: #262624;
+  color: #faf9f5;
+}
+button.claudeSignIn:focus-visible {
+  outline-color: #faf9f5;
+  box-shadow: 0 0 0 2px #141413;
+}
+.claudeSignIn .claudeSymbol {
+  width: 20px;
+  height: 20px;
+  background: #d97757;
+}
 .guest,
 footer {
   color: #bcbab7;
@@ -539,7 +576,7 @@ footer {
   .welcomeContent > .primary {
     animation-delay: 0.09s;
   }
-  .welcomeContent > .claude {
+  .welcomeContent > :is(.claude, .claudeSignIn) {
     animation-delay: 0.13s;
   }
   .welcomeContent > .guest {

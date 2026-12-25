@@ -63,7 +63,7 @@ const mocks = new Map([
   ],
   [
     new URL('../scripts/chatgpt.mjs', import.meta.url).href,
-    'export const loadChatGPT = () => ({ createChatGPT: () => null }), planModels = null, planResponse = null',
+    "export * from './chatgpt.mjs?without-devkit'; export const loadChatGPT = () => ({ createChatGPT: () => null })",
   ],
 ])
 const hooks = registerHooks({
@@ -133,6 +133,20 @@ try {
     await other.getByRole('button', { name: 'Continue locally' }).click()
     await other.getByRole('button', { name: 'Settings' }).click()
     await other.getByRole('button', { name: 'Sign in with Claude' }).waitFor()
+    for (const path of ['privacy', 'terms'])
+      await other
+        .locator('dialog[open] a[href="/' + path + '"]')
+        .first()
+        .waitFor()
+    for (const tab of [p, other]) {
+      const button = tab.locator('button.claudeSignIn')
+      assert.equal(
+        await button.evaluate((el) => getComputedStyle(el).backgroundColor),
+        'rgb(20, 20, 19)',
+      )
+      assert.equal(await button.locator('.claudeSymbol').evaluate((el) => el.clientWidth), 20)
+      assert.ok(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    }
     const waiting = context.waitForEvent('page')
     await click('Continue with Claude')
     const popup = await waiting
