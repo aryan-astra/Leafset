@@ -124,8 +124,8 @@ export function StoragePanel({
   reload: () => Promise<void>
 }) {
   const linked = useDevice('storage')
-  const authorization = useRef<AbortController | null>(null)
-  useEffect(() => () => authorization.current?.abort(), [])
+  const [authorization, setAuthorization] = useState<{ name: Service; request: AbortController }>()
+  useEffect(() => () => authorization?.request.abort(), [authorization])
   const [service, selectService] = useState<Service>()
   const [ready, providers] = useState<Provider[] | null>(demo ? [] : null)
   const [manual, setManual] = useState<Service>('Google Drive')
@@ -240,12 +240,12 @@ export function StoragePanel({
     }
     selectService(undefined)
     const request = new AbortController()
-    authorization.current = request
+    setAuthorization({ name, request })
     void run(async () => {
       try {
         switchLibrary(await connectCloud(id, '', request.signal))
       } finally {
-        authorization.current = null
+        setAuthorization(undefined)
       }
     })
   }
@@ -255,7 +255,7 @@ export function StoragePanel({
         <>
           <strong>Sync across devices</strong>
           <small>
-            Open the same drive on each device. Your local projects stay separate until you copy them.
+            Use your own account on each device. Local projects stay here until you choose which to copy.
           </small>
           <div className="storageServices" role="group" aria-label="Cloud storage">
             {services.map((name) => {
@@ -318,10 +318,18 @@ export function StoragePanel({
               )}
             </div>
           )}
-          {!service && (
+          {authorization && (
+            <>
+              <small role="status">Finish signing in to {authorization.name} in the other window.</small>
+              <button className="outline" onClick={() => authorization.request.abort()}>
+                Cancel sign-in
+              </button>
+            </>
+          )}
+          {!authorization && !service && (
             <small>
-              Use a private folder for files, comments, stars and display settings. Each changed project
-              creates a new ZIP.
+              Leafset syncs files, comments, stars and display settings in a private Leafset folder. Each
+              changed project creates a new ZIP.
             </small>
           )}
           {savedFolder && (
@@ -522,14 +530,7 @@ export function StoragePanel({
         </>
       )}
       {backupStatus.error && <small role="alert">{backupStatus.error}</small>}
-      {busy &&
-        (authorization.current ? (
-          <button className="outline" onClick={() => authorization.current?.abort()}>
-            Cancel sign-in
-          </button>
-        ) : (
-          <small role="status">Working…</small>
-        ))}
+      {busy && !authorization && <small role="status">Working…</small>}
       {note && <small role="status">{note}</small>}
       {error && <small role="alert">{error}</small>}
     </div>
