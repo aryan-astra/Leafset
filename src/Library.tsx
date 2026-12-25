@@ -199,7 +199,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     mark(next)
   }
   const first = !projects.length
-  const showcase = section === 'Templates' || (first && section === 'Projects')
+  const showcase = section === 'Templates' || (first && section === 'Projects' && !query)
   const shown = projects
     .filter((p) => section !== 'Starred' || stars.has(p.id))
     .filter((p) =>
@@ -385,14 +385,126 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       <RailHandle />
       <main className={showcase ? 'shelf fresh' : 'shelf'}>
         <Hanami place="library" />
+        <div className="libraryTools">
+          <div className="row shelfTitle">
+            <div className="projectHeading">
+              <h1>{section}</h1>
+              {section !== 'Templates' && !selection.active && (
+                <span className="tally">{shown.length}</span>
+              )}
+              {selection.active && (
+                <div role="group" className="batchBar" aria-label="Selected projects" aria-busy={busy}>
+                  <strong aria-live="polite">{busy ? 'Working…' : count + ' selected'}</strong>
+                  <i />
+                  <button
+                    disabled={busy || !count}
+                    aria-label={unstar ? 'Unstar selected' : 'Star selected'}
+                    title={unstar ? 'Unstar' : 'Star'}
+                    onClick={() => batch('star')}
+                  >
+                    {unstar ? <StarOff /> : <Star />}
+                    <span>{unstar ? 'Unstar' : 'Star'}</span>
+                  </button>
+                  <button
+                    disabled={busy || !count}
+                    aria-label="Duplicate selected"
+                    title="Duplicate"
+                    onClick={() => batch('duplicate')}
+                  >
+                    <Copy />
+                    <span>Duplicate</span>
+                  </button>
+                  <button
+                    disabled={busy || !count}
+                    aria-label="Export selected"
+                    title="Export source ZIPs"
+                    onClick={() => batch('export')}
+                  >
+                    <Download />
+                    <span>Export</span>
+                  </button>
+                  <button
+                    disabled={busy || !count}
+                    aria-label="Delete selected"
+                    title="Delete"
+                    className="danger"
+                    onClick={() => start('Delete projects')}
+                  >
+                    <Trash2 />
+                    <span>Delete</span>
+                  </button>
+                  <i />
+                  <button
+                    disabled={busy}
+                    aria-label="Close selection"
+                    title="Close selection"
+                    onClick={selection.reset}
+                  >
+                    <X />
+                  </button>
+                </div>
+              )}
+            </div>
+            <span className="fill" />
+            <button className="outline" onClick={() => start('Import')}>
+              <ArrowUpFromLine />
+              Import
+            </button>
+            <button className="primary" aria-label="New project" onClick={() => start('New project')}>
+              <Plus />
+              New<span className="wide">project</span>
+            </button>
+          </div>
+          {section !== 'Templates' && (
+            <div className="row shelfTools">
+              <label className="row search">
+                <Search />
+                <input
+                  aria-label="Find a project"
+                  placeholder="Search projects or files"
+                  title="Find a project or file"
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    selection.reset()
+                    filter(e.target.value)
+                  }}
+                />
+              </label>
+              <span className="fill" />
+
+              <select value={sort} onChange={(e) => order(e.target.value)} aria-label="Sort projects">
+                {['Last edited', 'Created', 'Name'].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <div className="switch row">
+                {[List, LayoutGrid].map((Icon, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={grid === !!i}
+                    aria-label={i ? 'Gallery' : 'List'}
+                    onClick={() => {
+                      view(!!i)
+                      localStorage.setItem('projectLayout' + scope, i ? 'grid' : 'list')
+                    }}
+                  >
+                    <Icon />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
         {showcase ? (
           <div className="empty">
-            <div className="shelfTitle vista">
-              <h1>{section === 'Templates' ? 'Templates' : 'Start your first project'}</h1>
-              <p>Choose a starting point or import your own files.</p>
-            </div>
+            {section === 'Projects' && <h2>Start your first project</h2>}
             {starters(false)}
-            <button className="dropzone" aria-label="Import" onClick={() => start('Import')}>
+            <button
+              className="dropzone"
+              aria-label="Import an existing project"
+              onClick={() => start('Import')}
+            >
               <ArrowUpFromLine />
               <span>
                 <strong>Import an existing project</strong>
@@ -402,256 +514,138 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             </button>
           </div>
         ) : (
-          <>
-            <div className="libraryTools">
-              <div className="row shelfTitle">
-                <div className="projectHeading">
-                  <h1>{section}</h1>
-                  {!selection.active && <span className="tally">{shown.length}</span>}
-                  {selection.active && (
-                    <div
-                      role="group"
-                      className="batchBar"
-                      aria-label="Selected projects"
-                      aria-busy={busy}
-                    >
-                      <strong aria-live="polite">{busy ? 'Working…' : count + ' selected'}</strong>
-                      <i />
-                      <button
-                        disabled={busy || !count}
-                        aria-label={unstar ? 'Unstar selected' : 'Star selected'}
-                        title={unstar ? 'Unstar' : 'Star'}
-                        onClick={() => batch('star')}
-                      >
-                        {unstar ? <StarOff /> : <Star />}
-                        <span>{unstar ? 'Unstar' : 'Star'}</span>
-                      </button>
-                      <button
-                        disabled={busy || !count}
-                        aria-label="Duplicate selected"
-                        title="Duplicate"
-                        onClick={() => batch('duplicate')}
-                      >
-                        <Copy />
-                        <span>Duplicate</span>
-                      </button>
-                      <button
-                        disabled={busy || !count}
-                        aria-label="Export selected"
-                        title="Export source ZIPs"
-                        onClick={() => batch('export')}
-                      >
-                        <Download />
-                        <span>Export</span>
-                      </button>
-                      <button
-                        disabled={busy || !count}
-                        aria-label="Delete selected"
-                        title="Delete"
-                        className="danger"
-                        onClick={() => start('Delete projects')}
-                      >
-                        <Trash2 />
-                        <span>Delete</span>
-                      </button>
-                      <i />
-                      <button
-                        disabled={busy}
-                        aria-label="Close selection"
-                        title="Close selection"
-                        onClick={selection.reset}
-                      >
-                        <X />
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <span className="fill" />
-                <button className="outline" onClick={() => start('Import')}>
-                  <ArrowUpFromLine />
-                  Import
-                </button>
-                <button
-                  className="primary"
-                  aria-label="New project"
-                  onClick={() => start('New project')}
-                >
-                  <Plus />
-                  New<span className="wide">project</span>
-                </button>
-              </div>
-              <div className="row shelfTools">
-                <label className="row search">
-                  <Search />
-                  <input
-                    aria-label="Find a project"
-                    placeholder="Search projects or files"
-                    title="Find a project or file"
-                    type="search"
-                    value={query}
-                    onChange={(e) => {
-                      selection.reset()
-                      filter(e.target.value)
-                    }}
-                  />
-                </label>
-                <span className="fill" />
-
-                <select value={sort} onChange={(e) => order(e.target.value)} aria-label="Sort projects">
-                  {['Last edited', 'Created', 'Name'].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                <div className="switch row">
-                  {[List, LayoutGrid].map((Icon, i) => (
-                    <button
-                      key={i}
-                      aria-pressed={grid === !!i}
-                      aria-label={i ? 'Gallery' : 'List'}
-                      onClick={() => {
-                        view(!!i)
-                        localStorage.setItem('projectLayout' + scope, i ? 'grid' : 'list')
-                      }}
-                    >
-                      <Icon />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className={selection.active ? 'scroll selecting' : 'scroll'}>
-              {(!grid || selection.active) && shown.length > 0 && (
-                <div className={grid ? 'columnHead galleryHeading' : 'columnHead'}>
-                  {selection.active && (
-                    <button
-                      className="allProjects"
-                      aria-label={selection.all ? 'Deselect all' : 'Select all'}
-                      aria-pressed={selection.all}
-                      disabled={busy}
-                      title={selection.all ? 'Deselect all' : 'Select all'}
-                      onClick={() => selection.selectAll(selection.all)}
-                    >
-                      {selection.all ? <SquareCheck /> : <SquareMinus />}
-                    </button>
-                  )}
-                  <span>{grid ? 'Select all' : 'Name'}</span>
-                  {!grid && (
-                    <>
-                      <span>Files</span>
-                      <span>Created</span>
-                      <span>Last edited</span>
-                    </>
-                  )}
-                </div>
-              )}
-              <div key={String(grid)} className={grid ? 'gallery' : 'list'}>
-                {shown.map((p) => {
-                  const cover = localStorage.getItem('cover:' + p.id + scope)
-                  const date = (n: number) =>
-                    new Date(n).toLocaleDateString(undefined, {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })
-                  return (
-                    <div key={p.id} className="project" data-picked={selection.has(p.id)}>
-                      <button
-                        className="openProject"
-                        title={p.name}
-                        aria-pressed={selection.active ? selection.has(p.id) : undefined}
-                        onClick={(e) =>
-                          selection.active || e.ctrlKey || e.metaKey || e.shiftKey
-                            ? selection.toggle(p.id, e.shiftKey)
-                            : open(p)
-                        }
-                      >
-                        <div className="cover">
-                          {cover ? <img alt="" src={cover} /> : <Paper name="project" title={p.name} />}
-                        </div>
-                        <div className="meta">
-                          <strong>{p.name}</strong>
-                          <small className="shortMeta">
-                            {Object.keys(p.files).length}{' '}
-                            {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
-                            {p.shared ? ' · Shared' : ''}
-                          </small>
-                        </div>
-                        {!grid && (
-                          <>
-                            <small className="tableCell">{Object.keys(p.files).length}</small>
-                            <small className="tableCell">{date(p.created)}</small>
-                            <small className="tableCell">{date(p.updated)}</small>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        className="pickProject"
-                        role="checkbox"
-                        aria-label={'Select ' + p.name}
-                        aria-checked={selection.has(p.id)}
-                        onClick={(e) => selection.toggle(p.id, e.shiftKey)}
-                      >
-                        {selection.has(p.id) ? <SquareCheck /> : <Square />}
-                      </button>
-                      <button
-                        className="star"
-                        aria-pressed={stars.has(p.id)}
-                        title={stars.has(p.id) ? 'Unstar project' : 'Star project'}
-                        aria-label={'Star ' + p.name}
-                        onClick={() => star([p.id], !stars.has(p.id))}
-                      >
-                        <Star />
-                      </button>
-                      <Actions
-                        label={'Options for ' + p.name}
-                        items={[
-                          {
-                            name: 'Rename',
-                            icon: <Pencil />,
-                            run: () => {
-                              start('Rename project')
-                              pick(p)
-                              rename(p.name)
-                            },
-                          },
-                          { name: 'Duplicate', icon: <Copy />, run: () => batch('duplicate', [p]) },
-                          {
-                            name: 'Select',
-                            icon: <ListChecks />,
-                            run: () => selection.toggle(p.id, false),
-                          },
-                          { name: 'Export source ZIP', icon: <Download />, run: () => zipProject(p) },
-                          {
-                            name: 'Delete',
-                            icon: <Trash2 />,
-                            danger: true,
-                            run: () => {
-                              start('Delete project')
-                              pick(p)
-                            },
-                          },
-                        ]}
-                      />
-                    </div>
-                  )
-                })}
-                {!shown.length && (
-                  <div className="noMatch">
-                    <p>{query ? 'No matching projects' : 'Star a project to keep it here.'}</p>
-                    <button
-                      className="outline"
-                      onClick={() => {
-                        if (query) filter('')
-                        else navigate('Projects')
-                      }}
-                    >
-                      {query ? 'Clear search' : 'All projects'}
-                    </button>
-                  </div>
+          <div className={selection.active ? 'scroll selecting' : 'scroll'}>
+            {(!grid || selection.active) && shown.length > 0 && (
+              <div className={grid ? 'columnHead galleryHeading' : 'columnHead'}>
+                {selection.active && (
+                  <button
+                    className="allProjects"
+                    aria-label={selection.all ? 'Deselect all' : 'Select all'}
+                    aria-pressed={selection.all}
+                    disabled={busy}
+                    title={selection.all ? 'Deselect all' : 'Select all'}
+                    onClick={() => selection.selectAll(selection.all)}
+                  >
+                    {selection.all ? <SquareCheck /> : <SquareMinus />}
+                  </button>
+                )}
+                <span>{grid ? 'Select all' : 'Name'}</span>
+                {!grid && (
+                  <>
+                    <span>Files</span>
+                    <span>Created</span>
+                    <span>Last edited</span>
+                  </>
                 )}
               </div>
+            )}
+            <div key={String(grid)} className={grid ? 'gallery' : 'list'}>
+              {shown.map((p) => {
+                const cover = localStorage.getItem('cover:' + p.id + scope)
+                const date = (n: number) =>
+                  new Date(n).toLocaleDateString(undefined, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                return (
+                  <div key={p.id} className="project" data-picked={selection.has(p.id)}>
+                    <button
+                      className="openProject"
+                      title={p.name}
+                      aria-pressed={selection.active ? selection.has(p.id) : undefined}
+                      onClick={(e) =>
+                        selection.active || e.ctrlKey || e.metaKey || e.shiftKey
+                          ? selection.toggle(p.id, e.shiftKey)
+                          : open(p)
+                      }
+                    >
+                      <div className="cover">
+                        {cover ? <img alt="" src={cover} /> : <Paper name="project" title={p.name} />}
+                      </div>
+                      <div className="meta">
+                        <strong>{p.name}</strong>
+                        <small className="shortMeta">
+                          {Object.keys(p.files).length}{' '}
+                          {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
+                          {p.shared ? ' · Shared' : ''}
+                        </small>
+                      </div>
+                      {!grid && (
+                        <>
+                          <small className="tableCell">{Object.keys(p.files).length}</small>
+                          <small className="tableCell">{date(p.created)}</small>
+                          <small className="tableCell">{date(p.updated)}</small>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      className="pickProject"
+                      role="checkbox"
+                      aria-label={'Select ' + p.name}
+                      aria-checked={selection.has(p.id)}
+                      onClick={(e) => selection.toggle(p.id, e.shiftKey)}
+                    >
+                      {selection.has(p.id) ? <SquareCheck /> : <Square />}
+                    </button>
+                    <button
+                      className="star"
+                      aria-pressed={stars.has(p.id)}
+                      title={stars.has(p.id) ? 'Unstar project' : 'Star project'}
+                      aria-label={'Star ' + p.name}
+                      onClick={() => star([p.id], !stars.has(p.id))}
+                    >
+                      <Star />
+                    </button>
+                    <Actions
+                      label={'Options for ' + p.name}
+                      items={[
+                        {
+                          name: 'Rename',
+                          icon: <Pencil />,
+                          run: () => {
+                            start('Rename project')
+                            pick(p)
+                            rename(p.name)
+                          },
+                        },
+                        { name: 'Duplicate', icon: <Copy />, run: () => batch('duplicate', [p]) },
+                        {
+                          name: 'Select',
+                          icon: <ListChecks />,
+                          run: () => selection.toggle(p.id, false),
+                        },
+                        { name: 'Export source ZIP', icon: <Download />, run: () => zipProject(p) },
+                        {
+                          name: 'Delete',
+                          icon: <Trash2 />,
+                          danger: true,
+                          run: () => {
+                            start('Delete project')
+                            pick(p)
+                          },
+                        },
+                      ]}
+                    />
+                  </div>
+                )
+              })}
+              {!shown.length && (
+                <div className="noMatch">
+                  <p>{query ? 'No matching projects' : 'Star a project to keep it here.'}</p>
+                  <button
+                    className="outline"
+                    onClick={() => {
+                      if (query) filter('')
+                      else navigate('Projects')
+                    }}
+                  >
+                    {query ? 'Clear search' : 'All projects'}
+                  </button>
+                </div>
+              )}
             </div>
-          </>
+          </div>
         )}
         {hosted && <DiagnosticsNotice />}
       </main>

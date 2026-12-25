@@ -204,19 +204,11 @@
 .shelfTitle button .wide {
   margin-left: -4px;
 }
-.vista {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 70px;
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-.vista p {
-  margin-top: 6px;
-  font-size: 13px;
+.fresh .empty h2 {
+  margin: 0 0 14px;
+  font: 500 14px/1.4 var(--sans);
+  color: var(--muted);
+  letter-spacing: -0.01em;
 }
 .star {
   color: #a8a9ae;
@@ -596,13 +588,6 @@ dialog .specimen {
   .library header .fill {
     display: none;
   }
-  .vista {
-    min-height: 110px;
-  }
-  .vista p {
-    font-size: 12px;
-    margin-top: 7px;
-  }
   .shelf,
   .shelf.fresh {
     --shelf-inset: 20px;
@@ -625,9 +610,6 @@ dialog .specimen {
   }
   .shelfTitle {
     margin-bottom: 16px;
-  }
-  .empty h2 {
-    margin: 4px 0 12px;
   }
   .columnHead,
   .list .tableCell {
@@ -679,9 +661,6 @@ dialog .specimen {
     font-size: 20px;
     letter-spacing: -0.9px;
   }
-  .fresh .shelfTitle h1 {
-    font-size: 22px;
-  }
   .templateGrid,
   .gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -718,12 +697,6 @@ dialog .specimen {
   .switch button {
     padding: 6px;
   }
-  .vista {
-    min-height: 96px;
-  }
-  .vista p {
-    max-width: 63%;
-  }
   .gallery .star {
     top: 4px;
     right: 4px;
@@ -746,11 +719,6 @@ dialog .specimen {
   .gallery small {
     white-space: normal;
     font-size: 11px;
-  }
-}
-@media (max-height: 680px) and (min-width: 761px) {
-  .shelf.fresh {
-    margin-top: 24px;
   }
 }
 @media (min-width: 851px) {

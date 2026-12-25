@@ -89,11 +89,36 @@ try {
   async function emptyNavigation() {
     const nav = page.getByRole('navigation', { name: 'Library' })
     const section = (name) => nav.getByRole('button', { name, exact: true })
+    const toolbar = page.locator('.libraryTools')
+    const action = (name) => toolbar.getByRole('button', { name, exact: true })
+    for (const name of ['Import', 'New project', 'List', 'Gallery']) await action(name).waitFor()
+    await toolbar.getByLabel('Sort projects').selectOption('Name')
+    await action('Gallery').click()
+    assert.equal(await action('Gallery').getAttribute('aria-pressed'), 'true')
+    await action('List').click()
+    await toolbar.getByLabel('Find a project').fill('no matching projects')
+    await page.getByRole('button', { name: 'Clear search' }).click()
+    await page.getByRole('heading', { name: 'Start your first project' }).waitFor()
+    for (const name of ['Import', 'New project']) {
+      await action(name).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    }
+    if (page.viewportSize().width > 850) {
+      assert.ok(
+        await page
+          .locator('.library header')
+          .evaluate(
+            (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+          ),
+        'Account artwork should not add sidebar scrollbars',
+      )
+    }
     for (const name of ['Projects', 'Starred', 'Templates']) assert.ok(await section(name).isVisible())
     await section('Starred').click()
     await page.getByText('Star a project to keep it here.').waitFor()
     await section('Templates').click()
     await page.getByRole('heading', { name: 'Templates', exact: true }).waitFor()
+    for (const name of ['Import', 'New project']) await action(name).waitFor()
     await section('Projects').click()
     await page.getByRole('heading', { name: 'Start your first project' }).waitFor()
   }
