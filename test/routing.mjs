@@ -56,7 +56,7 @@ try {
   await click('Check proposed edits')
   await p.locator('.proposal').waitFor({ timeout: 120000 })
   assert.match(await p.locator('.cm-content').innerText(), /This example paper/)
-  await click('Apply 1')
+  await click('Keep all')
   await p.locator('.page canvas').first().waitFor()
   assert.match(await p.locator('.cm-content').innerText(), /We present a method for/)
   assert.deepEqual(errors, [])

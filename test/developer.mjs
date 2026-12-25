@@ -109,7 +109,7 @@ try {
   await msg.fill('Tighten the writing')
   await click('Send message')
   await p.locator('.proposal').waitFor({ timeout: 120000 })
-  await click('Apply 1')
+  await click('Keep all')
   await p.locator('.page canvas').first().waitFor()
   // CodeMirror virtualizes offscreen lines. Compare full exported source instead of visible DOM text.
   async function exportText() {

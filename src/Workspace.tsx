@@ -115,6 +115,7 @@ export default function Workspace({
   const [point, position] = useState<Position>()
   const [ref, reference] = useState(() => (p.preview ? '' : Object.keys(p.files).find(isPdf) || ''))
   const view = useRef<EditorView>(null)
+  const reviewMount = useRef<HTMLDivElement>(null)
   const upload = useRef<HTMLInputElement>(null)
   const cache = useRef<Record<string, { line: number; scroll: number }>>({})
   const idx = useMemo(() => indexFiles(p.files, p.main), [p.files, p.main])
@@ -700,6 +701,7 @@ export default function Workspace({
               <Crosshair />
             </button>
           </div>
+          <div className="reviewMount" ref={reviewMount} />
           {title ? (
             <Source
               key={active}
@@ -719,6 +721,7 @@ export default function Workspace({
             <div className="center">Binary file · {active}</div>
           )}
           <Assistant
+            reviewMount={reviewMount}
             controls={controls}
             key={'chat:' + active}
             chat={chat}

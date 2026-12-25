@@ -96,12 +96,14 @@ try {
   assert.equal(sent.length, 0)
   await send('Rewrite the opening sentence.')
   assert.equal(await page.getByRole('dialog', { name: 'Review what you share' }).count(), 0)
-  await page.locator('.proposal ins', { hasText: 'A revised introduction.' }).waitFor({ timeout: 85000 })
+  await page
+    .locator('.cm-content ins.replacement', { hasText: 'A revised introduction.' })
+    .waitFor({ timeout: 85000 })
   const edit = sent.pop()
   assert.equal(edit.file, 'main.tex')
   assert.match(edit.target, /\\begin\{document\}/)
   assert.match(edit.target, /Start writing here/)
-  await click('Reject')
+  await click('Undo all')
   await click('Toggle conversation')
   await page.getByLabel('Chat context').selectOption('Project')
   const file = 'main.tex',

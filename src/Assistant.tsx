@@ -2,6 +2,8 @@ import { localCommand } from './commands'
 import type { ProjectActions } from './ProjectActions'
 import {
   Command,
+  ChevronDown,
+  ChevronUp,
   ZoomIn,
   FolderOpen,
   Files,
@@ -27,7 +29,8 @@ import { refreshConnectionStatus } from './Connections'
 import { ModelPicker } from './ModelPicker'
 import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
-import { present } from './inline'
+import { createPortal } from 'react-dom'
+import { present, type Decision } from './inline'
 import { ThreadBar, type Threads } from './Threads'
 import { demo } from './mode'
 import { lazy, Suspense, useState, useRef, useEffect } from 'react'
@@ -77,6 +80,7 @@ type Request = {
 }
 type Proposal = Review & { job: Request }
 type Props = {
+  reviewMount: React.RefObject<HTMLDivElement | null>
   controls: ProjectActions
   editSource: () => void
   pdf?: Uint8Array
@@ -99,6 +103,7 @@ type Props = {
   busy: boolean
 }
 export function Assistant({
+  reviewMount,
   controls,
   editSource,
   pdf,
@@ -148,22 +153,33 @@ export function Assistant({
   const [proposal, review] = useState<Proposal>()
   const [job, confirm] = useState<Request>()
   const [working, status] = useState('')
-  const [checked, toggle] = useState<number[]>([])
+  const [decisions, setDecisions] = useState<Decision[]>([])
+  const [cursor, jump] = useState(0)
+  const scroll = useRef<number | undefined>(undefined)
+  const all = proposal?.edits.map((_, i) => i) ?? []
+  const included = (choices: Decision[]) =>
+    all.filter(
+      (i) => choices[i] === 'keep' || (choices[i] === undefined && sourceModeChoice !== 'Manual'),
+    )
+  const checked = included(decisions)
+  const remaining = all.filter((i) => decisions[i] !== 'undo')
+  const locked = busy || !!working
   const abort = useRef<AbortController | null>(null)
   const cache = useRef<{ text: string; out: Output } | null>(null)
   const prompt = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (!proposal || !view.current) return
     const editor = view.current
-    present(
-      editor,
-      proposal.job,
-      proposal.edits.filter((_, i) => checked.includes(i)),
-    )
+    present(editor, proposal.job, proposal.edits, { decisions, decide, locked }, scroll.current)
+    scroll.current = undefined
+  }, [proposal, decisions, locked, cursor, view])
+  useEffect(() => {
+    if (!proposal || !view.current) return
+    const editor = view.current
     return () => {
       if (editor.dom.isConnected) present(editor, proposal.job, [])
     }
-  }, [proposal, checked, view])
+  }, [proposal, view])
   function clear() {
     reply('')
     review(undefined)
@@ -351,8 +367,23 @@ export function Assistant({
     const selected = group.edits.filter((_, i) => ids.includes(i))
     return j.source.slice(0, j.from) + apply(j.target, selected) + j.source.slice(j.to)
   }
-  function selectEdits(group: Proposal, ids: number[]) {
-    toggle(ids)
+  function goTo(index: number) {
+    scroll.current = (index + all.length) % all.length
+    jump(scroll.current)
+  }
+  function decide(index: number, choice: Decision) {
+    if (!proposal || locked) return
+    const next = [...decisions]
+    next[index] = choice
+    setDecisions(next)
+    jump(index)
+    const ids = included(next)
+    if (all.every((i) => next[i] !== undefined)) {
+      if (!ids.length) clear()
+      else void run((s) => validateSet(proposal, ids, s, 'apply'))
+      return
+    }
+    const group = proposal
     // Reuse a validated PDF only when it represents this exact selection.
     const saved = cache.current
     preview(saved && ids.length && saved.text === revisedSource(group, ids) ? saved.out : undefined)
@@ -497,7 +528,9 @@ export function Assistant({
         if (mode !== 'Autopilot' || protectedEdit) {
           choose(mode === 'Autopilot' ? 'Assisted' : mode)
           review(group)
-          toggle(mode === 'Manual' ? [] : all)
+          scroll.current = 0
+          jump(0)
+          setDecisions([])
           reply(protectedEdit ? 'Check numbers, math, commands or citations before applying.' : '')
         }
         chat.append({ file: j.file, request: j.request, answer: result.note })
@@ -508,7 +541,7 @@ export function Assistant({
     })
   }
   return (
-    <div className="assistant">
+    <div className={'assistant' + (proposal ? ' reviewing' : '')}>
       <ThreadBar chat={chat} locked={!!working || !!proposal || reading} onSwitch={() => reply('')} />
       {chat.current.error && <small role="alert">{chat.current.error}</small>}
       {note && (
@@ -519,72 +552,65 @@ export function Assistant({
           </button>
         </div>
       )}
-      {proposal && (
-        <div className="proposal">
-          <b>{proposal.note}</b>
-          <div className="reviewHead">
-            <span>
-              {checked.length} of {proposal.edits.length} selected
-            </span>
-            {proposal.edits.length > 1 && (
-              <button
-                disabled={!!working}
-                onClick={() => {
-                  selectEdits(
-                    proposal,
-                    checked.length === proposal.edits.length ? [] : proposal.edits.map((_, i) => i),
-                  )
-                }}
-              >
-                {checked.length === proposal.edits.length ? 'Clear all' : 'Select all'}
-              </button>
+      {proposal &&
+        reviewMount.current &&
+        createPortal(
+          <div className="proposal row" role="group" aria-label="Review edits">
+            {all.length > 1 && (
+              <>
+                <button
+                  aria-label="Previous change"
+                  title="Previous change"
+                  onClick={() => goTo(cursor - 1)}
+                >
+                  <ChevronUp />
+                </button>
+                <span aria-live="polite">
+                  {cursor + 1} / {all.length}
+                </span>
+                <button aria-label="Next change" title="Next change" onClick={() => goTo(cursor + 1)}>
+                  <ChevronDown />
+                </button>
+              </>
             )}
-          </div>
-          {proposal.edits.map((e, i) => (
-            <label className="diff" key={i}>
-              <input
-                type="checkbox"
-                disabled={!!working}
-                checked={checked.includes(i)}
-                onChange={() => {
-                  selectEdits(
-                    proposal,
-                    checked.includes(i) ? checked.filter((v) => i !== v) : [...checked, i],
-                  )
-                }}
-              />
-              <span>
-                <del>{e.before}</del>
-                <ins>{e.after}</ins>
-              </span>
-            </label>
-          ))}
-          <div className="row">
-            <button onClick={clear} disabled={!!working}>
-              Reject
-            </button>
             <span className="fill" />
-            {checked.length > 0 && !previewing && (
+            {working && (
               <button
-                aria-label="Preview selected"
-                title="Build a preview of the selected changes"
-                disabled={busy || !!working}
-                onClick={() => void run((s) => validateSet(proposal, checked, s, 'preview'))}
+                aria-label="Stop review"
+                title="Stop review"
+                onClick={() => abort.current?.abort()}
               >
-                <Eye aria-hidden="true" /> Preview
+                <Square />
               </button>
             )}
+            {!working && !previewing && !!remaining.length && (
+              <button
+                aria-label={checked.length ? 'Preview selected' : 'Preview all'}
+                title={checked.length ? 'Preview selected' : 'Preview all'}
+                disabled={locked}
+                onClick={() =>
+                  void run((s) =>
+                    validateSet(proposal, checked.length ? checked : remaining, s, 'preview'),
+                  )
+                }
+              >
+                <Eye />
+              </button>
+            )}
+            <button onClick={clear} disabled={!!working}>
+              Undo all
+            </button>
             <button
               className="primary"
-              disabled={!checked.length || busy || !!working}
-              onClick={() => void run((s) => validateSet(proposal, checked, s, 'apply'))}
+              disabled={locked || !remaining.length}
+              onClick={() => void run((s) => validateSet(proposal, remaining, s, 'apply'))}
             >
               <Check />
-              Apply {checked.length}
+              {remaining.length === all.length ? 'Keep all' : 'Keep ' + remaining.length}
             </button>
-          </div>
-        </div>
-      )}
+          </div>,
+          reviewMount.current,
+        )}
       {!proposal &&
         !working &&
         !note &&
@@ -682,6 +708,7 @@ export function Assistant({
           </small>
         </Modal>
       )}
+      {proposal && <div className="reviewSummary">{proposal.note}</div>}
       <div className="composer">
         {chatting && editing && !command && <small>Review changes to {file}</small>}
         {sourceMode && !projectMode && selection > 0 && <small>{selection} characters selected</small>}

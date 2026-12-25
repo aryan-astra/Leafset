@@ -133,7 +133,7 @@ try {
   await match('.proposal').waitFor({ timeout: 80000 })
   assert.match(await input.innerText(), /Summer/)
   await capture('review')
-  await click('Apply 1')
+  await click('Keep all')
   assert.match(await input.innerText(), /Winter/)
   assert.equal(calls, 1)
   await click('History')
