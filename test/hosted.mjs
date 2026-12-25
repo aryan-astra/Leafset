@@ -20,6 +20,8 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
+    if (url.origin === host && url.pathname === '/api/storage/config')
+      return route.fulfill({ json: { providers: [] } })
     if (url.origin === host && url.pathname === '/api/repository')
       return route.fulfill({ json: { stars: 1, slug: 'aryan-astra/Leafset' } })
     if (url.origin === host && url.pathname === '/api/literature') {

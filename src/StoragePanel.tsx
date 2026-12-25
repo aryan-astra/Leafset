@@ -8,6 +8,9 @@ import { hosted } from './hosted'
 import { DeviceLink, useDevice } from './DeviceLink'
 import type { Project } from './project'
 import { storedProject } from './storage'
+import { SyncPanel } from './SyncPanel'
+import { profile, connectFolder, switchLibrary } from './libraryProfile'
+import { availableProviders, cloudNames, connectCloud, type Provider } from './cloudDrive'
 import {
   copyName,
   connection,
@@ -122,6 +125,13 @@ export function StoragePanel({
 }) {
   const linked = useDevice('storage')
   const [service, selectService] = useState<Service>()
+  const [ready, providers] = useState<Provider[] | null>(demo ? [] : null)
+  useEffect(() => {
+    if (!demo && !profile)
+      void availableProviders()
+        .then(providers)
+        .catch(() => providers([]))
+  }, [])
   const [source, pick] = useState(selected || projects[0]?.id)
   const [entries, list] = useState<Entry[]>([]),
     [file, choose] = useState(''),
@@ -206,11 +216,67 @@ export function StoragePanel({
       needsReconnect(error) ||
       (plan && !backupStatus.connected && label === savedName && needsReconnect(plan.error || '')))
 
+  if (profile) return <SyncPanel />
+  const select = (name: Service) => {
+    const id = ready?.find((id) => cloudNames[id] === name)
+    if (!id) {
+      selectService(name === service ? undefined : name)
+      return
+    }
+    selectService(undefined)
+    void run(async () => switchLibrary(await connectCloud(id)))
+  }
   return (
     <div className="connectStack">
       {!target ? (
         <>
-          <p>Projects save in this browser. Connect storage to save or restore ZIP backups.</p>
+          <strong>Sync across devices</strong>
+          <small>
+            Open a separate library using the same storage account on each device. Local projects stay
+            here until you choose to copy them.
+          </small>
+          <div className="storageServices" role="group" aria-label="Cloud storage">
+            {services.map((name) => (
+              <button
+                key={name}
+                type="button"
+                disabled={busy || ready === null}
+                aria-expanded={name === service}
+                onClick={() => select(name)}
+              >
+                <ServiceIcon service={name} />
+                <span>{name}</span>
+              </button>
+            ))}
+          </div>
+          {service && (
+            <div className="servicePanel connectStack" key={service}>
+              <small>
+                Direct {service} sign-in isn’t configured here.{' '}
+                {picker
+                  ? 'Choose your ' + service + ' desktop folder to sync without a key.'
+                  : 'You can still import or export ZIP files.'}
+              </small>
+              {hosted && !linked ? (
+                <DeviceLink kind="storage" label={'Connect to use ' + service} />
+              ) : (
+                !demo && (
+                  <details>
+                    <summary>Advanced ZIP connection</summary>
+                    {service === 'Google Drive' ? (
+                      <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
+                    ) : (
+                      <CloudToken provider={service} onConnect={setTarget} />
+                    )}
+                  </details>
+                )
+              )}
+            </div>
+          )}
+          <small>
+            The Leafset folder stores project files, comments, build settings, stars and display
+            preferences. Each changed project creates a new ZIP. Only use private storage.
+          </small>
           {savedFolder && (
             <button
               className="outline"
@@ -243,30 +309,6 @@ export function StoragePanel({
               ? 'Local and desktop-synced folders work, including iCloud and Nextcloud.'
               : 'This browser cannot connect to folders. You can still use Import and Export.'}
           </small>
-          <div className="storageServices" role="group" aria-label="Cloud storage">
-            {services.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-expanded={name === service}
-                onClick={() => selectService(name === service ? undefined : name)}
-              >
-                <ServiceIcon service={name} />
-                <span>{name}</span>
-              </button>
-            ))}
-          </div>
-          {service && (
-            <div className="servicePanel" key={service}>
-              {hosted && !linked ? (
-                <DeviceLink kind="storage" label={'Connect to use ' + service} />
-              ) : service === 'Google Drive' ? (
-                <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
-              ) : (
-                <CloudToken provider={service} onConnect={setTarget} />
-              )}
-            </div>
-          )}
         </>
       ) : (
         <>
@@ -293,6 +335,21 @@ export function StoragePanel({
               <LogOut /> Disconnect
             </button>
           </div>
+          {'folder' in target && !demo && (
+            <div className="connectStack">
+              <small>
+                Choose this same private folder on each device. Leafset will sync a separate library in
+                its Leafset subfolder, including comments and display preferences.
+              </small>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => run(async () => switchLibrary(await connectFolder(target.folder)))}
+              >
+                Use for device sync
+              </button>
+            </div>
+          )}
           {p && (
             <>
               <label>

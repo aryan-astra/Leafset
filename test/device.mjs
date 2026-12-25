@@ -35,6 +35,7 @@ await context.route('**/*', async (r) => {
   if (['https://chatgpt.com/', 'https://claude.ai/new'].includes(req.url()))
     return r.fulfill({ contentType: 'text/html', body: '<title>Provider</title>' })
   if (origin === webOrigin || origin === localOrigin) {
+    if (path === '/api/storage/config') return r.fulfill({ json: { providers: [] } })
     if (path === '/api/repository') return r.fulfill({ json: { stars: 1, slug: 'aryan-astra/Leafset' } })
     if (!path.startsWith('/api/') && (path === '/' || /^\/(?:assets\/)?[\w.-]+$/.test(path))) {
       const file =
@@ -157,6 +158,7 @@ try {
   await page.locator('button.setting').filter({ hasText: 'Storage' }).click()
   await page.getByRole('button', { name: 'Dropbox', exact: true }).click()
   const storage = await approve('Connect to use Dropbox')
+  await page.getByText('Advanced ZIP connection').click()
   await page.getByLabel('Dropbox access token').fill(sample)
   await click('Connect Dropbox')
   await click('Save a copy to Dropbox')

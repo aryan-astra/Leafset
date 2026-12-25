@@ -1,4 +1,5 @@
 import { DiagnosticsNotice } from './DiagnosticsSettings'
+import { SyncIndicator } from './SyncPanel'
 import { scope } from './libraryProfile'
 import { hosted } from './hosted'
 import { record } from './diagnostics'
@@ -378,6 +379,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           ))}
         </div>
         <span className="fill" />
+        <SyncIndicator open={account.storage} />
         <AccountButton account={account} />
       </header>
       <RailHandle />

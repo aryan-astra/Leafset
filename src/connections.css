@@ -269,6 +269,88 @@ button.setting svg:last-child {
   min-width: 0;
   animation: appear 0.18s var(--ease);
 }
+.connectStack .syncHead,
+.localCopies summary,
+.library header .syncIndicator {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.connectStack .syncHead > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.syncHead > svg {
+  width: 21px;
+  height: 21px;
+}
+.library header .syncIndicator {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 32px;
+  justify-content: flex-start;
+  padding-inline: 10px;
+}
+.syncIndicator span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.syncControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.localCopies,
+.servicePanel {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.localCopies summary,
+.servicePanel summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+.servicePanel details[open] summary,
+.localCopies[open] summary {
+  margin-bottom: 10px;
+}
+.connectStack .localCopies label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+}
+.localCopies > div {
+  max-height: 144px;
+  overflow: auto;
+  margin: 8px 0;
+}
+.connectStack .localCopies input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--text);
+}
+.localCopies span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 850px) {
+  .library header .syncIndicator span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .syncControls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .deviceWindow {
   display: grid;
   place-items: center;

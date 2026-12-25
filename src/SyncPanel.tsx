@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react'
+import {
+  Cloud,
+  CloudOff,
+  CloudCheck,
+  RefreshCw,
+  FolderPlus,
+  Pause,
+  Play,
+  LogOut,
+  Check,
+} from 'lucide-react'
+import { profile, libraryName, savedFolder } from './libraryProfile'
+import {
+  copyLocal,
+  leaveLibrary,
+  pauseSync,
+  setSyncInterval,
+  syncNow,
+  useSyncStatus,
+} from './deviceSync'
+import { connectCloud } from './cloudDrive'
+import { library } from './storage'
+import { folderPermission, type Folder } from './backupDestinations'
+
+export function SyncIndicator({ open }: { open: () => void }) {
+  const state = useSyncStatus()
+  if (!profile) return null
+  const message = state.paused
+    ? 'Paused'
+    : state.error
+      ? 'Check sync'
+      : state.pending
+        ? 'Changes waiting'
+        : state.running
+          ? 'Syncing…'
+          : libraryName
+  const Icon =
+    state.error || state.paused
+      ? CloudOff
+      : state.running
+        ? RefreshCw
+        : state.pending
+          ? Cloud
+          : CloudCheck
+  return (
+    <button
+      className="syncIndicator"
+      aria-label={'Storage · ' + message}
+      title={state.error || libraryName}
+      onClick={open}
+    >
+      <Icon className={state.running ? 'spin' : ''} />
+      <span>{message}</span>
+    </button>
+  )
+}
+export function SyncPanel() {
+  const state = useSyncStatus()
+  const [busy, wait] = useState(false)
+  const [error, warn] = useState('')
+  const [note, say] = useState('')
+  const [items, list] = useState<{ name: string; id: string }[]>([])
+  const [picked, pick] = useState<string[]>([])
+  useEffect(() => {
+    library(true)
+      .then((rows) => list(rows.map(({ name, id }) => ({ name, id }))))
+      .catch(() => warn('Could not open the local library.'))
+  }, [])
+  async function run(action: () => Promise<void>) {
+    wait(true)
+    warn('')
+    say('')
+    try {
+      await action()
+    } catch (e) {
+      warn((e as Error).message)
+    } finally {
+      wait(false)
+    }
+  }
+  if (!profile) return null
+  const connection = profile
+  async function reconnect() {
+    if (connection.provider === 'folder') {
+      if (!(await folderPermission((await savedFolder(connection.account)) as Folder, true)))
+        throw Error('Folder access was denied.')
+    } else await connectCloud(connection.provider, connection.account)
+    await syncNow()
+  }
+  const status = state.paused
+    ? 'Sync paused'
+    : state.running
+      ? 'Checking for changes…'
+      : state.error
+        ? 'Sync interrupted'
+        : state.pending
+          ? 'Changes waiting'
+          : state.last
+            ? 'Last synced ' + new Date(state.last).toLocaleString()
+            : 'Waiting to sync'
+  return (
+    <div className="connectStack">
+      <div className="syncHead">
+        <Cloud />
+        <div>
+          <strong>{libraryName}</strong>
+          <small role="status">{status}</small>
+        </div>
+        <button
+          aria-label={state.paused ? 'Resume sync' : 'Pause sync'}
+          title={state.paused ? 'Resume sync' : 'Pause sync'}
+          onClick={() => pauseSync(!state.paused)}
+        >
+          {state.paused ? <Play /> : <Pause />}
+        </button>
+      </div>
+      <small>
+        Open the same {connection.provider === 'folder' ? 'folder' : 'account'} on another device to pick
+        up your projects, stars, theme, text size and layout. AI connections stay on each device.
+      </small>
+      {!!state.pending && (
+        <small>Return to Projects and close other tabs editing this paper to receive its changes.</small>
+      )}
+      {!!state.conflicts && (
+        <small>
+          Both devices edited the same project. Both versions are in Projects. Look for “(conflict)”.
+        </small>
+      )}
+      {state.error && (
+        <>
+          <small role="alert">{state.error}</small>
+          <button className="outline" onClick={() => run(reconnect)} disabled={busy || state.running}>
+            Reconnect {libraryName}
+          </button>
+        </>
+      )}
+      <div className="syncControls">
+        <select
+          aria-label="Sync interval"
+          value={state.minutes}
+          onChange={(e) => setSyncInterval(Number(e.target.value))}
+        >
+          {[1, 5, 15, 30, 60].map((m) => (
+            <option key={m} value={m}>
+              {m === 1 ? 'Every minute' : m === 60 ? 'Every hour' : 'Every ' + m + ' minutes'}
+            </option>
+          ))}
+        </select>
+        <button
+          className="primary"
+          disabled={busy || state.running || state.paused}
+          onClick={() => run(syncNow)}
+        >
+          <RefreshCw className={state.running ? 'spin' : ''} />
+          Sync now
+        </button>
+      </div>
+      {items.length > 0 && (
+        <details className="localCopies">
+          <summary>
+            <FolderPlus />
+            Copy local projects here
+          </summary>
+          <small>
+            Selected projects become independent synced copies. The originals stay in this browser.
+          </small>
+          <div>
+            {items.map((p) => (
+              <label key={p.id}>
+                <input
+                  type="checkbox"
+                  checked={picked.includes(p.id)}
+                  onChange={(e) =>
+                    pick(e.target.checked ? [...picked, p.id] : picked.filter((id) => id !== p.id))
+                  }
+                />
+                <span>{p.name}</span>
+              </label>
+            ))}
+          </div>
+          <button
+            className="outline"
+            disabled={busy || !picked.length}
+            onClick={() =>
+              run(async () => {
+                await copyLocal(picked)
+                pick([])
+                say('Copied to this library.')
+              })
+            }
+          >
+            <Check /> Copy selected {picked.length || ''}
+          </button>
+        </details>
+      )}
+      <small>
+        Sync runs while Leafset is open. Changes save here first. Disconnecting keeps the drive files and
+        the offline copy on this browser.
+      </small>
+      <button className="outline" disabled={busy || state.running} onClick={() => run(leaveLibrary)}>
+        <LogOut /> Disconnect and return to local
+      </button>
+      {note && <small role="status">{note}</small>}
+      {error && <small role="alert">{error}</small>}
+    </div>
+  )
+}
