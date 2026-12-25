@@ -47,6 +47,7 @@ import {
 import { api } from './changes'
 import { library } from './storage'
 import { scope, libraryName } from './libraryProfile'
+import { useDeviceSync } from './deviceSync'
 import type { Project } from './project'
 import { Library, Modal } from './Library'
 import './style.css'
@@ -94,6 +95,7 @@ function App() {
   )
   const [projects, list] = useState<Project[]>([])
   const [active, open] = useState<Project>()
+  useDeviceSync(screen === 'library', active?.id)
   const [dialog, show] = useState('')
   const [error, fail] = useState('')
   const [session, auth] = useState<Session>({ status: 'disconnected', sharing: false })
@@ -110,6 +112,20 @@ function App() {
   async function reload() {
     list(await library())
   }
+  useEffect(() => {
+    const refresh = () => void reload().catch(() => fail('Could not reload the project library.'))
+    const display = () => font(Number(localStorage.getItem('fontSize' + scope)) || 12.5)
+    window.addEventListener('leafset-library', refresh)
+    window.addEventListener('leafset-display', display)
+    if (!demo && sessionStorage.openStorage) {
+      sessionStorage.removeItem('openStorage')
+      show('Storage')
+    }
+    return () => {
+      window.removeEventListener('leafset-library', refresh)
+      window.removeEventListener('leafset-display', display)
+    }
+  }, [])
   useEffect(() => {
     const initial = async () => {
       if (import.meta.env.DEV && demo) {

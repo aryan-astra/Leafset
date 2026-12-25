@@ -1,0 +1,307 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { cloudDrive, disconnectCloud, type Drive, type RemoteFile } from './cloudDrive'
+import { type Folder, folderPermission } from './backupDestinations'
+import { maxBackup } from './backup'
+import { currentProfile, profile, scope, savedFolder, switchLibrary } from './libraryProfile'
+import { choose, themes, type Theme } from './theme'
+import { reconcile, type Cursors } from './reconcile'
+import { downloadArchive, uploadArchive } from './copies'
+import { library, persist, persistMany } from './storage'
+import { project } from './project'
+
+const key = 'leafset-sync' + scope
+const channel = profile ? new BroadcastChannel(key) : undefined
+const observers = new Set<() => void>()
+type SyncStatus = {
+  running?: boolean
+  error?: string
+  last?: number
+  pending?: number
+  conflicts?: number
+  minutes: number
+  paused?: boolean
+}
+const intervals = [1, 5, 15, 30, 60]
+let status: SyncStatus = {
+  minutes: Number(localStorage.getItem(key + '.interval')) || 5,
+  paused: localStorage.getItem(key + '.paused') === '1',
+  last: Number(localStorage.getItem(key + '.last')) || undefined,
+}
+let active: string | undefined
+let inFlight: Promise<void> | undefined
+let controller: AbortController | undefined
+let mounted = false
+function emit(next: Partial<SyncStatus>) {
+  status = { ...status, ...next }
+  observers.forEach((listener) => listener())
+}
+export function useSyncStatus() {
+  return useSyncExternalStore(
+    (callback) => {
+      observers.add(callback)
+      return () => observers.delete(callback)
+    },
+    () => status,
+  )
+}
+export function setSyncInterval(minutes: number) {
+  if (!intervals.includes(minutes)) return
+  localStorage.setItem(key + '.interval', String(minutes))
+  emit({ minutes })
+}
+export function pauseSync(paused: boolean) {
+  localStorage.setItem(key + '.paused', paused ? '1' : '0')
+  if (paused) controller?.abort()
+  emit({ paused })
+  if (!paused) void syncNow()
+}
+
+async function folderDrive(account: string, signal: AbortSignal): Promise<Drive> {
+  const handle = (await savedFolder(account)) as Folder
+  if (!(await folderPermission(handle))) throw Error('Allow access to this folder in Storage.')
+  const root = (await handle.getDirectoryHandle('Leafset', { create: true })) as Folder
+  return {
+    async list() {
+      const items: RemoteFile[] = []
+      for await (const entry of root.values()) {
+        signal.throwIfAborted()
+        if (entry.kind === 'file' && entry.name.startsWith('ls2-'))
+          items.push({ id: entry.name, name: entry.name, size: 0 })
+      }
+      return items
+    },
+    async put(name, bytes) {
+      signal.throwIfAborted()
+      const file = await root.getFileHandle(name, { create: true })
+      const stream = await file.createWritable()
+      try {
+        await stream.write(Uint8Array.from(bytes))
+        signal.throwIfAborted()
+        await stream.close()
+      } catch (e) {
+        await stream.abort().catch(() => {})
+        throw e
+      }
+    },
+    async read({ name }) {
+      const file = await (await root.getFileHandle(name)).getFile()
+      if (file.size > (name.endsWith('.json') ? 65536 : maxBackup))
+        throw Error('Synced file is too large.')
+      return new Uint8Array(await file.arrayBuffer())
+    },
+  }
+}
+function settings() {
+  return {
+    theme: localStorage.getItem('leafsetTheme' + scope) || 'cosmos',
+    font: Number(localStorage.getItem('fontSize' + scope)) || 12.5,
+    layout: localStorage.getItem('projectLayout' + scope) === 'grid' ? 'grid' : 'list',
+  }
+}
+async function syncSettings(drive: Drive, entries: RemoteFile[]) {
+  const saved = JSON.parse(localStorage.getItem(key + '.display') || 'null')
+  const current = JSON.stringify(settings())
+  const latest = entries
+    .filter((f) => /^ls2-display-\d{10}-[a-f0-9-]{36}\.json$/.test(f.name))
+    .sort((a, b) => b.name.localeCompare(a.name))[0]
+  let name = latest?.name
+  if (latest && saved?.name !== name && (!saved || saved.current === current)) {
+    const value = JSON.parse(new TextDecoder().decode(await drive.read(latest)))
+    if (
+      !value ||
+      typeof value.theme !== 'string' ||
+      !Object.hasOwn(themes, value.theme) ||
+      !Number.isFinite(value.font) ||
+      value.font < 12 ||
+      value.font > 22 ||
+      !['grid', 'list'].includes(value.layout)
+    )
+      throw Error('Invalid synced display settings.')
+    if (JSON.stringify(settings()) !== current) return
+    choose(value.theme as Theme)
+    localStorage.setItem('fontSize' + scope, String(value.font))
+    localStorage.setItem('projectLayout' + scope, value.layout)
+    window.dispatchEvent(new Event('leafset-display'))
+  } else if (!latest || saved?.current !== current) {
+    const generation = 1 + Number(latest?.name.split('-')[2] || 0)
+    name = 'ls2-display-' + String(generation).padStart(10, '0') + '-' + crypto.randomUUID() + '.json'
+    await drive.put(name, new TextEncoder().encode(current))
+    localStorage.setItem(key + '.display', JSON.stringify({ name, current }))
+    return
+  }
+  localStorage.setItem(key + '.display', JSON.stringify({ name, current: JSON.stringify(settings()) }))
+}
+
+function validLibrary() {
+  const current = currentProfile()
+  return profile && current?.provider === profile.provider && current.account === profile.account
+}
+function changed() {
+  window.dispatchEvent(new Event('leafset-library'))
+}
+async function run() {
+  if (!profile || status.paused || !validLibrary()) return
+  const request = new AbortController()
+  controller = request
+  const { signal } = request
+  emit({ running: true, error: undefined })
+  try {
+    await navigator.locks.request(key, { signal }, async () => {
+      if (!profile || !validLibrary() || localStorage.getItem(key + '.paused') === '1') return
+      const drive =
+        profile.provider === 'folder'
+          ? await folderDrive(profile.account, signal)
+          : cloudDrive(profile, signal)
+      const entries = await drive.list()
+      const cursors: Cursors = JSON.parse(localStorage.getItem(key + '.versions') || '{}')
+      const locks = (await navigator.locks.query()).held || []
+      const result = await reconcile(drive, entries, await library(), {
+        cursors,
+        encode: uploadArchive,
+        decode: downloadArchive,
+        save: () => localStorage.setItem(key + '.versions', JSON.stringify(cursors)),
+        starred: (id) => localStorage.getItem('star:' + id + scope) === '1',
+        busy: (id) => active === id || locks.some((l) => l.name === key + ':' + id),
+        async store(p, starred) {
+          signal.throwIfAborted()
+          await navigator.locks.request(key + ':' + p.id, { ifAvailable: true }, async (lock) => {
+            if (!lock || active === p.id) throw Error('Close the open project to receive its updates.')
+            await persist(p)
+            if (starred) localStorage.setItem('star:' + p.id + scope, '1')
+            else localStorage.removeItem('star:' + p.id + scope)
+            localStorage.removeItem('cover:' + p.id + scope)
+          })
+        },
+      })
+      signal.throwIfAborted()
+      if (result.pulled) {
+        changed()
+        channel?.postMessage('reload')
+      }
+      emit({ pending: result.pending, conflicts: result.conflicts || status.conflicts })
+      await syncSettings(drive, entries)
+      if (result.error) throw Error(result.error)
+      const last = Date.now()
+      localStorage.setItem(key + '.last', String(last))
+      emit({ last })
+    })
+  } catch (e) {
+    if (!signal.aborted)
+      emit({
+        error: navigator.onLine
+          ? (e as Error).message
+          : 'Offline. Changes are saved here and will retry when online.',
+      })
+  } finally {
+    controller = undefined
+    emit({ running: false })
+  }
+}
+
+export function syncNow() {
+  if (!inFlight)
+    inFlight = run().finally(() => {
+      inFlight = undefined
+    })
+  return inFlight
+}
+export async function leaveLibrary() {
+  if (!profile) return
+  controller?.abort()
+  await inFlight
+  if (profile.provider !== 'folder') await disconnectCloud(profile.provider)
+  switchLibrary()
+}
+
+export async function copyLocal(ids: string[]) {
+  if (!profile || !validLibrary()) throw Error('Open a synced library first.')
+  const incoming = (await library(true)).filter((p) => ids.includes(p.id))
+  const copies = incoming.map((p) => ({
+    ...project(p.name, p.files, p.main),
+    engine: p.engine,
+    comments: p.comments,
+    created: p.created,
+  }))
+  if (!copies.length) throw Error('Choose a project first.')
+  await persistMany(copies)
+  changed()
+  await inFlight
+  await syncNow()
+}
+
+export function useDeviceSync(inside: boolean, projectId?: string) {
+  useEffect(() => {
+    if (!profile || !inside) return
+    mounted = true
+    const listen = new AbortController()
+    const opts = { signal: listen.signal }
+    let scheduled = 0
+    const tick = () => {
+      if (mounted && !status.paused && validLibrary()) void syncNow()
+    }
+    const soon = () => {
+      if (scheduled) return
+      scheduled = window.setTimeout(
+        () => {
+          scheduled = 0
+          tick()
+        },
+        document.hidden ? 100 : 15000,
+      )
+    }
+    const timer = window.setInterval(() => {
+      if (!document.hidden && Date.now() - (status.last || 0) >= status.minutes * 60000) tick()
+    }, 30000)
+    window.addEventListener('online', tick, opts)
+    window.addEventListener(
+      'leafset-saved',
+      () => {
+        if (document.hidden) soon()
+      },
+      opts,
+    )
+    window.addEventListener(
+      'storage',
+      (e) => {
+        if (!validLibrary()) {
+          controller?.abort()
+          emit({ error: 'Library changed in another tab. Reload to continue.', paused: true })
+        }
+        if (e.key === key + '.paused') {
+          if (e.newValue === '1') controller?.abort()
+          emit({ paused: e.newValue === '1' })
+        }
+        if (e.key === key + '.last') emit({ last: Number(e.newValue) })
+        if (e.key === key + '.interval') emit({ minutes: Number(e.newValue) })
+      },
+      opts,
+    )
+    document.addEventListener('visibilitychange', tick, opts)
+    channel?.addEventListener('message', changed, opts)
+    tick()
+    return () => {
+      mounted = false
+      listen.abort()
+      clearInterval(timer)
+      clearTimeout(scheduled)
+      controller?.abort()
+    }
+  }, [inside])
+  useEffect(() => {
+    if (!profile || !inside) return
+    active = projectId
+    if (!projectId) return
+    let release: () => void
+    const opened = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    void navigator.locks.request(key + ':' + projectId, { mode: 'shared' }, () => opened)
+    return () => {
+      active = undefined
+      release()
+      window.setTimeout(() => {
+        if (mounted) void syncNow()
+      }, 0)
+    }
+  }, [inside, projectId])
+}

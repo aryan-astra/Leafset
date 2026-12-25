@@ -167,6 +167,11 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
   const [grid, view] = useState(localStorage.getItem('projectLayout' + scope) === 'grid')
+  useEffect(() => {
+    const update = () => view(localStorage.getItem('projectLayout' + scope) === 'grid')
+    window.addEventListener('leafset-display', update)
+    return () => window.removeEventListener('leafset-display', update)
+  }, [])
   const [sort, order] = useState('Last edited')
   const file = useRef<HTMLInputElement>(null),
     folder = useRef<HTMLInputElement>(null)
@@ -739,7 +744,10 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                     {targets.length === 1
                       ? 'this project and its history'
                       : 'these ' + targets.length + ' projects and their histories'}{' '}
-                    from this browser? This cannot be undone.
+                    from this browser?{' '}
+                    {scope
+                      ? 'Synced copies on other devices and in storage will remain.'
+                      : 'This cannot be undone.'}
                   </p>
                   <ul className="deleteList">
                     {targets.map((p) => (
