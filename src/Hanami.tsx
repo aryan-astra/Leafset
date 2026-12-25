@@ -1,4 +1,4 @@
-import { memo, useId, type CSSProperties } from 'react'
+import { memo, useId, useEffect, useRef, type CSSProperties } from 'react'
 import { useTheme } from './theme'
 import { generator } from './galaxy'
 import './hanami.css'
@@ -64,30 +64,32 @@ function Flower({
 }) {
   const random = generator(Math.floor(x * 731 + y))
   return (
-    <g
-      style={{ '--cycle': 2400 + ((x * 73 + y * 11 + tilt * 83) % 12900) + 'ms' } as CSSProperties}
-      transform={`translate(${x} ${y}) rotate(${tilt}) scale(${scale} ${scale * (0.77 + random() * 0.25)})`}
-    >
-      {Array.from({ length: double ? 2 : 1 }, (_, n) => (
-        <g
-          key={n}
-          color={n ? '#ffede1' : ['#f6d6ce', '#f6e1d9', '#eeb8bf'][Math.floor(x + y) % 3]}
-          transform={n ? 'rotate(36) scale(.66)' : 'scale(1)'}
-        >
-          {ring.map((i) => (
-            <g
-              key={i}
-              transform={`rotate(${i * 72 - 5 + random() * 10}) scale(${1 + random() * 0.13} ${0.9 + random() * 0.17})`}
-            >
-              <g className="openingPetal" style={styles(delay + n * 220 + i * 58)}>
-                <use href={'#' + id + 'petal'} />
+    <g className="corolla" data-x={x} data-y={y} style={{ transformOrigin: x + 'px ' + y + 'px' }}>
+      <g
+        style={{ '--cycle': 2400 + ((x * 73 + y * 11 + tilt * 83) % 12900) + 'ms' } as CSSProperties}
+        transform={`translate(${x} ${y}) rotate(${tilt}) scale(${scale} ${scale * (0.77 + random() * 0.25)})`}
+      >
+        {Array.from({ length: double ? 2 : 1 }, (_, n) => (
+          <g
+            key={n}
+            color={n ? '#ffede1' : ['#f6d6ce', '#f6e1d9', '#eeb8bf'][Math.floor(x + y) % 3]}
+            transform={n ? 'rotate(36) scale(.66)' : 'scale(1)'}
+          >
+            {ring.map((i) => (
+              <g
+                key={i}
+                transform={`rotate(${i * 72 - 5 + random() * 10}) scale(${1 + random() * 0.13} ${0.9 + random() * 0.17})`}
+              >
+                <g className="openingPetal" style={styles(delay + n * 220 + i * 58)}>
+                  <use href={'#' + id + 'petal'} />
+                </g>
               </g>
-            </g>
-          ))}
+            ))}
+          </g>
+        ))}
+        <g className="openingHeart" style={styles(delay + (double ? 595 : 420))}>
+          <use href={'#' + id + 'heart'} />
         </g>
-      ))}
-      <g className="openingHeart" style={styles(delay + (double ? 595 : 420))}>
-        <use href={'#' + id + 'heart'} />
       </g>
     </g>
   )
@@ -136,17 +138,79 @@ const leaves = [
   [156, 251, 104],
 ]
 
+// Use the SVG's coordinates so mirrored branches, the tiny sample and the editor
+// respond consistently. One geometry read per branch, no React renders on motion.
+function usePetalMotion() {
+  const ref = useRef<SVGSVGElement>(null)
+  useEffect(() => {
+    const svg = ref.current!
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)')
+    const blooms = Array.from(svg.querySelectorAll<SVGGElement>('.corolla'), (el) => ({
+      el,
+      x: Number(el.dataset.x),
+      y: Number(el.dataset.y),
+    }))
+    let frame = 0
+    let pointer: DOMPoint | undefined
+    function reset() {
+      cancelAnimationFrame(frame)
+      frame = 0
+      pointer = undefined
+      for (const { el } of blooms) el.style.removeProperty('transform')
+    }
+    function update() {
+      frame = 0
+      const matrix = svg.getScreenCTM()
+      if (!matrix || !pointer) return
+      const local = pointer.matrixTransform(matrix.inverse())
+      const radius = Math.min(166, 88 / Math.hypot(matrix.a, matrix.b))
+      for (const { el, x, y } of blooms) {
+        const dx = x - local.x,
+          dy = y - local.y
+        const distance = Math.hypot(dx, dy)
+        if (distance >= radius || !Number.isFinite(distance)) {
+          if (el.style.transform) el.style.removeProperty('transform')
+          continue
+        }
+        const weight = (1 - distance / radius) ** 2
+        const nudge = (weight * 16) / Math.max(distance, 12)
+        const turn = weight * (x % 2 ? -12 : 12)
+        el.style.transform = `translate(${dx * nudge}px, ${dy * nudge}px) rotate(${turn}deg) scale(${1 + weight * 0.14})`
+      }
+    }
+    function move(e: PointerEvent) {
+      if (e.pointerType === 'touch' || !motion.matches) return
+      pointer = new DOMPoint(e.clientX, e.clientY)
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    document.addEventListener('pointerleave', reset)
+    window.addEventListener('blur', reset)
+    motion.addEventListener('change', reset)
+    return () => {
+      reset()
+      window.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerleave', reset)
+      window.removeEventListener('blur', reset)
+      motion.removeEventListener('change', reset)
+    }
+  }, [])
+  return ref
+}
+
 export const Spray = memo(function Spray({
   variant,
 }: {
   variant: 'left' | 'right' | 'library' | 'rail' | 'policy' | 'dialog' | 'mark'
 }) {
   const id = useId()
+  const ref = usePetalMotion()
   const small = variant === 'dialog' || variant === 'mark'
   const flipped = variant === 'right'
   return (
     <svg
       aria-hidden="true"
+      ref={ref}
       className={'spray spray-' + variant}
       viewBox={small ? '0 0 124 124' : '0 0 480 350'}
       preserveAspectRatio={variant === 'library' ? 'xMinYMax meet' : undefined}

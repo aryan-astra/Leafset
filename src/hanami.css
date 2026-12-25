@@ -154,6 +154,9 @@ svg.spray {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .corolla {
+    transition: transform 380ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
   .openingPetal,
   .openingHeart {
     transform-origin: 0 0;
