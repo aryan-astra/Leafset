@@ -1,11 +1,33 @@
 import { record } from './diagnostics'
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState, useImperativeHandle, type Ref } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useImperativeHandle,
+  type Ref,
+} from 'react'
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import type { Position } from './compile'
 GlobalWorkerOptions.workerSrc = worker
+
+// Page bottoms stay ordered even for mixed paper sizes and partially rendered documents.
+function readingPage(el: HTMLDivElement) {
+  const y = el.scrollTop + el.clientHeight * 0.31
+  let low = 0,
+    high = el.children.length - 1
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    const item = el.children[mid] as HTMLElement
+    if (item.offsetTop + item.offsetHeight > y) high = mid
+    else low = mid + 1
+  }
+  return low + 1
+}
 
 function Page({
   doc,
@@ -174,39 +196,46 @@ export default function Pdf({
     root.current?.children[n - 1]?.scrollIntoView({ block: 'start' })
   }
   useImperativeHandle(navigation, () => ({ page: current, pages: doc?.numPages ?? 0, go: jumpPage }))
-  function locatePage(page: number, x: number, y: number) {
-    const distance = (p: Position) => Math.abs(y - p.y) * 4 + Math.abs(x - p.x)
-    const near = map.filter((p) => p.page === page).sort((a, b) => distance(a) - distance(b))[0]
-    if (near) locate(near)
-  }
+  // Keep source navigation current without rebuilding every page on editor changes.
+  const locatePage = useRef<(page: number, x: number, y: number) => void>(() => {})
+  useLayoutEffect(() => {
+    locatePage.current = (page, x, y) => {
+      let near: Position | undefined
+      let best = Infinity
+      for (const p of map) {
+        if (p.page !== page) continue
+        const distance = Math.abs(y - p.y) * 4 + Math.abs(x - p.x)
+        if (distance < best) {
+          best = distance
+          near = p
+        }
+      }
+      if (near) locate(near)
+    }
+  }, [map, locate])
+  const pageWidth = Math.round(width * zoom)
+  const pages = useMemo(
+    () =>
+      doc &&
+      Array.from({ length: doc.numPages }, (_, i) => (
+        <Page
+          key={i}
+          doc={doc}
+          n={i + 1}
+          width={pageWidth}
+          jump={jump?.page === i + 1 ? jump : undefined}
+          click={(n, x, y) => locatePage.current(n, x, y)}
+        />
+      )),
+    [doc, pageWidth, jump],
+  )
+  useLayoutEffect(() => {
+    if (doc && pageWidth && root.current) go(readingPage(root.current))
+  }, [doc, pageWidth])
   return (
     <>
-      <div
-        className="pdfscroll"
-        ref={root}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          const match = Array.from(el.children).find((child) => {
-            const item = child as HTMLElement
-            return item.offsetTop + item.offsetHeight > el.scrollTop + el.clientHeight * 0.31
-          })
-          if (match) go(Number(match.getAttribute('data-n')))
-        }}
-      >
-        {error ? (
-          <p className="notice">{error}</p>
-        ) : doc ? (
-          Array.from({ length: doc.numPages }, (_, i) => (
-            <Page
-              key={i}
-              doc={doc}
-              n={i + 1}
-              width={Math.round(width * zoom)}
-              jump={jump?.page === i + 1 ? jump : undefined}
-              click={locatePage}
-            />
-          ))
-        ) : null}
+      <div className="pdfscroll" ref={root} onScroll={(e) => go(readingPage(e.currentTarget))}>
+        {error ? <p className="notice">{error}</p> : pages}
       </div>
       {doc &&
         !error &&
