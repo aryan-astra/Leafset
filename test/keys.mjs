@@ -110,6 +110,16 @@ try {
   })
   await local.goto(host)
   await press('Use Claude API key')
+  assert.equal(
+    await local.getByRole('link', { name: 'Claude Console' }).getAttribute('href'),
+    'https://platform.claude.com/settings/keys',
+  )
+  await provider.selectOption('Gemini')
+  assert.equal(
+    await local.getByRole('link', { name: 'Google AI Studio' }).getAttribute('href'),
+    'https://aistudio.google.com/apikey',
+  )
+  await provider.selectOption('Claude')
   await local.getByLabel('API key', { exact: true }).fill('bad-synthetic-key')
   await press('Add key')
   await local.getByText(/Authentication failed/).waitFor()

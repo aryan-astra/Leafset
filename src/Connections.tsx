@@ -523,8 +523,22 @@ export function Connections({
               Start the server on port 1234 in LM Studio’s Developer tab and install a text model.
             </small>
           )}
-          {provider === 'Claude' && (
-            <small>Use an Anthropic API key. Claude subscription access is separate.</small>
+          {!demo && (provider === 'Claude' || provider === 'Gemini') && (
+            <small>
+              Create a key in{' '}
+              <a
+                href={
+                  provider === 'Claude'
+                    ? 'https://platform.claude.com/settings/keys'
+                    : 'https://aistudio.google.com/apikey'
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {provider === 'Claude' ? 'Claude Console' : 'Google AI Studio'}
+              </a>
+              . API usage is separate from your {provider} subscription.
+            </small>
           )}
           {provider === 'Compatible' && (
             <small>
