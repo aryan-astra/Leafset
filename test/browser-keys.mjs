@@ -28,7 +28,8 @@ await page.route('**/*', async (r) => {
   if (origin === webOrigin) {
     if (JSON.stringify(req.headers()).includes(key) || req.postData()?.includes('Synthetic prompt'))
       failures.push('private data on website')
-    if (path === '/api/storage/config') return r.fulfill({ json: { providers: [] } })
+    if (path === '/api/storage/config') return r.fulfill({ json: { providers: [], claude: true } })
+    if (path === '/api/auth/claude/session') return r.fulfill({ json: {} })
     if (path === '/api/repository') return r.fulfill({ json: { stars: 1, slug: 'aryan-astra/Leafset' } })
     if (path === '/api/insights') return r.fulfill({ status: 204 })
     if (path === '/' || /^\/(?:assets\/)?[\w.-]+$/.test(path))
@@ -80,6 +81,12 @@ const add = async () => {
 const fits = async () => assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
 try {
   await page.goto(webOrigin)
+  await page.setViewportSize({ width: 320, height: 680 })
+  await click('Use Claude API key')
+  await fits()
+  assert.equal(await provider.inputValue(), 'Claude')
+  await apiKey.waitFor()
+  await click('Close')
   await click('Continue locally')
   await settings()
   await page.setViewportSize({ width: 320, height: 680 })

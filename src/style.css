@@ -378,6 +378,19 @@ header {
   color: #bcbab7;
   font-size: 12px;
 }
+#claudeTesters button {
+  display: inline;
+  font: inherit;
+  color: var(--text);
+  padding: 5px 1px;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #ffffff55;
+}
+#claudeTesters button:hover {
+  text-decoration-color: currentColor;
+}
 button.claudeSignIn {
   background: #141413;
   color: #faf9f5;

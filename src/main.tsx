@@ -453,7 +453,12 @@ function App() {
               {badge('Claude')}
             </button>
             {claudeTesting && (
-              <small id="claudeTesters">Claude sign-in is limited to invited testers.</small>
+              <small id="claudeTesters">
+                Sign-in by invitation.{' '}
+                <button type="button" onClick={() => connections('Claude')}>
+                  Use Claude API key
+                </button>
+              </small>
             )}
             <button
               className="guest"
@@ -713,7 +718,7 @@ function App() {
             <WebProvider
               name={dialog === 'Connect Claude' ? 'Claude' : 'ChatGPT'}
               choose={chooseProvider}
-              claudeKey={() => connections('Claude', snapshot)}
+              connectKey={() => connections(dialog === 'Connect Claude' ? 'Claude' : 'OpenAI', snapshot)}
             />
           )}
           {!hosted && dialog === 'Connect ChatGPT' && (
@@ -759,18 +764,23 @@ function App() {
 function WebProvider({
   name,
   choose,
-  claudeKey,
+  connectKey,
 }: {
   name: 'ChatGPT' | 'Claude'
   choose: (name: 'ChatGPT' | 'Claude' | 'Connected') => void
-  claudeKey: () => void
+  connectKey: () => void
 }) {
   return (
     <div className="connectStack">
-      <p>
-        Sign in on {name}. For questions and edits, copy the prompt there and paste the reply back into
-        Leafset.
-      </p>
+      {name === 'ChatGPT' && (
+        <DeviceLink kind="plan" label="Connect my ChatGPT plan" connected={() => choose('Connected')} />
+      )}
+      <button className="outline" onClick={connectKey}>
+        <KeyRound />
+        Use {name === 'ChatGPT' ? 'OpenAI' : 'Claude'} API key
+      </button>
+      <small>API usage is billed separately by the provider.</small>
+      <p>Prefer to copy prompts and paste replies yourself?</p>
       <a
         className="providerVisit"
         href={apps[name]}
@@ -780,14 +790,6 @@ function WebProvider({
       >
         Open {name} <ArrowUpRight />
       </a>
-      {name === 'ChatGPT' ? (
-        <DeviceLink kind="plan" label="Connect my ChatGPT plan" connected={() => choose('Connected')} />
-      ) : (
-        <button className="outline" onClick={claudeKey}>
-          <KeyRound />
-          Use Claude API key
-        </button>
-      )}
     </div>
   )
 }

@@ -83,6 +83,9 @@ try {
     'https://chatgpt.com/',
   )
   await button('Connect my ChatGPT plan').waitFor()
+  await click('Use OpenAI API key')
+  assert.equal(await dialog.getByLabel('Provider').inputValue(), 'OpenAI')
+  await dialog.getByLabel('API key', { exact: true }).waitFor()
   await click('Close')
   await click(choices[1])
   assert.equal(
