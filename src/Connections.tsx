@@ -164,6 +164,10 @@ export function Authorize({
     const clientSecret = secret.current?.value.trim()
     if (secret.current) secret.current.value = ''
     let ticket = ''
+    // Open synchronously while the click still has user activation. Keep the
+    // link below as a fallback for browsers that block new windows.
+    const popup = google ? null : window.open('', '_blank', 'popup,width=540,height=720')
+    if (popup) popup.opener = null
     try {
       const flow = await api(
         'start-auth',
@@ -171,6 +175,11 @@ export function Authorize({
         signal,
       )
       ticket = flow.ticket
+      signal.throwIfAborted()
+      const target = new URL(flow.url)
+      if (target.origin !== (google ? 'https://accounts.google.com' : 'https://openrouter.ai'))
+        throw Error('Unexpected sign-in destination.')
+      if (popup && !popup.closed) popup.location.replace(target.href)
       setURL(flow.url)
       while (!signal.aborted) {
         await new Promise((resolve) => setTimeout(resolve, 1300))
@@ -184,6 +193,7 @@ export function Authorize({
     } catch (e) {
       if (!signal.aborted) warn((e as Error).message)
     } finally {
+      popup?.close()
       if (ticket) void api('stop-auth', { ticket, storage: google }).catch(() => {})
       setURL('')
       wait(false)
@@ -268,6 +278,7 @@ export function Connections({
     [task, assign] = useState(() => assigned(provider))
   const key = useRef<HTMLInputElement>(null)
   const current = links.find((l) => l.provider === provider)
+  const router = links.find((l) => l.provider === 'OpenRouter' && connectionLabel(l) === 'Connected')
   useEffect(() => {
     if (current?.credential) refreshCatalog(provider)
   }, [provider, current?.credential])
@@ -306,6 +317,24 @@ export function Connections({
       ]
     })
     resetSelection()
+  }
+  function showRouter(link: Link) {
+    if (!router) add(link)
+    choose('OpenRouter')
+    assign(assigned('OpenRouter'))
+    resetSelection()
+    warn('')
+    const prefix = provider === 'Claude' ? 'anthropic/claude' : 'google/gemini'
+    const matching = link.models.filter((id) => id.startsWith(prefix))
+    if (matching.length) {
+      select(matching.includes(link.model) ? link.model : matching[0])
+      editManual('')
+    }
+    notify(
+      matching.length
+        ? 'Review the OpenRouter model and choose Use model to start.'
+        : 'OpenRouter did not list a ' + provider + ' model. Your routing is unchanged.',
+    )
   }
   async function connect() {
     const value = key.current?.value.trim()
@@ -585,6 +614,21 @@ export function Connections({
                   ? 'Connect ' + provider
                   : 'Add key'}
           </button>
+          {!demo && (provider === 'Claude' || provider === 'Gemini') && (
+            <>
+              <small>
+                Or choose {provider} models through OpenRouter. OpenRouter handles requests and bills
+                your account separately.
+              </small>
+              {router ? (
+                <button className="outline" onClick={() => showRouter(router)}>
+                  View OpenRouter models
+                </button>
+              ) : (
+                <Authorize key={provider} provider="OpenRouter" done={showRouter} />
+              )}
+            </>
+          )}
           {provider === 'OpenRouter' && !demo && (
             <>
               <small>

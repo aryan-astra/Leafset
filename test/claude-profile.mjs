@@ -22,6 +22,14 @@ const { privateKey, publicKey } = await generateKeyPair('ES256')
 let nonce
 const errors = []
 globalThis.fetch = async (url) => {
+  if (String(url) === 'https://openrouter.ai/api/v1/auth/keys')
+    return Response.json({ key: 'synthetic-router-key' })
+  if (String(url) === 'https://openrouter.ai/api/v1/key')
+    return Response.json({ data: { label: 'synthetic' } })
+  if (String(url) === 'https://openrouter.ai/api/v1/models')
+    return Response.json({
+      data: [{ id: 'aa/test' }, { id: 'anthropic/claude-sample' }, { id: 'google/gemini-sample' }],
+    })
   if (String(url) === issuer + '/.well-known/openid-configuration')
     return Response.json({ issuer, jwks_uri: issuer + '/jwks.json' })
   if (String(url) === issuer + '/jwks.json')
@@ -62,6 +70,17 @@ try {
           return r.fulfill({ json: { status: 'disconnected', sharing: false } })
         return r.continue()
       }
+      if (url.origin === host.replace('127.0.0.1', 'localhost')) return r.continue()
+      if (url.origin === 'https://openrouter.ai') {
+        const target = new URL(url.searchParams.get('callback_url'))
+        assert.equal(target.origin, host.replace('127.0.0.1', 'localhost'))
+        assert.equal(url.searchParams.get('code_challenge_method'), 'S256')
+        target.searchParams.set('code', 'synthetic')
+        return r.fulfill({
+          contentType: 'text/html',
+          body: '<script>location.replace(' + JSON.stringify(target.href) + ')</script>',
+        })
+      }
       if (url.origin === 'https://auth.claude.com') {
         const target = new URL(url.searchParams.get('redirect_uri'))
         target.searchParams.set('state', url.searchParams.get('state'))
@@ -97,6 +116,18 @@ try {
     assert.doesNotMatch(await p.locator('.portraitToggle').innerText(), /River Sample/)
     await click('Claude model options')
     assert.equal(await p.getByLabel('Provider', { exact: true }).inputValue(), 'Claude')
+    await click('Connect OpenRouter')
+    const model = p.getByLabel('Available models')
+    await model.waitFor()
+    assert.equal(await model.inputValue(), 'anthropic/claude-sample')
+    await p.getByLabel('Provider', { exact: true }).selectOption('Gemini')
+    await click('View OpenRouter models')
+    assert.equal(await model.inputValue(), 'google/gemini-sample')
+    assert.equal(await p.evaluate(() => localStorage.leafsetRoutes), undefined)
+    assert.doesNotMatch(
+      await p.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+      /synthetic-router-key/,
+    )
     await context.close()
   }
   assert.deepEqual(errors, [])
