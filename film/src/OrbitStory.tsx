@@ -3,105 +3,147 @@ import { font, Mark, Mouse, step, ramp, useTime } from './Footage'
 
 export function OrbitStory() {
   const t = useTime()
-  // Vary eccentricity while widening the figure. Solve Kepler's equation
-  // for the point on each instantaneous ellipse, in screen coordinates.
-  const e = 0.78 * step(t, 0.48, 2.14)
-  const a = 405 + 125 * step(t, 0.51, 2.18)
+  // Edge-on, the tracks become two straight lines separated by the inclination.
+  // As in OrbitNote, the inner paths are schematic.
+  const edge = step(t, 2.61, 3.62)
+  const pitch = 0.316 * (1 - edge)
+  const inclination = (17.16 * Math.PI) / 180
+  const slope = Math.tan(inclination) * Math.sqrt(1 - pitch * pitch)
+  const a = 682,
+    e = 0.249
   const b = a * Math.sqrt(1 - e * e)
-  const focus = a * e
-  const m = -2.95 + 1.749 * t
-  let u = m
-  for (let i = 0; i < 7; i++) u -= (u - e * Math.sin(u) - m) / (1 - e * Math.cos(u))
-  const x = -a * Math.cos(u),
-    y = -b * Math.sin(u)
-  const show = step(t, 0.13, 0.78)
+  const x = (u: number) => a * (Math.cos(u) - e)
+  const y = (u: number) => pitch * b * Math.sin(u) - slope * x(u)
+  const phase = 0.6 - 0.56 * Math.min(t, 2.84) + 0.85 * step(t, 2.8, 4.86)
+  const px = x(phase),
+    py = y(phase)
+  const reveal = step(t, 0.22, 1.16)
+  const tag = step(t, 0.59, 1.22) * (1 - step(t, 2.34, 2.7))
+  const earth = -2.66 - t * 0.46
+  const ex = Math.cos(earth) * 153,
+    ey = Math.sin(earth) * 153 * pitch
+  const ink = '#182632',
+    red = '#ac4229'
+  const note = { fontFamily: '"Segoe Print", "Ink Free", Georgia, serif', fontSize: 39 }
+  const center = 496
+  const clip = 1 - step(t, 5.27, 5.55)
   return (
-    <AbsoluteFill style={{ background: '#fbf9f4', color: '#191a1c' }}>
-      <svg width={1920} height={1080} viewBox="0 0 1920 1080">
-        <g transform="translate(960 476)">
-          <ellipse rx={a} ry={b} stroke="#c8c9c9" strokeWidth={1.6} fill="none" />
-          <ellipse
-            rx={a}
-            ry={b}
-            stroke="#1a2940"
-            strokeWidth="2.8"
-            fill="none"
-            pathLength="1"
-            strokeDasharray="1 1"
-            strokeDashoffset={1 - step(t, -0.06, 0.88)}
-          />
-          <g opacity={show}>
-            <path
-              d={'M' + -focus + ' 0 L' + x + ' ' + y + ' L' + focus + ' 0 Z'}
-              stroke="#818b9a"
+    <AbsoluteFill style={{ background: '#f9f7f0', color: ink, opacity: clip }}>
+      <svg viewBox="0 0 1920 1080" style={{ fontFamily: font }} width="1920" height="1080">
+        <g transform={'translate(1078 ' + center + ')'}>
+          {[153, 330, 526].map((r, i) => (
+            <ellipse
+              key={r}
+              rx={r}
+              ry={Math.max(0.5, r * pitch)}
+              stroke="#65717b"
+              strokeWidth={2.25}
               fill="none"
-              strokeDasharray="6 7"
-              strokeWidth="1.8"
+              opacity={0.79 - edge * 0.46}
+              strokeDasharray="1 1"
+              pathLength={1}
+              strokeDashoffset={0.12 * (1 - step(t, 0.0, 0.84 + i * 0.07))}
             />
-            <circle cx={-focus} r="19" fill="#eb983a" />
-            <circle cx={focus} r="6" fill="#222735" opacity={step(t, 0.6, 1.1)} />
-            <text
-              x={x + 20}
-              y={y - 18}
-              fill="#2d537d"
-              style={{ fontFamily: 'Georgia', fontSize: 34, fontStyle: 'italic' }}
-              opacity={step(t, 1.81, 2.15)}
-            >
-              P
+          ))}
+          <ellipse
+            cx={-a * e}
+            cy="0"
+            rx={a}
+            ry={Math.max(0.4, pitch * b)}
+            transform={'matrix(1 ' + -slope + ' 0 1 0 0)'}
+            fill="none"
+            stroke={red}
+            strokeWidth={3.4}
+            opacity={0.18 + reveal * 0.82}
+            pathLength={1}
+            strokeDasharray="1 1"
+            strokeDashoffset={0.58 * (1 - reveal)}
+          />
+          <g opacity={edge}>
+            <line x1="-820" x2="643" y1="0" y2="0" stroke={ink} strokeWidth="2" />
+            <path d="M 252 0 A 252 252 0 0 0 241 -74" stroke={red} strokeWidth="3" fill="none" />
+            <text x="282" y="-21" fontSize="47" fontFamily="Georgia" fontStyle="italic" fill={red}>
+              17°
             </text>
-            <circle cx={x} cy={y} r="14" fill="#2d537d" stroke="#fbf9f4" strokeWidth="4" />
-            <text
-              y="66"
-              x={-focus}
-              textAnchor="middle"
-              fill="#222735"
-              style={{ fontFamily: 'Georgia', fontSize: 34, fontStyle: 'italic' }}
-            >
-              F₁
+            <text x="570" y="56" fontSize="30" fill={ink} textAnchor="end">
+              Earth’s orbital plane
             </text>
             <text
-              y="66"
-              x={focus}
-              textAnchor="middle"
-              fill="#222735"
-              style={{
-                fontFamily: 'Georgia',
-                fontSize: 34,
-                fontStyle: 'italic',
-                opacity: step(t, 0.75, 1.12),
-              }}
+              x="-777"
+              y="193"
+              fontFamily="Georgia"
+              fontStyle="italic"
+              fontSize="45"
+              fill={red}
+              transform="rotate(-17.16 -777 193)"
             >
-              F₂
+              Pluto’s orbit
             </text>
           </g>
+          <circle r="23" fill="#dc8831" />
+          <circle r="29" stroke="#dc8831" strokeWidth="1.6" fill="none" />
+          <circle cx={px} cy={py} r="17" stroke="#f9f7f0" strokeWidth="5" fill={red} />
+          <g opacity={1 - step(t, 2.14, 2.56)}>
+            <circle cx={ex} cy={ey} r="11" fill="#1b637c" stroke="#f9f7f0" strokeWidth="3" />
+            <path
+              d={'M -404 276 Q -262 283 ' + (ex - 14) + ' ' + (ey + 17)}
+              fill="none"
+              stroke="#1b637c"
+              strokeWidth="2.2"
+              strokeDasharray="5 6"
+            />
+            <text x="-420" y="290" textAnchor="end" style={note} fill="#1b637c">
+              you are here
+            </text>
+          </g>
+          <g opacity={tag}>
+            <path
+              d={'M 370 -296 Q 505 -313 ' + (px + 12) + ' ' + (py - 24)}
+              fill="none"
+              stroke={red}
+              strokeWidth="2.55"
+              strokeLinecap="round"
+              pathLength="1"
+              strokeDasharray="1 1"
+              strokeDashoffset={1 - step(t, 0.73, 1.48)}
+            />
+            <text
+              x="95"
+              y="-326"
+              style={{ ...note, fontSize: 41 }}
+              fill={red}
+              transform="rotate(-3 95 -326)"
+            >
+              pluto doesn’t give a f*ck.
+            </text>
+          </g>
+          <text
+            x={px + 26}
+            y={py - 18}
+            opacity={1 - step(t, 0.62, 1.05) + edge}
+            fill={red}
+            fontFamily="Georgia"
+            fontSize="42"
+            fontStyle="italic"
+          >
+            Pluto
+          </text>
+        </g>
+        <text x="123" y="128" fontFamily="Georgia" fontSize="59" letterSpacing="-2.7" fill={ink}>
+          {t < 2.94 ? 'The solar system' : 'A different plane'}
+        </text>
+        <text x="126" y="179" fontSize="24" fill="#586371" letterSpacing=".3">
+          {t < 2.94 ? 'Schematic · not to scale' : 'Edge-on view'}
+        </text>
+        <g opacity={step(t, 3.48, 3.87)}>
+          <text x="960" y="845" textAnchor="middle" fontSize="36" letterSpacing="-1" fill={ink}>
+            One possible cause is Neptune’s outward migration.
+          </text>
+          <text x="960" y="897" textAnchor="middle" fontSize="26" fill="#55616e">
+            R. Malhotra, The Origin of Pluto’s Orbit (1995)
+          </text>
         </g>
       </svg>
-      <div
-        style={{
-          position: 'absolute',
-          left: 115,
-          top: 98,
-          fontFamily: font,
-          letterSpacing: -1.4,
-          fontSize: 36,
-          opacity: show,
-        }}
-      >
-        The geometry of orbits
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          right: 125,
-          top: 95,
-          fontFamily: 'Georgia',
-          fontSize: 41,
-          fontVariantNumeric: 'tabular-nums',
-          opacity: show,
-        }}
-      >
-        <i>e</i> = {e.toFixed(2)}
-      </div>
     </AbsoluteFill>
   )
 }
