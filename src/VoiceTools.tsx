@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, Mic, Square, Volume2, Languages, RotateCcw } from 'lucide-react'
 import { api } from './changes'
+import { browserKey } from './browserKeys'
 import { demo } from './mode'
 import { connectionLabel, type Link } from './routing'
 import { refreshConnectionStatus } from './Connections'
@@ -58,6 +59,18 @@ type Props = {
 }
 export default function VoiceTools(props: Props) {
   const link = props.links.find((l) => l.provider === 'Sarvam' && connectionLabel(l) === 'Connected')
+  if (link && browserKey(link.credential))
+    return (
+      <div className="connectStack">
+        <p>
+          Speech and translation require local Leafset. Disconnect the browser key and reconnect Sarvam
+          through local Leafset to use these tools.
+        </p>
+        <button className="outline" onClick={props.connect}>
+          Manage Sarvam
+        </button>
+      </div>
+    )
   return demo || !link ? (
     <div className="connectStack">
       <p>

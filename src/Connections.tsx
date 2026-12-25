@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ArrowUpRight, Check, KeyRound, LogOut } from 'lucide-react'
 import { api } from './changes'
+import {
+  addBrowserKey,
+  browserKey,
+  browserProvider,
+  browserStatus,
+  clearBrowserKeys,
+} from './browserKeys'
 import { demo } from './mode'
 import { DeviceLink, useDevice } from './DeviceLink'
 import { hosted } from './hosted'
@@ -68,9 +75,44 @@ export function useConnections() {
     }
   }, [links])
   useEffect(() => {
-    if (hosted && !paired) update([])
+    if (hosted && !paired) update((items) => items.filter((l) => browserKey(l.credential)))
   }, [paired])
-  const handles = links.map((link) => link.credential).join(',')
+  const directHandles = links
+    .filter((l) => browserKey(l.credential))
+    .map((l) => l.credential)
+    .join(',')
+  useEffect(() => {
+    if (!hosted) return
+    window.addEventListener('pagehide', clearBrowserKeys)
+    return () => window.removeEventListener('pagehide', clearBrowserKeys)
+  }, [])
+  useEffect(() => {
+    if (!directHandles) return
+    function sync() {
+      const expiry = new Map(directHandles.split(',').map((id) => [id, browserStatus(id)?.expires]))
+      update((items) =>
+        items.map((link) => {
+          if (!expiry.has(link.credential)) return link
+          const expires = expiry.get(link.credential)
+          return expires ? { ...link, expires } : { ...link, state: 'reconnect' }
+        }),
+      )
+    }
+    const interval = window.setInterval(sync, 15000)
+    window.addEventListener('pageshow', sync)
+    window.addEventListener('focus', sync)
+    window.addEventListener(linkChange, sync)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('pageshow', sync)
+      window.removeEventListener('focus', sync)
+      window.removeEventListener(linkChange, sync)
+    }
+  }, [directHandles])
+  const handles = links
+    .filter((l) => !browserKey(l.credential))
+    .map((l) => l.credential)
+    .join(',')
   useEffect(() => {
     if ((hosted && !paired) || demo || !handles) return
     const credentials = handles.split(',')
@@ -271,7 +313,10 @@ export function Connections({
     if (tool || (!chat && !edit && provider === 'Sarvam')) return 'none'
     return chat === edit ? 'both' : chat ? 'Chat' : 'Edit'
   }
-  const [provider, choose] = useState(initial || links[0]?.provider || 'OpenAI')
+  const [provider, choose] = useState(initial || links[0]?.provider || (hosted ? '' : 'OpenAI'))
+  const [preferBrowser, setPreferBrowser] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
   const [busy, wait] = useState(false),
     [error, warn] = useState(''),
     [notice, notify] = useState(''),
@@ -303,6 +348,11 @@ export function Connections({
   )
   const local = isLocalProvider(provider)
   const status = current && connectionLabel(current)
+  const connected = current && status !== 'Reconnect'
+  const direct =
+    hosted &&
+    browserProvider(provider) &&
+    (connected ? browserKey(current.credential) : !linked || preferBrowser)
   function resetSelection() {
     select(null)
     selectEffort(null)
@@ -337,11 +387,13 @@ export function Connections({
     )
   }
   async function connect() {
+    if (busy || pending.current) return
     const value = key.current?.value.trim()
     if (key.current) key.current.value = ''
     wait(true)
     warn('')
     notify('')
+    const controller = (pending.current = new AbortController())
     try {
       add(
         demo
@@ -352,11 +404,14 @@ export function Connections({
               expires: Date.now() + 3600000,
               models: ['preview-text'],
             }
-          : await api('add-key', { provider, key: value }),
+          : direct
+            ? await addBrowserKey(provider, value ?? '', controller.signal)
+            : await api('add-key', { provider, key: value }),
       )
     } catch (e) {
-      warn((e as Error).message)
+      if (!controller.signal.aborted) warn((e as Error).message)
     } finally {
+      pending.current = null
       wait(false)
     }
   }
@@ -386,7 +441,7 @@ export function Connections({
     warn('')
     notify('')
     try {
-      if (!demo && connectionLabel(link) !== 'Reconnect')
+      if (!demo && (browserKey(link.credential) || connectionLabel(link) !== 'Reconnect'))
         await api('forget', { credential: link.credential })
       update((links) => links.filter((item) => item.credential !== link.credential))
       resetSelection()
@@ -401,7 +456,9 @@ export function Connections({
       <p>
         {demo
           ? 'Preview connections use sample replies. Keys stay disabled here.'
-          : 'Send shares your prompt and relevant context with the selected provider. Its usage rates apply. Keys stay in local server memory and expire after an hour of inactivity.'}
+          : hosted
+            ? 'Use your own account. Send shares your prompt and relevant context with the selected provider. Its API rates apply.'
+            : 'Send shares your prompt and relevant context with the selected provider. Its usage rates apply. Keys stay in local server memory and expire after an hour of inactivity.'}
       </p>
       <label>
         Provider
@@ -412,12 +469,18 @@ export function Connections({
           onChange={(e) => {
             const p = e.target.value
             choose(p)
+            setPreferBrowser(false)
             assign(assigned(p))
             warn('')
             notify('')
             resetSelection()
           }}
         >
+          {hosted && (
+            <option value="" disabled>
+              Choose a provider
+            </option>
+          )}
           {providers.map((p) => {
             const link = links.find((l) => l.provider === p)
             return (
@@ -440,9 +503,33 @@ export function Connections({
           </button>
         </div>
       )}
-      {hosted && !linked ? (
-        <DeviceLink kind="models" label={'Connect to use ' + provider} />
-      ) : current && status !== 'Reconnect' ? (
+      {hosted && linked && !connected && browserProvider(provider) && (
+        <label>
+          Connect through
+          <select
+            disabled={busy}
+            value={direct ? 'browser' : 'local'}
+            onChange={(e) => {
+              setPreferBrowser(e.target.value === 'browser')
+              warn('')
+            }}
+          >
+            <option value="local">Local Leafset</option>
+            <option value="browser">This tab</option>
+          </select>
+        </label>
+      )}
+      {direct && (
+        <small>
+          This tab sends your key directly to {provider}. Leafset keeps it in memory until you
+          disconnect, reload, leave the page or go idle for an hour. Scripts and extensions with page
+          access can read it. Use a limited key on a trusted device.
+        </small>
+      )}
+      {hosted && linked && !direct && provider && (
+        <small>Keys stay in local Leafset memory and expire after an hour of inactivity.</small>
+      )}
+      {!provider || (hosted && !linked && !direct) ? null : connected ? (
         <>
           {!demo && status !== 'Checking…' && (
             <button className="outline" disabled={busy} onClick={() => void checkConnection(current)}>
@@ -581,6 +668,9 @@ export function Connections({
               Your workspace pays for any requests you send.
             </small>
           )}
+          {provider === 'Sarvam' && direct && (
+            <small>Speech, translation and document OCR require local Leafset.</small>
+          )}
           {provider === 'Compatible' && (
             <small>
               Set LEAFSET_COMPATIBLE_URL to your provider’s trusted HTTPS API base on the local server.
@@ -591,7 +681,7 @@ export function Connections({
             <label>
               {local ? 'API token (if required by your server)' : 'API key'}
               <input
-                key={provider}
+                key={provider + direct}
                 ref={key}
                 disabled={busy}
                 type="password"
@@ -614,7 +704,7 @@ export function Connections({
                   ? 'Connect ' + provider
                   : 'Add key'}
           </button>
-          {!demo && (provider === 'Claude' || provider === 'Gemini') && (
+          {!demo && !direct && (provider === 'Claude' || provider === 'Gemini') && (
             <>
               <small>
                 Or choose {provider} models through OpenRouter. OpenRouter handles requests and bills
@@ -629,7 +719,7 @@ export function Connections({
               )}
             </>
           )}
-          {provider === 'OpenRouter' && !demo && (
+          {provider === 'OpenRouter' && !demo && !direct && (
             <>
               <small>
                 Or authorize a new key with OpenRouter. Manage its spending limit and revoke the key on
@@ -642,6 +732,14 @@ export function Connections({
       )}
       {notice && <small role="status">{notice}</small>}
       {error && <small role="alert">{error}</small>}
+      {hosted && !linked && provider && !connected && !busy && (
+        <>
+          {direct && (
+            <small>Some providers block browser requests. You can also use local Leafset.</small>
+          )}
+          <DeviceLink kind="models" label={'Connect to use ' + provider} />
+        </>
+      )}
     </div>
   )
 }

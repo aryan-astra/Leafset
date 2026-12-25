@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { ImagePlus } from 'lucide-react'
 import { api } from './changes'
+import { browserKey } from './browserKeys'
 import { connectionLabel, linkModelName, type Link } from './routing'
 import { refreshConnectionStatus } from './Connections'
 import { demo } from './mode'
@@ -343,7 +344,10 @@ export default function InputTools({
             </button>
           </div>
           <small>Local transcription needs a browser vision model.</small>
-          {sarvam && (
+          {sarvam && browserKey(sarvam.credential) && (
+            <small>For Sarvam document OCR, reconnect Sarvam through local Leafset.</small>
+          )}
+          {sarvam && !browserKey(sarvam.credential) && (
             <details>
               <summary>Read scanned text with Sarvam Vision</summary>
               <div className="connectStack">
