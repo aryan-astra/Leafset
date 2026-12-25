@@ -37,7 +37,9 @@ try {
       },
     })
   })
-  assert.equal(await btn('Dictate a message').count(), 0)
+  await click('Dictate a message')
+  await p.getByText(/Microphone access is off in this preview/).waitFor()
+  await click('Close')
   await click('Find literature')
   await click('Add reference')
   await click('Close')

@@ -1,0 +1,58 @@
+.voiceModes {
+  display: flex;
+  background: var(--bg);
+  padding: 3px;
+  border-radius: 12px;
+  gap: 2px;
+}
+.voiceModes button {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  font-size: 12px;
+  padding: 7px 3px;
+  gap: 5px;
+  color: var(--muted);
+  border-radius: 9px;
+}
+.voiceModes button[aria-pressed='true'] {
+  background: var(--line);
+  color: var(--text);
+}
+.voiceModes svg {
+  width: 15px;
+  height: 15px;
+}
+.voiceFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 10px;
+}
+.voiceTools .capture {
+  min-height: 66px;
+  font-variant-numeric: tabular-nums;
+  background: var(--soft);
+}
+.voiceTools .capture .lucide-square {
+  fill: #e98b81;
+  color: #e98b81;
+}
+.voiceTools audio {
+  width: 100%;
+  flex: 1;
+  min-width: 120px;
+  height: 38px;
+}
+.voiceTools textarea {
+  resize: vertical;
+  width: 100%;
+  min-height: 96px;
+}
+@media (max-width: 430px) {
+  .voiceModes svg {
+    display: none;
+  }
+  .voiceModes button {
+    font-size: 11px;
+  }
+}

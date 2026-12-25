@@ -1476,7 +1476,7 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
     min-height: 30px;
   }
 }
-@container (max-width:330px) {
+@container (max-width:380px) {
   .composer .row {
     display: grid;
     grid-template-columns: 32px 32px minmax(30px, auto) minmax(0, 1fr) 32px;
@@ -1493,6 +1493,11 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   }
   .composer .row .fill {
     display: none;
+  }
+  .composer .row button[aria-label='Dictate a message'] {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
   }
   .composer .row select:first-of-type {
     grid-row: 2;

@@ -29,6 +29,7 @@ import { refreshConnectionStatus } from './Connections'
 import { ModelPicker } from './ModelPicker'
 import { Handoff } from './RouteSettings'
 import { InputTools } from './InputTools'
+import { VoiceTools } from './VoiceTools'
 import { createPortal } from 'react-dom'
 import { present, type Decision } from './inline'
 import { ThreadBar, type Threads } from './Threads'
@@ -858,6 +859,21 @@ export function Assistant({
               ) : (
                 <ModelPicker account={account} task={task} project={p} />
               )}
+              <VoiceTools
+                key={'voice-' + chat.current.id}
+                links={account.links}
+                disabled={reading || !!proposal}
+                connect={() => account.connections('Sarvam', p)}
+                selection={() => {
+                  const state = view.current?.state
+                  return state?.sliceDoc(state.selection.main.from, state.selection.main.to) ?? ''
+                }}
+                draft={question}
+                append={(text) => {
+                  ask(question ? question + ' ' + text : text)
+                  requestAnimationFrame(() => prompt.current?.focus())
+                }}
+              />
               <button
                 className="send primary"
                 aria-label="Send message"

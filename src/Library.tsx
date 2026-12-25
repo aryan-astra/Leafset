@@ -20,6 +20,7 @@ import {
   Settings2,
   Settings,
   ScanText,
+  Mic,
   FolderPlus,
   FileTerminal,
   History,
@@ -59,6 +60,7 @@ const LivePanel = lazy(() => import('./LivePanel').then(({ LivePanel }) => ({ de
 const symbols: Record<string, LucideIcon> = {
   Settings,
   'Whiteboard to LaTeX': ScanText,
+  'Voice & language': Mic,
   'Review what you share': ShieldCheck,
   'Build log': FileTerminal,
   'Project settings': Settings2,
