@@ -52,9 +52,16 @@ export async function connectCloud(provider: Provider, expected = ''): Promise<C
   const channel = new BroadcastChannel('leafset-authorize')
   let timeout, closed
   try {
-    const { url, state } = await auth(provider, 'start')
+    const { url, state } = await auth(provider, 'start', expected)
     await new Promise<void>((resolve, reject) => {
-      const cancel = () => reject(Error('Sign-in did not finish. Try again.'))
+      const cancel = () =>
+        reject(
+          Error(
+            expected
+              ? 'Reconnect with the account that owns this library.'
+              : 'Sign-in did not finish. Try again.',
+          ),
+        )
       channel.onmessage = ({ data }) => {
         if (data?.state === state) {
           if (data.ok) resolve()

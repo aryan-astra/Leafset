@@ -75,6 +75,14 @@ for (const provider of ['google', 'dropbox', 'onedrive']) {
     assert.equal(session.token, 'fake-access')
     assert.equal((await call('access', { 'x-account': 'unrelated' })).status, 409)
     assert.equal((await call('access', { 'x-account': session.account })).status, 200)
+    const before = cookies.get('__Host-ls-' + provider + '-grant')
+    assert.ok(before)
+    const other = await (await call('start', { 'x-account': 'a'.repeat(43) })).json()
+    assert.match(
+      await (await call('callback?state=' + other.state + '&code=synthetic-code')).text(),
+      /incomplete/,
+    )
+    assert.equal(cookies.get('__Host-ls-' + provider + '-grant'), before)
     assert.equal((await call('access', { cookie: 'bad=1' })).status, 401)
     await call('disconnect')
     assert.equal((await call('access')).status, 401)

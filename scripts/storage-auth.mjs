@@ -166,7 +166,9 @@ export async function storageAuth(request, env) {
   if (action === 'start') {
     const state = base64(random()),
       verifier = base64(random(48))
-    await seal('state', { state, verifier }, 600)
+    const expected = request.headers.get('x-account') || ''
+    if (expected && !/^[\w-]{43}$/.test(expected)) return json({}, 400)
+    await seal('state', { state, verifier, expected }, 600)
     const query = new URLSearchParams({
       client_id,
       redirect_uri,
@@ -199,6 +201,7 @@ export async function storageAuth(request, env) {
       })
       if (!result.refresh_token) throw Error('offline')
       const account = await identify(id, result.access_token)
+      if (pending.expected && pending.expected !== account) throw Error('wrong account')
       await seal('grant', { account, refresh: result.refresh_token }, ttl)
       ok = true
     } catch {
