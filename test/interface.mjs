@@ -60,6 +60,7 @@ async function check(width, step) {
   if (issues.length) errors.push([width, step, issues])
 }
 try {
+  await p.route('**/api/storage/config', (r) => r.fulfill({ json: { providers: [] } }))
   await p.route('**/api/session', (r) => r.fulfill({ json: { sharing: false, status: 'disconnected' } }))
   for (const width of [320, 768, 1024, 1440]) {
     await p.setViewportSize({ width, height: width === 320 ? 640 : 800 })
@@ -111,8 +112,10 @@ try {
     await click('Settings')
     await p.locator('button.setting').filter({ hasText: 'Storage' }).click()
     for (const service of ['Dropbox', 'OneDrive', 'Google Drive']) {
-      const summary = p.getByText(service, { exact: true })
+      const summary = p.getByRole('button', { name: service, exact: true })
       await summary.click()
+      assert.equal(await summary.getAttribute('aria-expanded'), 'true')
+      assert.equal(await p.locator('.manualBackup[open]').count(), 0)
       await check(width, service)
       if (service !== 'Google Drive') await summary.click()
     }
