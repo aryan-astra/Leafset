@@ -232,8 +232,7 @@ export function StoragePanel({
         <>
           <strong>Sync across devices</strong>
           <small>
-            Open a separate library using the same storage account on each device. Local projects stay
-            here until you choose to copy them.
+            Open the same drive on each device. Your local projects stay separate until you copy them.
           </small>
           <div className="storageServices" role="group" aria-label="Cloud storage">
             {services.map((name) => (
@@ -252,11 +251,26 @@ export function StoragePanel({
           {service && (
             <div className="servicePanel connectStack" key={service}>
               <small>
-                Direct {service} sign-in isn’t configured here.{' '}
-                {picker
-                  ? 'Choose your ' + service + ' desktop folder to sync without a key.'
+                {service} sign-in isn’t set up on this server.{' '}
+                {picker && !demo
+                  ? 'Choose a private folder synced by the desktop app instead.'
                   : 'You can still import or export ZIP files.'}
               </small>
+              {picker && !demo && (
+                <button
+                  disabled={busy}
+                  className="primary"
+                  onClick={() =>
+                    run(async () => {
+                      const folder = await picker.call(window, { mode: 'readwrite' })
+                      switchLibrary(await connectFolder(folder))
+                    })
+                  }
+                >
+                  <FolderOpen />
+                  Choose {service} folder
+                </button>
+              )}
               {hosted && !linked ? (
                 <DeviceLink kind="storage" label={'Connect to use ' + service} />
               ) : (
@@ -274,8 +288,8 @@ export function StoragePanel({
             </div>
           )}
           <small>
-            The Leafset folder stores project files, comments, build settings, stars and display
-            preferences. Each changed project creates a new ZIP. Only use private storage.
+            Use a private folder for files, comments, stars and display settings. Each changed project
+            creates a new ZIP.
           </small>
           {savedFolder && (
             <button
@@ -304,11 +318,13 @@ export function StoragePanel({
           >
             <FolderOpen /> Choose folder
           </button>
-          <small>
-            {picker
-              ? 'Local and desktop-synced folders work, including iCloud and Nextcloud.'
-              : 'This browser cannot connect to folders. You can still use Import and Export.'}
-          </small>
+          {!service && (
+            <small>
+              {picker
+                ? 'For ZIP backups or a folder synced by iCloud, Nextcloud or another app.'
+                : 'Folder access is unavailable in this browser.'}
+            </small>
+          )}
         </>
       ) : (
         <>
