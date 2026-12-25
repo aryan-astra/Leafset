@@ -110,7 +110,8 @@ try {
   assert.equal(await dialog.locator('.storageServices button').count(), 3)
   for (const provider of ['Google Drive', 'Dropbox', 'OneDrive']) {
     await dialog.getByRole('button', { name: provider, exact: true }).click()
-    await button('Connect to use ' + provider).waitFor()
+    await button('Choose ' + provider + ' folder').waitFor()
+    assert.equal(await dialog.getByText(/Advanced ZIP|Client ID|Client secret/).isVisible(), false)
   }
   await button('Choose folder').waitFor()
   await click('Close')

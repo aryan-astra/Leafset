@@ -28,9 +28,10 @@ export async function availableProviders(): Promise<Provider[]> {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   })
-  if (!result.ok) return []
+  if (!result.ok) throw Error('Storage sign-in is unreachable.')
   const { providers } = await result.json()
-  return (Object.keys(cloudNames) as Provider[]).filter((id) => providers?.includes(id))
+  if (!Array.isArray(providers)) throw Error('Invalid storage configuration.')
+  return (Object.keys(cloudNames) as Provider[]).filter((id) => providers.includes(id))
 }
 
 let access: Access | undefined

@@ -126,11 +126,23 @@ export function StoragePanel({
   const linked = useDevice('storage')
   const [service, selectService] = useState<Service>()
   const [ready, providers] = useState<Provider[] | null>(demo ? [] : null)
+  const [manual, setManual] = useState<Service>('Google Drive')
+  const [unreachable, lost] = useState(false)
+  function checkProviders() {
+    providers(null)
+    lost(false)
+    return availableProviders()
+      .then((ids) => {
+        providers(ids)
+        selectService(undefined)
+      })
+      .catch(() => {
+        providers([])
+        lost(true)
+      })
+  }
   useEffect(() => {
-    if (!demo && !profile)
-      void availableProviders()
-        .then(providers)
-        .catch(() => providers([]))
+    if (!demo && !profile) void checkProviders()
   }, [])
   const [source, pick] = useState(selected || projects[0]?.id)
   const [entries, list] = useState<Entry[]>([]),
@@ -218,6 +230,7 @@ export function StoragePanel({
 
   if (profile) return <SyncPanel />
   const select = (name: Service) => {
+    warn('')
     const id = ready?.find((id) => cloudNames[id] === name)
     if (!id) {
       selectService(name === service ? undefined : name)
@@ -235,26 +248,45 @@ export function StoragePanel({
             Open the same drive on each device. Your local projects stay separate until you copy them.
           </small>
           <div className="storageServices" role="group" aria-label="Cloud storage">
-            {services.map((name) => (
-              <button
-                key={name}
-                type="button"
-                disabled={busy || ready === null}
-                aria-expanded={name === service}
-                onClick={() => select(name)}
-              >
-                <ServiceIcon service={name} />
-                <span>{name}</span>
-              </button>
-            ))}
+            {services.map((name) => {
+              const direct = ready?.some((id) => cloudNames[id] === name)
+              const action = !ready
+                ? 'Checking…'
+                : direct
+                  ? 'Connect'
+                  : picker && !demo
+                    ? 'Via folder'
+                    : 'Unavailable'
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={busy || ready === null}
+                  aria-label={name}
+                  aria-description={action}
+                  aria-expanded={direct ? undefined : name === service}
+                  onClick={() => select(name)}
+                >
+                  <ServiceIcon service={name} />
+                  <span>
+                    {name}
+                    <small>{action}</small>
+                  </span>
+                </button>
+              )
+            })}
           </div>
           {service && (
             <div className="servicePanel connectStack" key={service}>
-              <small>
-                {service} sign-in isn’t set up on this server.{' '}
+              <small role="status">
+                {unreachable
+                  ? 'Couldn’t reach the sign-in service.'
+                  : service + ' sign-in is unavailable here.'}{' '}
                 {picker && !demo
-                  ? 'Choose a private folder synced by the desktop app instead.'
-                  : 'You can still import or export ZIP files.'}
+                  ? 'Select a private folder that the ' +
+                    service +
+                    ' desktop app syncs. Leafset keeps your library in its own subfolder.'
+                  : 'You can still import or export project ZIPs.'}
               </small>
               {picker && !demo && (
                 <button
@@ -271,19 +303,10 @@ export function StoragePanel({
                   Choose {service} folder
                 </button>
               )}
-              {hosted && !linked ? (
-                <DeviceLink kind="storage" label={'Connect to use ' + service} />
-              ) : (
-                !demo && (
-                  <details>
-                    <summary>Advanced ZIP connection</summary>
-                    {service === 'Google Drive' ? (
-                      <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
-                    ) : (
-                      <CloudToken provider={service} onConnect={setTarget} />
-                    )}
-                  </details>
-                )
+              {!demo && (
+                <button disabled={busy} onClick={checkProviders}>
+                  <RefreshCw /> Check again
+                </button>
               )}
             </div>
           )}
@@ -318,6 +341,28 @@ export function StoragePanel({
           >
             <FolderOpen /> Choose folder
           </button>
+          {!demo && (
+            <details className="manualBackup">
+              <summary>Manual backup options</summary>
+              <div className="connectStack">
+                <label>
+                  Backup service
+                  <select value={manual} onChange={(e) => setManual(e.target.value as Service)}>
+                    {services.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+                {hosted && !linked ? (
+                  <DeviceLink kind="storage" label={'Connect to use ' + manual} />
+                ) : manual === 'Google Drive' ? (
+                  <Authorize provider="Drive" done={(drive) => setTarget({ drive })} />
+                ) : (
+                  <CloudToken key={manual} provider={manual} onConnect={(cloud) => setTarget(cloud)} />
+                )}
+              </div>
+            </details>
+          )}
           {!service && (
             <small>
               {picker

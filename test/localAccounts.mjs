@@ -82,8 +82,9 @@ try {
   await p.keyboard.press('Escape')
   await click('Settings')
   await p.locator('button.setting').filter({ hasText: 'Storage' }).click()
-  await p.getByText('Google Drive', { exact: true }).click()
-  await p.getByText('Advanced ZIP connection').click()
+  await click('Google Drive')
+  assert.equal(await p.getByLabel('Client ID').isVisible(), false)
+  await p.getByText('Manual backup options').click()
   await p.getByLabel('Client ID').fill('example.apps.googleusercontent.com')
   await click('Connect Google Drive')
   const grant = new URL(
