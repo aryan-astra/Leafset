@@ -5,11 +5,20 @@ import { Walkthrough } from './Walkthrough'
 import { CloserLook } from './CloserLook'
 import { Listening } from './Listening'
 import { Connector } from './Connector'
+import { StudioDemo } from './StudioDemo'
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
       <MyComposition />
+      <Composition
+        id="SarvamStudio"
+        component={StudioDemo}
+        width={1920}
+        height={1080}
+        fps={60}
+        durationInFrames={1800}
+      />
       <Composition
         id="SarvamConnector"
         component={Connector}
