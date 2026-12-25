@@ -1,0 +1,148 @@
+import type { Drive, RemoteFile } from './cloudDrive.ts'
+import { type Project, checkpoint } from './project.ts'
+import { idPattern, initialVersion, type encodeSync, type decodeSync } from './syncArchive.ts'
+
+export type Cursor = {
+  id: string
+  version: string
+  revision: number
+  signature: string
+  starred: boolean
+}
+export type Cursors = Record<string, Cursor>
+type Replica = {
+  cursors: Cursors
+  save: () => void
+  encode: typeof encodeSync
+  decode: typeof decodeSync
+  starred: (id: string) => boolean
+  store: (project: Project, starred: boolean) => Promise<void>
+  busy: (id: string) => boolean
+}
+type Version = { entry: RemoteFile; id: string; parent: string; version: string }
+const pattern = new RegExp('^ls2-(' + idPattern + ')-([a-f0-9]{32})-([a-f0-9]{32})\\.zip$')
+
+// Each revision names its predecessor. Two offline writers produce two heads,
+// regardless of clock skew or the order in which a provider lists their files.
+export async function reconcile(
+  drive: Drive,
+  entries: RemoteFile[],
+  projects: Project[],
+  replica: Replica,
+) {
+  const versions = new Map<string, Version>()
+  const locals = new Map(projects.map((p) => [p.id, p]))
+  const { cursors, save } = replica
+  let pulled = 0,
+    sent = 0,
+    pending = 0,
+    conflicts = 0
+  const errors: string[] = []
+  for (const entry of entries) {
+    const match = pattern.exec(entry.name)
+    if (!match) continue
+    const [, id, parent, version] = match
+    versions.set(version, { entry, id, parent, version })
+  }
+  for (const p of projects) {
+    try {
+      const last = cursors[p.id]
+      const id = last?.id ?? p.id
+      const starred = replica.starred(p.id)
+      if (last?.revision === p.revision && last.starred === starred) continue
+      const parent = last?.version ?? initialVersion
+      const { bytes, signature, version } = await replica.encode(p, id, parent, starred)
+      if (signature === last?.signature) {
+        last.revision = p.revision
+        save()
+        continue
+      }
+      if (!versions.has(version)) {
+        const name = 'ls2-' + id + '-' + parent + '-' + version + '.zip'
+        await drive.put(name, bytes)
+        sent++
+        versions.set(version, { id, parent, version, entry: { name, id: name, size: bytes.length } })
+      }
+      cursors[p.id] = { id, version, signature, starred, revision: p.revision }
+      save()
+    } catch (e) {
+      errors.push(p.name + ' · ' + (e as Error).message)
+    }
+  }
+  const ancestors = new Set(
+    [...versions.values()].filter((v) => versions.get(v.parent)?.id === v.id).map((v) => v.parent),
+  )
+  const heads = [...versions.values()]
+    .filter((v) => !ancestors.has(v.version))
+    .sort((a, b) => a.version.localeCompare(b.version))
+  const used = new Set<string>()
+  const known = new Map(Object.entries(cursors).map(([localId, c]) => [c.version, localId]))
+  // Reserve exact matches first, then advance each local branch at most once.
+  const reserved = new Set(heads.map((h) => known.get(h.version)).filter(Boolean))
+  for (const head of heads) {
+    const { entry, id, parent, version } = head
+    if (known.has(version)) continue
+    try {
+      let cursor = parent
+      let localId: string | undefined
+      const walked = new Set<string>()
+      while (cursor !== initialVersion && !walked.has(cursor)) {
+        walked.add(cursor)
+        const candidate = known.get(cursor)
+        if (
+          candidate &&
+          cursors[candidate]?.id === id &&
+          !used.has(candidate) &&
+          !reserved.has(candidate)
+        ) {
+          localId = candidate
+          break
+        }
+        const previous = versions.get(cursor)
+        if (previous?.id !== id) break
+        cursor = previous.parent
+      }
+      if (localId) used.add(localId)
+      const old = localId ? locals.get(localId) : undefined
+      if (
+        old &&
+        (replica.busy(old.id) ||
+          old.revision !== cursors[old.id].revision ||
+          replica.starred(old.id) !== cursors[old.id].starred)
+      ) {
+        pending++
+        continue
+      }
+      const conflict = !localId && (locals.has(id) || !!cursors[id])
+      const key = localId ?? (conflict ? crypto.randomUUID() : id)
+      const result = await replica.decode(await drive.read(entry), id, parent, version)
+      if (replica.busy(key) || (old && replica.starred(key) !== cursors[key].starred)) {
+        pending++
+        continue
+      }
+      const incoming = {
+        ...result.project,
+        id: key,
+        revision: old ? old.revision + 1 : 0,
+        history: old ? checkpoint(old, 'Before device sync') : [],
+      }
+      if (conflict) {
+        incoming.name += ' (conflict)'
+        conflicts++
+      }
+      await replica.store(incoming, result.starred)
+      cursors[key] = {
+        id,
+        version,
+        revision: incoming.revision,
+        signature: result.signature,
+        starred: result.starred,
+      }
+      save()
+      pulled++
+    } catch (e) {
+      errors.push((e as Error).message)
+    }
+  }
+  return { sent, pulled, pending, conflicts, error: errors[0] }
+}

@@ -1,0 +1,114 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { reconcile } from '../src/reconcile.ts'
+import { project } from '../src/project.ts'
+import { encodeSync, decodeSync } from '../src/syncArchive.ts'
+
+function fixture() {
+  const files = new Map()
+  const drive = {
+    async put(name, bytes) {
+      assert.ok(!files.has(name))
+      files.set(name, bytes)
+    },
+    async read(entry) {
+      return files.get(entry.name)
+    },
+  }
+  function device() {
+    const projects = [],
+      cursors = {}
+    let active
+    const replica = {
+      encode: encodeSync,
+      decode: decodeSync,
+      cursors,
+      save() {},
+      starred: () => false,
+      busy: (id) => active === id,
+      async store(p) {
+        const i = projects.findIndex((x) => x.id === p.id)
+        if (i >= 0) projects[i] = p
+        else projects.push(p)
+      },
+    }
+    return {
+      projects,
+      focus: (id) => (active = id),
+      edit(text) {
+        projects[0].files['main.tex'] = text
+        projects[0].revision++
+      },
+      sync() {
+        return reconcile(
+          drive,
+          [...files.keys()].reverse().map((name) => ({ name })),
+          projects,
+          replica,
+        )
+      },
+    }
+  }
+  const a = device(),
+    b = device()
+  a.projects.push(project('Paper', { 'main.tex': 'start' }, 'main.tex'))
+  return { a, b, device, files }
+}
+test('two devices converge without rewriting identical changes or an open editor', async () => {
+  const { a, b, files } = fixture()
+  await a.sync()
+  assert.equal((await b.sync()).pulled, 1)
+  assert.equal(a.projects[0].id, b.projects[0].id)
+  b.focus(b.projects[0].id)
+  a.edit('next')
+  await a.sync()
+  a.edit('newest')
+  await a.sync()
+  assert.equal((await b.sync()).pending, 1)
+  assert.equal(b.projects[0].files['main.tex'], 'start')
+  b.focus()
+  assert.equal((await b.sync()).pulled, 1)
+  assert.equal(b.projects[0].files['main.tex'], 'newest')
+  assert.equal(b.projects[0].history[0].files['main.tex'], 'start')
+  b.edit('newest')
+  await b.sync()
+  await a.sync()
+  assert.equal(files.size, 3)
+  b.projects.length = 0
+  await b.sync()
+  assert.equal(b.projects.length, 0)
+  assert.equal(files.size, 3)
+})
+test('concurrent offline edits are preserved as independent branches', async () => {
+  const { a, b, device, files } = fixture()
+  await a.sync()
+  await b.sync()
+  a.edit('one')
+  b.edit('two')
+  await a.sync()
+  assert.equal((await b.sync()).conflicts, 1)
+  await a.sync()
+  const c = device()
+  await c.sync()
+  for (const d of [a, b, c]) {
+    await d.sync()
+    assert.deepEqual(d.projects.map((p) => p.files['main.tex']).sort(), ['one', 'two'])
+  }
+  assert.equal(files.size, 3)
+  a.edit('three')
+  await a.sync()
+  await b.sync()
+  await c.sync()
+  for (const d of [a, b, c])
+    assert.deepEqual(d.projects.map((p) => p.files['main.tex']).sort(), ['three', 'two'])
+})
+test('a damaged remote revision never replaces the local source', async () => {
+  const { a, b, files } = fixture()
+  await a.sync()
+  await b.sync()
+  a.edit('two')
+  await a.sync()
+  files.set([...files.keys()].at(-1), new Uint8Array([0, 1]))
+  assert.ok((await b.sync()).error)
+  assert.equal(b.projects[0].files['main.tex'], 'start')
+})
