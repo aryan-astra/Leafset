@@ -1525,8 +1525,26 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
   color: #aaa;
   margin-bottom: 6px;
 }
-.emptyPreview .pageOrbit {
-  margin-block: 10px;
+.previewArt .pageStack,
+.previewArt .sheet {
+  transform-origin: 100px 80px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .previewArt .sheet {
+    transition: transform 0.58s var(--ease);
+  }
+  .previewArt.building .pageStack {
+    animation: orbitSheets 3.8s linear infinite;
+  }
+  .previewArt.building .sheet:nth-child(1) {
+    transform: rotate(-120deg) translate(0, -45px) scale(0.44) rotate(15deg);
+  }
+  .previewArt.building .sheet:nth-child(2) {
+    transform: rotate(120deg) translate(-3px, -45px) scale(0.44) rotate(7deg);
+  }
+  .previewArt.building .sheet:nth-child(3) {
+    transform: rotate(0deg) translate(-5px, -45px) scale(0.44);
+  }
 }
 .buildIndicator {
   position: absolute;

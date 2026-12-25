@@ -22,12 +22,17 @@ try {
   const click = (name) => page.getByRole('button', { name, exact: true }).last().click()
   async function build(label) {
     const old = await page.evaluate(() => window.jobs)
+    const art = page.locator('.emptyPreview .previewArt')
+    const initial = label === 'First build' ? await art.boundingBox() : null
+    if (initial) await art.evaluate((svg) => (svg.dataset.initial = 'yes'))
     const start = Date.now()
     await click('Build')
     if (label === 'First build') {
-      const loader = page.locator('.emptyPreview .pageOrbit')
+      const loader = art.locator('.pageStack')
       await loader.waitFor({ timeout: 8000 })
-      assert.equal(await loader.locator('g').count(), 7)
+      await page.locator('.previewArt.building[data-initial=yes]').waitFor()
+      assert.deepEqual(await art.boundingBox(), initial)
+      assert.equal(await loader.locator('.sheet').count(), 3)
       const rotation = await loader.evaluate(
         (el) => el.getAnimations()[0]?.effect.getKeyframes().at(-1).transform,
       )

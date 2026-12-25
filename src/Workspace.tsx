@@ -879,32 +879,28 @@ export default function Workspace({
           ) : (
             <div className="center emptyPreview">
               <PreviewArt busy={engine.busy} />
-              {engine.busy ? (
-                <>
-                  <h2 role="status">Building on this device…</h2>
-                  <small>
-                    {hosted
-                      ? 'Preparing the TeX engine. Keep this tab open.'
-                      : 'The first build loads the TeX engine.'}
-                  </small>
-                </>
-              ) : (
-                <>
-                  <h2>Preview your document</h2>
-                  {hosted && <small>The first build downloads up to 240 MB.</small>}
-                  <button className="primary" onClick={() => build()}>
+              <h2 role="status">{engine.busy ? 'Building your PDF…' : 'Preview your document'}</h2>
+              {hosted && <small>The first build downloads up to 240 MB.</small>}
+              <button className="primary" onClick={() => (engine.busy ? engine.stop() : build())}>
+                {engine.busy ? (
+                  <>
+                    <Square />
+                    Stop build
+                  </>
+                ) : (
+                  <>
                     <Play />
                     Build PDF
-                  </button>
-                  <small>
-                    {p.engine}
-                    <span className="wide">
-                      {' '}
-                      · <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
-                    </span>
-                  </small>
-                </>
-              )}
+                  </>
+                )}
+              </button>
+              <small>
+                {p.engine}
+                <span className="wide">
+                  {' '}
+                  · <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
+                </span>
+              </small>
             </div>
           )}
           {engine.busy && bytes && (
