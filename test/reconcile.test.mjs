@@ -39,12 +39,12 @@ function fixture() {
         projects[0].files['main.tex'] = text
         projects[0].revision++
       },
-      sync() {
+      sync(options = {}) {
         return reconcile(
           drive,
           [...files.keys()].reverse().map((name) => ({ name })),
           projects,
-          replica,
+          { ...replica, ...options },
         )
       },
     }
@@ -52,7 +52,7 @@ function fixture() {
   const a = device(),
     b = device()
   a.projects.push(project('Paper', { 'main.tex': 'start' }, 'main.tex'))
-  return { a, b, device, files }
+  return { a, b, device, files, drive }
 }
 test('two devices converge without rewriting identical changes or an open editor', async () => {
   const { a, b, files } = fixture()
@@ -101,6 +101,37 @@ test('concurrent offline edits are preserved as independent branches', async () 
   await c.sync()
   for (const d of [a, b, c])
     assert.deepEqual(d.projects.map((p) => p.files['main.tex']).sort(), ['three', 'two'])
+  assert.equal(b.projects.filter((p) => p.name.endsWith(' (conflict)')).length, 1)
+})
+test('a matching filename alone cannot acknowledge an interrupted upload', async () => {
+  const { a, b, drive, files } = fixture()
+  const put = drive.put
+  drive.put = async (name) => {
+    files.set(name, new Uint8Array())
+    throw Error('Interrupted write')
+  }
+  assert.ok((await a.sync()).error)
+  drive.put = put
+  assert.ok((await a.sync()).error)
+  files.clear()
+  assert.equal((await a.sync()).sent, 1)
+  assert.equal((await b.sync()).pulled, 1)
+  assert.equal(b.projects[0].files['main.tex'], 'start')
+})
+test('a lost upload acknowledgment can be recovered without rewriting a verified ZIP', async () => {
+  const { a, b, drive, files } = fixture()
+  const put = drive.put
+  drive.put = async (name, bytes) => {
+    await put(name, bytes)
+    throw Error('Connection lost')
+  }
+  assert.ok((await a.sync()).error)
+  drive.put = put
+  const retry = await a.sync()
+  assert.equal(retry.error, undefined)
+  assert.equal(retry.sent, 0)
+  assert.equal(files.size, 1)
+  assert.equal((await b.sync()).pulled, 1)
 })
 test('a damaged remote revision never replaces the local source', async () => {
   const { a, b, files } = fixture()

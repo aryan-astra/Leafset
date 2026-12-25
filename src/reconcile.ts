@@ -57,7 +57,13 @@ export async function reconcile(
         save()
         continue
       }
-      if (!versions.has(version)) {
+      const existing = versions.get(version)
+      if (existing) {
+        // The previous attempt may have created the file but never finished writing.
+        if (existing.id !== id || existing.parent !== parent)
+          throw Error('The stored revision belongs to a different project or parent.')
+        await replica.decode(await drive.read(existing.entry), id, parent, version)
+      } else {
         const name = 'ls2-' + id + '-' + parent + '-' + version + '.zip'
         await drive.put(name, bytes)
         sent++
@@ -126,11 +132,9 @@ export async function reconcile(
         revision: old ? old.revision + 1 : 0,
         history: old ? checkpoint(old, 'Before device sync') : [],
       }
-      if (conflict) {
-        incoming.name += ' (conflict)'
-        conflicts++
-      }
+      if (key !== id && !incoming.name.endsWith(' (conflict)')) incoming.name += ' (conflict)'
       await replica.store(incoming, result.starred)
+      if (conflict) conflicts++
       cursors[key] = {
         id,
         version,

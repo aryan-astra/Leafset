@@ -65,8 +65,11 @@ async function folderDrive(account: string, signal: AbortSignal): Promise<Drive>
       const items: RemoteFile[] = []
       for await (const entry of root.values()) {
         signal.throwIfAborted()
-        if (entry.kind === 'file' && entry.name.startsWith('ls2-'))
-          items.push({ id: entry.name, name: entry.name, size: 0 })
+        if (entry.kind !== 'file' || !entry.name.startsWith('ls2-')) continue
+        // Opening a new writable creates an empty placeholder until close succeeds.
+        // Ignore it so the next pass can retry an interrupted write.
+        const { size } = await (entry as FileSystemFileHandle).getFile()
+        if (size) items.push({ id: entry.name, name: entry.name, size })
       }
       return items
     },
