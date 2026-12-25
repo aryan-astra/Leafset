@@ -12,6 +12,7 @@ import {
 } from './backupDestinations'
 import { compressForBackup } from './copies'
 import { demo } from './mode'
+import { scope } from './libraryProfile'
 import { library, storedProject } from './storage'
 
 export const backupIntervals = [1, 5, 15, 30, 60, 120, 360]
@@ -28,7 +29,7 @@ type Plan = {
 }
 type Status = { plan?: Plan; running?: boolean; connected?: boolean; error?: string }
 
-const key = demo ? 'leafset-preview-backups' : 'leafset-backups'
+const key = demo ? 'leafset-preview-backups' : 'leafset-backups' + scope
 const changes = new BroadcastChannel(key)
 const listeners = new Set<() => void>()
 let status: Status = {}

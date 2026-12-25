@@ -1,0 +1,85 @@
+import { demo } from './mode'
+import { cloudNames, type CloudProfile } from './cloudDrive'
+
+export type LibraryProfile = CloudProfile | { provider: 'folder'; account: string }
+const profileKey = 'leafset.library'
+export function currentProfile(): LibraryProfile | undefined {
+  if (demo) return
+  try {
+    const profile = JSON.parse(localStorage.getItem(profileKey) || 'null')
+    if (
+      profile &&
+      /^[\w-]{36,43}$/.test(profile.account) &&
+      (profile.provider === 'folder' || Object.hasOwn(cloudNames, profile.provider))
+    )
+      return profile
+  } catch {
+    /* Stay in local mode if the saved library is invalid. */
+  }
+}
+export const profile = currentProfile()
+export const libraryName = profile
+  ? profile.provider === 'folder'
+    ? 'Synced folder'
+    : cloudNames[profile.provider]
+  : 'This browser'
+export const scope = profile ? ':' + profile.provider + ':' + profile.account : ''
+export function switchLibrary(next?: LibraryProfile) {
+  if (demo) return
+  if (next) localStorage.setItem(profileKey, JSON.stringify(next))
+  else localStorage.removeItem(profileKey)
+  sessionStorage.inside = 'yes'
+  sessionStorage.openStorage = '1'
+  location.reload()
+}
+
+const folders = new Map<string, FileSystemDirectoryHandle>()
+async function folderStore() {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('leafset-library-folders', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('handles')
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  return db
+}
+export async function savedFolder(account: string) {
+  if (folders.has(account)) return folders.get(account)!
+  const db = await folderStore()
+  try {
+    const ref = await new Promise<FileSystemDirectoryHandle>((resolve, reject) => {
+      const req = db.transaction('handles').objectStore('handles').get(account)
+      req.onsuccess = () =>
+        req.result ? resolve(req.result) : reject(Error('Choose the same folder again.'))
+      req.onerror = () => reject(req.error)
+    })
+    folders.set(account, ref)
+    return ref
+  } finally {
+    db.close()
+  }
+}
+export async function connectFolder(folder: FileSystemDirectoryHandle): Promise<LibraryProfile> {
+  const db = await folderStore()
+  try {
+    const accounts = await new Promise<IDBValidKey[]>((resolve, reject) => {
+      const req = db.transaction('handles').objectStore('handles').getAllKeys()
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    for (const id of accounts) {
+      if (await folder.isSameEntry(await savedFolder(String(id))).catch(() => false))
+        return { provider: 'folder', account: String(id) }
+    }
+    const account = crypto.randomUUID()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('handles', 'readwrite')
+      tx.objectStore('handles').put(folder, account)
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+    return { provider: 'folder', account }
+  } finally {
+    db.close()
+  }
+}

@@ -1,4 +1,5 @@
 import { Hanami } from './Hanami'
+import { scope } from './libraryProfile'
 import { hosted } from './hosted'
 import { useProjectActions } from './ProjectActions'
 import { actionLabel, type ViewAction } from './commands'
@@ -868,7 +869,7 @@ export default function Workspace({
                     ? undefined
                     : (_, img) => {
                         try {
-                          localStorage.setItem('cover:' + p.id, img)
+                          localStorage.setItem('cover:' + p.id + scope, img)
                         } catch {
                           /* Preview storage is optional. */
                         }

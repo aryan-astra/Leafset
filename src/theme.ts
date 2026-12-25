@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { demo } from './mode'
+import { scope } from './libraryProfile'
 import './themes.css'
 
 export const themes = {
@@ -11,7 +12,7 @@ export const themes = {
   ember: 'Ember',
 }
 export type Theme = keyof typeof themes
-const key = 'leafsetTheme'
+const key = 'leafsetTheme' + scope
 const valid = (id: string | null): id is Theme => !!id && Object.hasOwn(themes, id)
 const query = demo ? new URLSearchParams(location.search).get('theme') : null
 const saved = localStorage.getItem(key)

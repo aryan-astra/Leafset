@@ -46,6 +46,7 @@ import {
 } from 'lucide-react'
 import { api } from './changes'
 import { library } from './storage'
+import { scope, libraryName } from './libraryProfile'
 import type { Project } from './project'
 import { Library, Modal } from './Library'
 import './style.css'
@@ -100,11 +101,11 @@ function App() {
   const cloud = useDevice('storage')
   const chatgpt = useChatGPTModels(session.sharing)
   const [waiting, wait] = useState(false)
-  const [size, font] = useState(Number(localStorage.fontSize) || 12.5)
+  const [size, font] = useState(Number(localStorage.getItem('fontSize' + scope)) || 12.5)
   function resizeFont(delta: number) {
     const next = Math.max(12, Math.min(22, size + delta))
     font(next)
-    localStorage.fontSize = String(next)
+    localStorage.setItem('fontSize' + scope, String(next))
   }
   async function reload() {
     list(await library())
@@ -402,7 +403,7 @@ function App() {
               <button className="setting" onClick={() => show('Storage')}>
                 <HardDrive />
                 <span className="fill">Storage</span>
-                <small>{target ? destinationName(target) : 'This browser'}</small>
+                <small>{target ? destinationName(target) : libraryName}</small>
                 <ChevronRight />
               </button>
               <button className="setting" onClick={() => connections()}>

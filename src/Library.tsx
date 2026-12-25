@@ -1,4 +1,5 @@
 import { DiagnosticsNotice } from './DiagnosticsSettings'
+import { scope } from './libraryProfile'
 import { hosted } from './hosted'
 import { record } from './diagnostics'
 import { Hanami } from './Hanami'
@@ -165,24 +166,27 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [query, filter] = useState('')
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
-  const [grid, view] = useState(localStorage.projectLayout === 'grid')
+  const [grid, view] = useState(localStorage.getItem('projectLayout' + scope) === 'grid')
   const [sort, order] = useState('Last edited')
   const file = useRef<HTMLInputElement>(null),
     folder = useRef<HTMLInputElement>(null)
   const [section, navigate] = useState<'Projects' | 'Starred' | 'Templates'>('Projects')
   const [stars, mark] = useState(new Set<string>())
   useEffect(
-    () => mark(new Set(projects.filter((p) => localStorage.getItem('star:' + p.id)).map((p) => p.id))),
+    () =>
+      mark(
+        new Set(projects.filter((p) => localStorage.getItem('star:' + p.id + scope)).map((p) => p.id)),
+      ),
     [projects],
   )
   function star(ids: string[], add: boolean) {
     const next = new Set(stars)
     for (const id of ids) {
       if (add) {
-        localStorage.setItem('star:' + id, '1')
+        localStorage.setItem('star:' + id + scope, '1')
         next.add(id)
       } else {
-        localStorage.removeItem('star:' + id)
+        localStorage.removeItem('star:' + id + scope)
         next.delete(id)
       }
     }
@@ -274,8 +278,8 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       if (action === 'delete') {
         await persistMany(items, true)
         for (const p of items) {
-          localStorage.removeItem('cover:' + p.id)
-          localStorage.removeItem('star:' + p.id)
+          localStorage.removeItem('cover:' + p.id + scope)
+          localStorage.removeItem('star:' + p.id + scope)
         }
         await reload()
       }
@@ -499,7 +503,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                       aria-label={i ? 'Gallery' : 'List'}
                       onClick={() => {
                         view(!!i)
-                        localStorage.projectLayout = i ? 'grid' : 'list'
+                        localStorage.setItem('projectLayout' + scope, i ? 'grid' : 'list')
                       }}
                     >
                       <Icon />
@@ -535,7 +539,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               )}
               <div key={String(grid)} className={grid ? 'gallery' : 'list'}>
                 {shown.map((p) => {
-                  const cover = localStorage.getItem('cover:' + p.id)
+                  const cover = localStorage.getItem('cover:' + p.id + scope)
                   const date = (n: number) =>
                     new Date(n).toLocaleDateString(undefined, {
                       day: 'numeric',

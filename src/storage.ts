@@ -1,14 +1,19 @@
 import { record } from './diagnostics.ts'
 import { demo } from './mode'
 import type { Project } from './project'
-const db = new Promise<IDBDatabase>((resolve, reject) => {
-  const request = indexedDB.open(demo ? 'leafset-demo' : 'leafset-v0', 1)
-  request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
-  request.onsuccess = () => resolve(request.result)
-  request.onerror = () => reject(request.error)
-})
-export async function library(): Promise<Project[]> {
-  const request = (await db).transaction('projects').objectStore('projects').getAll()
+import { scope } from './libraryProfile'
+const openLibrary = (name: string) =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(name, 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+const db = openLibrary(demo ? 'leafset-demo' : 'leafset-v0' + scope)
+let local: Promise<IDBDatabase> | undefined
+export async function library(localOnly = false): Promise<Project[]> {
+  const source = localOnly && scope ? (local ??= openLibrary('leafset-v0')) : db
+  const request = (await source).transaction('projects').objectStore('projects').getAll()
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result.sort((a, b) => b.updated - a.updated))
     request.onerror = () => reject(request.error)
@@ -44,6 +49,7 @@ export async function persistMany(projects: Project[], remove = false): Promise<
     }
     tx.oncomplete = () => {
       resolve()
+      if (scope) window.dispatchEvent(new Event('leafset-saved'))
       if (!remove && document.hidden)
         window.dispatchEvent(
           new CustomEvent('leafset-hidden-save', { detail: projects.map((p) => p.id) }),
