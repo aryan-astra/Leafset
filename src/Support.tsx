@@ -212,9 +212,24 @@ export function Policies({ privacy }: { privacy: boolean }) {
             </p>
             <p>
               Your last welcome option is saved in this browser. When you connect ChatGPT, Leafset
-              displays the name and email your session provides. In Whiteboard to LaTeX, choosing Send
-              photo shares a resized copy with the selected API provider. Local transcription and tracing
-              stay on this device.
+              displays the name and email your session provides. In Whiteboard to LaTeX, Send photo
+              shares a resized image of the chosen photo or PDF page and your optional question with the
+              selected provider. Local transcription, tracing and page previews stay on this device.
+            </p>
+            <p>
+              Connecting Sarvam checks your key through its Document AI capabilities endpoint. Recording
+              starts when you choose Start recording. Transcribe with Sarvam sends that clip. Read aloud
+              and Translate send the passage shown. Extract text sends a resized page image. Sarvam may
+              retain submitted data. Review its{' '}
+              <a
+                href="https://docs.sarvam.ai/api/platform/data-retention"
+                target="_blank"
+                rel="noreferrer"
+              >
+                data policy
+              </a>{' '}
+              before sharing sensitive work. Adding a result to a message leaves it in your draft until
+              you send it to your chosen writing provider.
             </p>
             <p>
               You can pair a web tab with Leafset on this computer. Approve each type of access in the
@@ -274,7 +289,8 @@ export function Policies({ privacy }: { privacy: boolean }) {
             <p>
               You choose the accounts and agents you use. Their own terms, limits and fees apply. Check
               pricing before authorizing requests. Donations are optional and do not provide model
-              credits.
+              credits. Get permission to record others before sharing their speech. Review transcriptions
+              and translations before relying on them.
             </p>
             <h2>Working together</h2>
             <p>
