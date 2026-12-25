@@ -10,9 +10,9 @@ Pages installs the locked npm dependencies with Node 24, runs `npm run build:clo
 
 The hosted browser downloads TeX on its first build. The WebAssembly and TeX package data are served in parts no larger than 24 MiB. Keep [the loader and packaging script](../scripts/prepare-core.mjs) in sync with the archive. The build ships the [compiler notices and source references](busytex-source.txt). The web edition excludes the desktop server, its credential storage and its ChatGPT SDK cache.
 
-The web client can ask for a [device connection](integrations.md#connect-the-web-edition-to-this-computer). Each approved window pairs `https://leafset.pages.dev` with `http://127.0.0.1:4173` for a single purpose. Keep the two origins in `src/device.ts` aligned with the deployment. Keep AI, advanced ZIP and MCP endpoints on the local server. A cross-origin opener policy that severs the window relationship would prevent pairing.
+The web client can ask for a [device connection](integrations.md#connect-the-web-edition-to-this-computer). Each approved window pairs `https://leafset.pages.dev` with `http://127.0.0.1:4173` for a single purpose. Keep the two origins in `src/device.ts` aligned with the deployment. Keep model, manual ZIP backup and MCP endpoints on the local server. A cross-origin opener policy that severs the window relationship would prevent pairing.
 
-For optional cloud libraries, configure the [storage sign-in routes](storage-sync.md#operator-setup) separately. Pages handles authorization under `/api/storage/*`. The browser transfers the files directly. Keep the diagnostics database separate.
+Use the [hosted registration guide](storage-sync.md#hosted-operator-setup) to enable individual providers. Pages handles drive authorization under `/api/storage/*` and optional Claude profile sign-in under `/api/auth/claude/*`. Verify the provider list at `/api/storage/config` after configuration. The browser transfers project files directly to the selected drive. Keep diagnostics separate.
 
 ## Icons and link previews
 
@@ -23,7 +23,7 @@ Open [the icon gallery](favicons.html) locally to compare the tab icons. Run `no
 
 ## Operations
 
-- Pages serves the static UI, local fonts, compiler, privacy page and terms page. Pages Functions serve three routes. `/api/repository` caches public GitHub metadata. `/api/literature` forwards explicit same-origin queries to Crossref or arXiv. `/api/insights` accepts same-origin JSON submissions, including a deletion request from the originating browser. There is no public diagnostics reader.
+- Pages serves the static UI, local fonts, compiler, privacy page and terms page. `/api/repository` caches public GitHub metadata. `/api/literature` forwards explicit same-origin queries to Crossref or arXiv. `/api/insights` accepts same-origin JSON submissions, including a deletion request from the originating browser. There is no public diagnostics reader.
 - The production binding `INSIGHTS` points to the private D1 database `leafset-insights`. Initialize a new database with [scripts/insights.sql](../scripts/insights.sql) before enabling the binding. Keep preview databases separate. The schema is additive. Apply future migrations before deploying code that uses new columns.
 - The Pages build variable `VITE_LEAFSET_RUM` is Cloudflare’s public Web Analytics site identifier for the production hostname. The app loads the manual beacon only after consent on the canonical site. Leave automatic injection disabled to prevent duplicate measurement. Never put secrets in Vite variables.
 - Use **Workers & Pages → leafset → Deployments** to inspect the production commit, build log and status. To recover from a bad release, roll back to a known working Pages deployment and fix or revert the commit on GitHub. Rolling back the site does not roll back D1.

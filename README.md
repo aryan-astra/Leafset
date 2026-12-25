@@ -24,7 +24,7 @@ Start from a blank document, a multi-file research paper or a single-column resu
 | | Browser edition | Local Node edition |
 | --- | --- | --- |
 | **Start** | [Open Leafset](https://leafset.pages.dev) in your browser. | [Run the server](#run-the-prepared-copy) on your computer. |
-| **Workspace** | Edit, compile, collaborate and sync through a folder or configured cloud provider. | Use the same sync options or advanced ZIP connections. |
+| **Workspace** | Edit, compile, collaborate and sync through a folder or configured cloud provider. | Use the same sync options or manual ZIP backups. |
 | **Optional AI** | Open ChatGPT or Claude for a prompt handoff, use a browser model or pair with local Leafset. | Connect an eligible ChatGPT plan, your own API keys, a local model server or an MCP client. |
 
 **Continue locally** opens the workspace without sign-in. For direct connections on the web, [run the local edition](#run-the-prepared-copy) on the same computer, select a connection in the web tab and approve it in the local window. See [device connections](docs/integrations.md#connect-the-web-edition-to-this-computer).
