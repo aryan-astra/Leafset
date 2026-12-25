@@ -73,3 +73,81 @@ test('Sarvam lists standard chat models, applies reasoning, and checks vision se
   assert.equal(sent[1].response_format, undefined)
   assert.equal(sent[1].messages[1].content[0].image_url.url, 'data:image/jpeg;base64,' + jpeg)
 })
+test('Only user-approved clips, passages and pages reach their designated Sarvam endpoints', async (t) => {
+  const calls = []
+  const audio = Buffer.from('a short test audio example').toString('base64')
+  const { credential } = await linked(t, (path, init) => {
+    calls.push(path)
+    if (init.body instanceof FormData) {
+      assert.equal(init.headers['Content-Type'], undefined)
+      assert.equal(init.body.get('context'), null)
+      const file = init.body.get('file')
+      if (path === '/doc-ai/v1/job/parse') {
+        assert.equal(file.name, 'page.jpg')
+        assert.equal(init.body.get('content_type'), 'mixed')
+        return Response.json({ job_id: 'job-123', status: 'pending' })
+      }
+      assert.equal(file.name, 'clip.webm')
+      assert.equal(init.body.get('mode'), path === '/v2/dictate' ? 'codemix' : 'verbatim')
+      return Response.json({ transcript: 'rough', text: 'polished' })
+    }
+    if (path.endsWith('/status')) return Response.json({ status: 'completed' })
+    if (path.endsWith('/results'))
+      return Response.json({
+        documents: [{ pages: [{ blocks: [{ text: 'heading' }, { text: 'body' }] }] }],
+      })
+    assert.ok(!init.body.includes('private'))
+    return Response.json(
+      path === '/translate' ? { translated_text: 'translation' } : { audios: [audio] },
+    )
+  })
+  const run = (tool, params = {}) =>
+    call('sarvam-tool', {
+      tool,
+      credential,
+      confirm: true,
+      language: 'en-IN',
+      context: 'private',
+      ...params,
+    })
+  for (const params of [
+    { confirm: false, jpeg },
+    { jpeg: 'not an image' },
+    { credential: 'unknown', jpeg },
+  ])
+    assert.ok((await run('parse', params)).error)
+  assert.ok((await run('dictate', { audio, mime: 'application/pdf' })).error)
+  assert.ok((await run('speak', { text: 'x'.repeat(2001) })).error)
+  assert.ok((await run('translate', { text: 'ok', source: 'en-IN' })).error)
+  assert.ok((await run('https://invalid')).error)
+  assert.equal(calls.length, 0)
+  assert.equal((await run('dictate', { audio, mime: 'audio/webm' })).text, 'polished')
+  assert.equal((await run('transcript', { audio, mime: 'audio/webm' })).text, 'rough')
+  assert.equal((await run('speak', { text: 'Hello' })).audio, audio)
+  assert.equal((await run('translate', { source: 'hi-IN', text: 'नमस्ते' })).text, 'translation')
+  assert.equal((await run('parse', { jpeg })).text, 'heading\n\nbody')
+  assert.deepEqual(calls, [
+    '/v2/dictate',
+    '/speech-to-text',
+    '/text-to-speech',
+    '/translate',
+    '/doc-ai/v1/job/parse',
+    '/doc-ai/v1/job/job-123/status',
+    '/doc-ai/v1/job/job-123/results',
+  ])
+  await call('forget', { credential })
+  assert.ok((await run('speak', { text: 'Hello' })).error)
+})
+test('Sarvam OCR cannot redirect an authenticated status check or repeat an upload', async (t) => {
+  let count = 0
+  const { credential } = await linked(t, () => {
+    count++
+    return Response.json({ job_id: '../wrong', status: 'pending' })
+  })
+  assert.match(
+    (await call('sarvam-tool', { tool: 'parse', credential, language: 'indic', confirm: true, jpeg }))
+      .error,
+    /Invalid document job/,
+  )
+  assert.equal(count, 1)
+})

@@ -1,4 +1,5 @@
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
+import { photoBytes, sarvamTool } from './sarvam.mjs'
 import { check, failure, catalog, complete, isLocal, rejectedCredential, remote } from './providers.mjs'
 const links = new Map()
 const pending = new Map()
@@ -167,27 +168,21 @@ export async function connection(route, data, signal, host, prompt) {
       return {}
     }
     check(link, 'Connection expired or was disconnected. Reconnect in Settings.')
+    if (route === 'sarvam-tool') {
+      check(
+        link.provider === 'Sarvam' && data.confirm === true,
+        'Choose a connected Sarvam key and confirm the request.',
+      )
+      keepAlive(link)
+      return await sarvamTool(link.key, data, signal)
+    }
     if (route === 'transcribe') {
       check(
         data.confirm === true && ['OpenAI', 'Claude', 'Gemini', 'Sarvam'].includes(link.provider),
         'Choose a connected image-capable API model and confirm the image.',
       )
       const jpg = data.jpeg
-      check(
-        typeof jpg === 'string' &&
-          jpg.length <= 2_800_000 &&
-          jpg.startsWith('/9j/') &&
-          !/[^A-Za-z0-9+/=]/.test(jpg),
-        'Choose a smaller JPEG image.',
-      )
-      const decoded = Buffer.from(jpg, 'base64')
-      check(
-        decoded.length > 16 &&
-          decoded.at(-2) === 255 &&
-          decoded.at(-1) === 217 &&
-          decoded.toString('base64') === jpg,
-        'Invalid image data.',
-      )
+      photoBytes(jpg)
       check(
         link.discovery.modelMetadata?.[data.model]?.imageInput !== false,
         'Choose a model with image input.',

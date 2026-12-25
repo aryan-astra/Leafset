@@ -90,6 +90,7 @@ async function api(route, data, signal) {
   if (
     [
       'transcribe',
+      'sarvam-tool',
       'add-key',
       'check-key',
       'restore-links',
@@ -242,7 +243,7 @@ export const server = createServer(async (req, res) => {
     try {
       const limit = ['/api/drive-save', '/api/cloud-save'].includes(url)
         ? 68_000_000
-        : url === '/api/transcribe'
+        : url === '/api/transcribe' || url === '/api/sarvam-tool'
           ? 2_810_000
           : 480000
       let body = ''
