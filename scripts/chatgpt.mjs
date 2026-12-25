@@ -1,4 +1,5 @@
 import { registerHooks } from 'node:module'
+import { randomUUID } from 'node:crypto'
 import { modelMetadata } from './modelMetadata.mjs'
 import { tokenUsage } from './tokenUsage.mjs'
 
@@ -8,6 +9,22 @@ export const planConfig = {
   appId: 'leafset.local',
   redirectPort: 0,
   sendHostId: true,
+}
+
+// A popup approves one active profile. Invalidate its requests when the SDK starts
+// changing accounts, including requests between model discovery and inference.
+export function planApprovals(client) {
+  let active
+  client.subscribe((state) => {
+    const profile = state.status === 'connected' && state.sharing && state.profileId
+    if (profile && active?.profile === profile) return
+    active?.life.abort()
+    active = profile ? { profile, id: randomUUID(), life: new AbortController() } : undefined
+  })
+  return {
+    current: (state) => (active && active.profile === state.profileId ? active.id : undefined),
+    signal: (id) => (active && active.id === id ? active.life.signal : undefined),
+  }
 }
 
 // The pinned local DevKit (0a36fef) drops model limits, reasoning and the

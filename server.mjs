@@ -3,7 +3,7 @@ import { storageHttp } from './scripts/storage-http.mjs'
 import { repositoryStats } from './scripts/repository.mjs'
 import { agent, mcp } from './scripts/agent.mjs'
 import { reviewPrompt } from './scripts/prompts.mjs'
-import { loadChatGPT, planConfig, planModels, planResponse } from './scripts/chatgpt.mjs'
+import { loadChatGPT, planApprovals, planConfig, planModels, planResponse } from './scripts/chatgpt.mjs'
 import { cloud } from './scripts/cloud.mjs'
 import { callback, connection } from './scripts/connections.mjs'
 import { literature } from './scripts/literature.mjs'
@@ -79,6 +79,7 @@ const client = available
       credentialEncryption: storage,
     })
   : null
+const approvals = client && planApprovals(client)
 let busy = false
 let questions = 0
 async function api(route, data, signal) {
@@ -103,6 +104,11 @@ async function api(route, data, signal) {
   )
     return connection(route, data, signal, host)
   const keyed = Object.hasOwn(data, 'credential')
+  if (Object.hasOwn(data, 'planApproval')) {
+    const approved = approvals?.signal(data.planApproval)
+    if (!approved) return { stalePlan: true }
+    signal = AbortSignal.any([signal, approved])
+  }
   if (!client && !keyed)
     return route === 'ask' || route === 'edit'
       ? { error: 'ChatGPT is unavailable. Run Leafset setup and reconnect in Settings.' }
@@ -118,8 +124,13 @@ async function api(route, data, signal) {
   if (route === 'session' || route === 'signin') {
     const state =
       route === 'signin'
-        ? await client.signIn({ signal, reconsent: data.reconsent === true })
+        ? await client.signIn({
+            signal,
+            reconsent: data.reconsent === true,
+            newProfile: data.newProfile === true,
+          })
         : await client.getSession()
+    if (signal.aborted) return { stalePlan: true }
     const avatarSeed =
       state.status === 'connected' && state.profileId
         ? createHash('sha256').update(state.profileId).digest().readUInt32LE(0)
@@ -129,7 +140,11 @@ async function api(route, data, signal) {
       state.status === 'connected' && state.identity
         ? { name: state.identity.name?.trim(), email: state.identity.email?.trim() }
         : undefined
-    return { status: state.status, sharing: state.sharing, avatarSeed, identity }
+    const pairing =
+      data.pairing === true
+        ? { profileLabel: state.profileLabel, approval: approvals.current(state) }
+        : {}
+    return { status: state.status, sharing: state.sharing, avatarSeed, identity, ...pairing }
   }
   if (route === 'models') {
     // listModels already checks the current profile and sharing grant. A

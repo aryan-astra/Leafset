@@ -4,10 +4,35 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadChatGPT, planConfig, planModels, planResponse } from '../scripts/chatgpt.mjs'
+import { loadChatGPT, planApprovals, planConfig, planModels, planResponse } from '../scripts/chatgpt.mjs'
 import { effortParameters, modelMetadata } from '../scripts/modelMetadata.mjs'
 
 const sdk = new URL('../.cache/siwc/packages/local/dist/', import.meta.url)
+test('a paired tab cannot follow a plan switch, disconnect or cancelled sign-in', () => {
+  let publish
+  const approvals = planApprovals({ subscribe: (listener) => (publish = listener) })
+  const first = { status: 'connected', sharing: true, profileId: 'first' }
+  const second = { ...first, profileId: 'second' }
+  for (const change of [
+    second,
+    { ...first, sharing: false },
+    { status: 'connecting' },
+    { status: 'disconnected' },
+  ]) {
+    publish(first)
+    const approval = approvals.current(first)
+    const pending = approvals.signal(approval)
+    assert.equal(approvals.current(second), undefined)
+    publish({ ...first })
+    assert.equal(approvals.current(first), approval)
+    publish(change)
+    assert.ok(pending.aborted)
+    assert.equal(approvals.signal(approval), undefined)
+    publish(first)
+    assert.notEqual(approvals.current(first), approval)
+  }
+})
+
 test(
   'local ChatGPT registration sends a stable opaque host ID across restarts',
   { skip: !existsSync(new URL('index.js', sdk)) },
