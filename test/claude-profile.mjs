@@ -81,7 +81,7 @@ try {
       reducedMotion: 'reduce',
     })
     context.setDefaultTimeout(8500)
-    let denied = true
+    let outcome = 'cancel'
     await context.route('**/*', (r) => {
       const url = new URL(r.request().url())
       if (url.origin === host) {
@@ -102,10 +102,16 @@ try {
         })
       }
       if (url.origin === 'https://auth.claude.com') {
+        if (outcome === 'cancel')
+          return r.fulfill({
+            headers: { 'cross-origin-opener-policy': 'same-origin' },
+            contentType: 'text/html',
+            body: 'Pending approval',
+          })
         const target = new URL(url.searchParams.get('redirect_uri'))
         target.searchParams.set('state', url.searchParams.get('state'))
         target.searchParams.set('iss', issuer)
-        if (denied) {
+        if (outcome === 'denied') {
           target.searchParams.set('error', 'access_denied')
           target.searchParams.set('error_description', 'untrusted details')
         } else target.searchParams.set('code', 'synthetic')
@@ -127,13 +133,23 @@ try {
     await other.getByRole('button', { name: 'Continue locally' }).click()
     await other.getByRole('button', { name: 'Settings' }).click()
     await other.getByRole('button', { name: 'Sign in with Claude' }).waitFor()
+    const waiting = context.waitForEvent('page')
+    await click('Continue with Claude')
+    const popup = await waiting
+    await popup.getByText('Pending approval').waitFor()
+    const cancelled = p.waitForResponse((r) => r.url().endsWith('/api/auth/claude/cancel'))
+    await click('Cancel sign-in')
+    assert.equal((await cancelled).status(), 200)
+    assert.ok(!(await context.cookies(host)).some((cookie) => cookie.name === 'ls-claude-state'))
+    await popup.close()
+    outcome = 'denied'
     await click('Continue with Claude')
     const alert = p.getByRole('alert')
     await alert.waitFor()
     assert.doesNotMatch(await alert.innerText(), /untrusted details|declined/i)
     await click('Dismiss')
     assert.equal(await p.evaluate(() => localStorage.lastEntry), 'Local')
-    denied = false
+    outcome = 'approved'
     await click('Continue with Claude')
     await p.locator('.library').waitFor()
     assert.equal(await p.evaluate(() => localStorage.leafsetRoutes), undefined)

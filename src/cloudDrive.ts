@@ -18,7 +18,10 @@ async function auth(provider: Provider | 'claude', action: string, account = '',
     method: 'POST',
     cache: 'no-store',
     redirect: 'error',
-    headers: { 'x-leafset': profile ? 'profile' : 'storage', 'x-account': account },
+    headers: {
+      'x-leafset': profile ? 'profile' : 'storage',
+      [action === 'cancel' ? 'x-leafset-state' : 'x-account']: account,
+    },
     signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   })
   if (!result.headers.get('content-type')?.includes('application/json'))
@@ -70,14 +73,20 @@ async function consent(provider: Provider | 'claude', expected: string, signal?:
     const { url, state } = await auth(provider, 'start', expected, signal)
     signal?.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
-      onAbort = () => reject(signal?.reason)
+      onAbort = () => {
+        // A provider can detach the popup, preventing close() from stopping a late callback.
+        if (provider === 'claude') void auth('claude', 'cancel', state).catch(() => {})
+        reject(signal?.reason)
+      }
       signal?.addEventListener('abort', onAbort, { once: true })
       const cancel = () =>
         reject(
           Error(
-            expected
-              ? 'Reconnect with the account that owns this library.'
-              : 'Sign-in did not finish. Try again.',
+            provider === 'claude'
+              ? 'Claude sign-in did not finish. Allow site cookies and try again, or continue locally.'
+              : expected
+                ? 'Reconnect with the account that owns this library.'
+                : 'Sign-in did not finish. Try again.',
           ),
         )
       channel.onmessage = ({ data }) => {

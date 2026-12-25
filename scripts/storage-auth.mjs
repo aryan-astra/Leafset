@@ -58,7 +58,9 @@ async function identify(id, token) {
 const ttl = 30 * 24 * 3600
 export async function storageAuth(request, env) {
   const url = new URL(request.url)
-  const identity = url.pathname.match(/^\/api\/auth\/(claude)\/(start|callback|session|disconnect)$/)
+  const identity = url.pathname.match(
+    /^\/api\/auth\/(claude)\/(start|callback|session|cancel|disconnect)$/,
+  )
   const path =
     identity ||
     url.pathname.match(/^\/api\/storage\/(google|dropbox)\/(start|callback|access|disconnect)$/)
@@ -153,6 +155,15 @@ export async function storageAuth(request, env) {
     if (!(value.until > Date.now())) throw Error('expired')
     return value
   }
+  if (action === 'cancel') {
+    try {
+      const pending = await open('state')
+      if (pending.state === request.headers.get('x-leafset-state')) write('state', '', 0)
+    } catch {
+      /* Already cancelled or expired. Preserve any existing profile. */
+    }
+    return json({ ok: true })
+  }
   if (action === 'session') {
     try {
       const { identity, avatarSeed } = await open('profile')
@@ -182,16 +193,19 @@ export async function storageAuth(request, env) {
     return json({ url: provider.authorize + '?' + query, state })
   }
   if (callback) {
-    let state = '',
+    const returned = url.searchParams.get('state')
+    // A missing cookie or a second tab can invalidate the original request.
+    // Notify only its waiting tab of failure. Success still requires the cookie.
+    let state = identity && /^[\w-]{43}$/.test(returned) ? returned : '',
       ok = false
     try {
       const pending = await open('state')
-      if (pending.state !== url.searchParams.get('state')) throw Error('state')
+      if (pending.state !== returned) throw Error('state')
       state = pending.state
       write('state', '', 0)
+      if (identity && url.searchParams.get('iss') !== issuer) throw Error('issuer')
       const code = url.searchParams.get('code')
       if (!code || url.searchParams.has('error')) throw Error('denied')
-      if (identity && url.searchParams.get('iss') !== issuer) throw Error('issuer')
       const grant = {
         code,
         client_id,
