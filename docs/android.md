@@ -26,6 +26,20 @@ The Android package is `app.leafset`. Both build stages read `LEAFSET_VERSION` o
 - HTTPS links to other sites open externally. Updates and any explicitly connected providers require a network connection. The installer can access only the update cache through the app's private file provider.
 - Rotation and keyboard changes resize the editor in place. Android Back closes a visible popover, dialog or file panel first. From a project it invokes the editor's usual return action so pending edits can finish.
 
+## Share a folder across devices
+
+1. Open **Storage** and tap **Choose a sync folder**. Select a private parent folder that your storage app keeps in sync on both devices. Choose that same parent on the other device. Leafset creates or opens its own `Leafset` subfolder.
+2. The folder opens as a separate library. Existing synced projects and display settings load there. To add local work, open **Copy local projects here**, select the projects and tap **Copy selected**. Your originals stay in the local library.
+3. Keep Leafset open during sync. Pause or resume in **Storage**. If Android revokes access, choose **Reconnect** and grant access to the same parent folder. Disconnect releases the saved permission and returns to the local library. Both the folder contents and the offline library remain available when you reconnect.
+
+Android keeps the tree permission and URI in the app. The editor sees an opaque account ID and only recognized Leafset project revisions and display settings. Sync files use the same names and ZIP format as the browser and desktop folder libraries. ZIPs can contain private source material and comments. Only use a folder shared with people who should have access.
+
+The storage provider must return complete listings and allow creating, reopening, renaming and removing temporary files. Leafset validates each staged file before renaming it and refuses existing revision names. Interrupted stages are ignored. If the provider cannot verify a write, the project stays on the device for retry. Use ZIP export for a one-time transfer. The app accepts up to 4,096 sync entries, 48 MiB per project ZIP and 64 KiB per display file.
+
 ## Release checks
 
+Run `node --test test/android-drive.test.mjs` for the folder adapter and ZIP round trip. With Chrome installed, run `node android/folder-smoke.mjs` for the narrow Storage dialog, user-selected copy, permission loss, reconnection and disconnect. Both use a simulated Android bridge and synthetic projects. Run the native stream checks with the Gradle unit tests above.
+
 Use a disposable emulator with synthetic projects. Start offline and confirm the library opens, an edit survives rotation and reopening, and Back returns to Projects. Build a short paper, inspect the PDF and export it to Downloads. Change the source during a build and confirm the older result is marked stale. Export and reimport a ZIP with a second source file, then build the imported copy. Repeat on a narrow phone and a wider tablet with the keyboard visible. Check that cancelling either picker leaves the editor usable.
+
+For folder sync, cancel the first chooser, then connect a new parent and confirm no local paper was copied. Copy one project, reopen the app and confirm permission survives. Open the shared folder on another device, edit the project and sync both ways. Revoke access, verify that choosing a different parent cannot redirect pending edits and reconnect the original parent. Disconnect and verify that the original local project remains unchanged.
