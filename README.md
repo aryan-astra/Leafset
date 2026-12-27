@@ -6,6 +6,7 @@
 
 <p>
   <a href="https://leafset.pages.dev"><strong>Open Leafset</strong></a> ·
+  <a href="https://github.com/aryan-astra/Leafset/releases/latest">Download apps</a> ·
   <a href="#run-the-prepared-copy">Run locally</a> ·
   <a href="#what-you-can-do">Features</a> ·
   <a href="https://github.com/aryan-astra/Leafset/issues">Issues</a>
@@ -20,6 +21,8 @@ Start from a blank document, a multi-file research paper or a single-column resu
 <p align="center"><sub>The sample research project in the developer preview. Click the image for a full-size view.</sub></p>
 
 ## Choose an edition
+
+**[Install Leafset for Windows, Linux, macOS or Android](https://github.com/aryan-astra/Leafset/releases/latest)** to write, build PDFs and export projects offline from the first launch. Choose **Continue locally** to start. Use a ZIP or an explicitly connected folder to move existing work. The apps check GitHub for updates and ask before downloading. [Installation and offline guide](docs/apps.md)
 
 | | Browser edition | Local Node edition |
 | --- | --- | --- |
@@ -74,4 +77,6 @@ The hosted app counts daily events by default without a browser identifier. You 
 
 [GitHub Sponsors](https://github.com/sponsors/aryan-astra) · [Buy Me a Coffee](https://buymeacoffee.com/ryanlovescaffeine) · [Star the repository](https://github.com/aryan-astra/Leafset)
 
-[Workspace guide](docs/local-setup.md) · [AI, MCP and storage](docs/integrations.md) · [Deployment guide](docs/deployment.md) · [Interface notes](docs/interface.md) · [Issues](https://github.com/aryan-astra/Leafset/issues)
+[Workspace guide](docs/local-setup.md) · [AI, MCP and storage](docs/integrations.md) · [CI and releases](docs/ci.md) · [Deployment guide](docs/deployment.md) · [Interface notes](docs/interface.md) · [Issues](https://github.com/aryan-astra/Leafset/issues)
+
+Leafset application code is licensed under [AGPL-3.0-only](LICENSE). See [sources and third-party notices](docs/app-notices.md) for scope and component licenses.

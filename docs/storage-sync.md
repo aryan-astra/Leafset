@@ -2,6 +2,8 @@
 
 ## Open a library
 
+The [offline apps](apps.md) and browser use independent libraries. To connect them through a shared folder, choose the same parent folder on each device. On Android, follow the [system folder picker instructions](android.md#share-a-folder-across-devices). A successful local folder write still needs your storage client to deliver the file to other devices.
+
 1. Open **Settings → Storage**. Choose Google Drive or Dropbox and approve access in the provider window. **Connect** opens the provider’s account chooser. No developer key is needed from users. **Via folder** uses the installed desktop sync app. **Check again** refreshes service availability. You can enter Leafset locally or use any supported writing assistant.
 2. If direct sign-in is unavailable, choose a **private desktop folder** already synced by that provider. Give the browser permission to read and write. On the other device select the same parent folder. Leafset uses a subfolder named `Leafset`. The desktop client handles delivery. Folder picking requires a compatible browser. Mobile users without folder access need a registered provider or ZIP transfer.
 3. The synced library opens separately from local projects. **Copy local projects here** transfers only selected projects. The original copies stay independent. Projects created inside this library sync automatically.

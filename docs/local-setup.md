@@ -39,7 +39,7 @@ The welcome page draws an upward-drifting galaxy with occasional stellar bursts.
 
 - Start blank, use the multi-file research example or choose either single-column resume. Treat example content as placeholders.
 - **Import** accepts a source ZIP from Overleaf, Prism or Leafset, a folder, individual files and a PDF for reference. Choose the main file before opening. Use UTF-8 for source. A PDF alone opens alongside a blank source document. A ZIP restores project files only.
-- Each import is limited to 500 entries and 48 MiB expanded. The importer skips common editor metadata and generated files. It rejects unsafe paths, hidden files outside the skip list, several executable formats and case collisions.
+- Imports allow 500 project files plus the Leafset manifest. Both compressed and expanded data are limited to 48 MiB. The importer skips common editor metadata and generated files. It rejects unsafe paths, hidden files outside the skip list, several executable formats and case collisions.
 - **Build** or Ctrl+Enter (Command+Enter on Mac) compiles locally in a WebAssembly worker. The shortcut keeps an unsent chat draft local. Auto is off initially. Enable it to rebuild after a typing pause. The first build loads the engine. Large projects and low-memory devices can take longer. The installed recommended TeX collection supports a subset of TeX Live. Shell escape is disabled. Choose pdfLaTeX, XeLaTeX or LuaLaTeX in project settings.
 - Double-click the built PDF to find a nearby line or use the crosshair for the reverse direction. Accuracy depends on SyncTeX. The last successful PDF stays available after a failed build. Reopening an unchanged project can restore the accepted PDF, log and source map without compilation for PDFs up to 12 MiB with fewer than 40,000 mapped positions.
 - Search **References** to insert a citation. The local index recognizes common BibTeX and inline references. Verify the final bibliography, especially for custom macros and complex entries.
@@ -62,7 +62,7 @@ Open **Settings → Storage** or **Import → Drive or backup folder**. Choose a
 
 Enable **Automatic backups** to save changed projects from this browser, including shared projects, to one destination at a chosen interval. Each editor opts in separately. Keep Leafset open. The app also tries to save when you switch away or leave a project. Closing a tab abruptly can interrupt the last save. Check the profile status and reconnect expired accounts in Storage. The browser remains the working copy. A backup cannot merge other editors’ changes.
 
-Backup ZIPs contain the project name, source and supporting files, root file and compiler. They omit comments, collaboration state, history, previews, account data and chat. ZIPs are unencrypted. The backup manifest uses one of the 500 allowed entries. Keep the full archive and its expanded contents below 48 MiB.
+Backup ZIPs contain the project name, source and supporting files, root file and compiler. They omit comments, collaboration state, history, previews, account data and chat. ZIPs are unencrypted. The backup manifest has its own slot alongside up to 500 project files. Keep the full archive and its expanded contents within 48 MiB.
 
 ## AI routing
 
