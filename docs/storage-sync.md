@@ -12,6 +12,8 @@ The [offline apps](apps.md) and browser use independent libraries. To connect th
 
 If another tab is syncing, wait for it to finish, check the selected library and choose **Disconnect** again. Leafset does not queue disconnect requests. If a tab reports that the selection changed elsewhere, save your work and reload that tab.
 
+**Changes waiting** can mean a saved project or star still needs to reach the selected drive, or a remote revision is waiting for an open project to close. Open Storage to see how many projects have local changes. **Last synced** records a completed pass. For a folder, also check the folder provider's delivery status on the other device.
+
 ## Local saves
 
 Each library stores project files, comments and history locally in IndexedDB. A separate catalog stores names, paths, dates and revisions for listing and searching. Saving or deleting a project updates both stores in one transaction. A stale revision aborts the batch. The first upgrade builds the catalog one project at a time and keeps the original data if the transaction fails. Close older tabs if they block the upgrade.
