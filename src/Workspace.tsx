@@ -427,6 +427,20 @@ export default function Workspace({
   }
   const out = engine.output
   const editPreview = ref ? undefined : engine.candidate
+  const filesButton = (
+    <button
+      ref={fileToggle}
+      aria-label="Toggle files"
+      title="Files"
+      aria-pressed={side && !full}
+      onClick={() => {
+        toggle(full || !side)
+        expand(false)
+      }}
+    >
+      <PanelLeft />
+    </button>
+  )
   const attachButton = (
     <button onClick={add} title="Add files" aria-label="Add files">
       <ArrowUpFromLine />
@@ -450,18 +464,7 @@ export default function Workspace({
             <Hanami place="mark" />
           </span>
         </button>
-        <button
-          ref={fileToggle}
-          aria-label="Toggle files"
-          title="Files"
-          aria-pressed={side && !full}
-          onClick={() => {
-            toggle(full || !side)
-            expand(false)
-          }}
-        >
-          <PanelLeft />
-        </button>
+        {!full && filesButton}
         <button
           className="projectName"
           title={p.name + ' · Rename project'}
@@ -671,6 +674,7 @@ export default function Workspace({
         )}
         <section
           inert={drawer}
+          aria-hidden={drawer || undefined}
           className={'editing' + (chat.wide ? ' conversation' : '')}
           aria-label="Source editor"
         >
@@ -807,8 +811,14 @@ export default function Workspace({
           />
         </section>
         {!drawer && <Divider />}
-        <section inert={drawer} className="preview" aria-label="PDF preview">
+        <section
+          inert={drawer}
+          aria-hidden={drawer || undefined}
+          className="preview"
+          aria-label="PDF preview"
+        >
           <div className="row tools">
+            {full && filesButton}
             <button
               className="build"
               title="Build (Ctrl + Enter)"
