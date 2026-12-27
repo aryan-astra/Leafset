@@ -852,6 +852,7 @@ kbd {
   .studio header {
     grid-column: 1/3;
     grid-row: 1;
+    container: studio-header / inline-size;
     min-width: 0;
     padding: 0 6px 0 16px;
     gap: 4px;
@@ -891,6 +892,14 @@ kbd {
   }
   .full header {
     display: none;
+  }
+}
+@container studio-header (max-width: 385px) {
+  .studio header > button:first-child .wide {
+    display: none;
+  }
+  .studio header > button {
+    padding-inline: 6px;
   }
 }
 @media (min-width: 1051px) {

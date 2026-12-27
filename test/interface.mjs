@@ -156,7 +156,19 @@ try {
       const handle = p.getByRole('separator', { name: 'Source width' })
       await handle.press('ArrowRight')
       assert.equal(await handle.getAttribute('aria-valuenow'), '51')
-      await handle.press('Enter')
+      if (width === 1024) await p.setViewportSize({ width: 851, height: 800 })
+      for (const [key, value] of [
+        ['Home', '34'],
+        ['End', '66'],
+        ['Enter', '49'],
+      ]) {
+        await handle.press(key)
+        assert.equal(await handle.getAttribute('aria-valuenow'), value)
+        await check(p.viewportSize().width, 'divider ' + key)
+        assert.ok((await p.locator('.projectName').boundingBox()).width > 50)
+        await button('Project settings').click({ trial: true })
+      }
+      if (width === 1024) await p.setViewportSize({ width, height: 800 })
     }
     if (width <= 1050) await click('Toggle files')
     await click('Manage main.tex')
