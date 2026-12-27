@@ -21,6 +21,20 @@ Object.assign(process.env, {
 await build({
   root,
   envDir: false,
+  // The WebView on a supported Android image can predate the standard
+  // library APIs used by PDF.js. Keep its worker on the same compatibility build.
+  resolve: {
+    alias:
+      platform === 'android'
+        ? [
+            { find: /^pdfjs-dist$/, replacement: 'pdfjs-dist/legacy/build/pdf.mjs' },
+            {
+              find: /^pdfjs-dist\/build\/pdf\.worker\.min\.mjs(?=\?|$)/,
+              replacement: 'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+            },
+          ]
+        : [],
+  },
   build: { outDir, emptyOutDir: true, copyPublicDir: false, sourcemap: false },
 })
 // Match the browser edition's TeX Live Recommended set. Native apps keep the original

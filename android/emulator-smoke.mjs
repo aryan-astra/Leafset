@@ -24,6 +24,7 @@ async function check(restart) {
     const web = await device.webView({ pkg }, { timeout: 60000 })
     page = await web.page()
     page.setDefaultTimeout(45000)
+    console.log('WebView', await page.evaluate(() => navigator.userAgent))
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     const click = (name) => page.getByRole('button', { name, exact: true }).last().click()
@@ -48,9 +49,12 @@ async function check(restart) {
       )
       await editor.evaluate((node) => node.blur())
       await click('Build PDF')
-      const failure = page.locator('.problem')
+      const failure = page
+        .locator('.problem, .pdfscroll .notice, .pdfscroll .page[data-error]:not([data-error=""])')
+        .first()
       await page.locator('.page canvas').first().or(failure).first().waitFor({ timeout: 240000 })
-      if (await failure.isVisible()) throw Error(await failure.innerText())
+      if (await failure.isVisible())
+        throw Error((await failure.getAttribute('data-error')) || (await failure.innerText()))
       await page
         .locator('.textLayer')
         .filter({ hasText: /Typeset\s*on\s*Android/ })
