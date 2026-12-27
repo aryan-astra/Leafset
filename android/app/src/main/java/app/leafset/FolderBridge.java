@@ -8,18 +8,16 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
-import android.webkit.WebView;
 
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
-import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,46 +40,46 @@ final class FolderBridge {
     private boolean busy;
     private boolean closed;
 
-    FolderBridge(MainActivity activity, WebView web) {
+    FolderBridge(MainActivity activity) {
         this.activity = activity;
         prefs = activity.getSharedPreferences("sync-folder", Context.MODE_PRIVATE);
         resolver = activity.getContentResolver();
-        WebViewCompat.addWebMessageListener(web, "LeafsetFolder", Collections.singleton(LocalContent.ORIGIN),
-                (view, message, origin, main, reply) -> {
-                    if (closed || !main || !LocalContent.local(origin)) return;
-                    // A reload may request a new listing while the previous page's last write drains.
-                    if (busy) {
-                        reply.postMessage("{\"error\":\"Folder still busy. Try syncing again.\"}");
-                        return;
-                    }
-                    busy = true;
-                    if (message.getType() == WebMessageCompat.TYPE_ARRAY_BUFFER) {
-                        byte[] chunk = message.getArrayBuffer();
-                        execute(reply, () -> { stream.write(chunk); return "{}"; });
-                        return;
-                    }
-                    String data = message.getData();
-                    try {
-                        if (data == null || data.length() > 512) throw new JSONException("Invalid message");
-                        JSONObject request = new JSONObject(data);
-                        String account = request.getString("account");
-                        String op = request.getString("op");
-                        if (!account.matches(SyncStream.ID) && !(op.equals("choose") && account.isEmpty()))
-                            throw new JSONException("Invalid account");
-                        if (op.equals("choose")) {
-                            expected = account;
-                            chooser = reply;
-                            activity.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                    .addFlags(ACCESS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION), CHOOSE);
-                        } else {
-                            execute(reply, () -> handle(op, account, request));
-                        }
-                    } catch (JSONException | ActivityNotFoundException | SecurityException e) {
-                        chooser = null;
-                        finish(reply, ACCESS_ERROR);
-                    }
-                });
+    }
+
+    void receive(WebMessageCompat message, JavaScriptReplyProxy reply) {
+        if (closed) return;
+        // A reload may request a new listing while the previous page's last write drains.
+        if (busy) {
+            respond(reply, "{\"error\":\"Folder still busy. Try syncing again.\"}");
+            return;
+        }
+        busy = true;
+        if (message.getType() == WebMessageCompat.TYPE_ARRAY_BUFFER) {
+            byte[] chunk = message.getArrayBuffer();
+            execute(reply, () -> { stream.write(chunk); return "{}"; });
+            return;
+        }
+        String data = message.getData();
+        try {
+            if (data == null || data.length() > 512) throw new JSONException("Invalid message");
+            JSONObject request = new JSONObject(data);
+            String account = request.getString("account");
+            String op = request.getString("op");
+            if (!account.matches(SyncStream.ID) && !(op.equals("choose") && account.isEmpty()))
+                throw new JSONException("Invalid account");
+            if (op.equals("choose")) {
+                expected = account;
+                chooser = reply;
+                activity.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                        .addFlags(ACCESS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION), CHOOSE);
+            } else {
+                execute(reply, () -> handle(op, account, request));
+            }
+        } catch (JSONException | ActivityNotFoundException | SecurityException e) {
+            chooser = null;
+            finish(reply, ACCESS_ERROR);
+        }
     }
 
     void selected(Uri uri, int flags) {
@@ -113,9 +111,16 @@ final class FolderBridge {
 
     private void finish(JavaScriptReplyProxy reply, Object value) {
         busy = false;
-        if (closed) return;
-        if (value instanceof byte[] bytes) reply.postMessage(bytes);
-        else reply.postMessage(value.toString());
+        if (!closed) respond(reply, value);
+    }
+
+    private static void respond(JavaScriptReplyProxy reply, Object value) {
+        if (value instanceof byte[] bytes) {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER))
+                reply.postMessage(bytes);
+        } else if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            reply.postMessage(value.toString());
+        }
     }
 
     private String connect(Uri uri) throws IOException, JSONException {

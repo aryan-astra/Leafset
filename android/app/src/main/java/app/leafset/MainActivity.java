@@ -40,10 +40,12 @@ public final class MainActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
-                || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)) {
+        web = new WebView(this);
+        if (!attachBridges()) {
+            web.destroy();
+            web = null;
             TextView message = new TextView(this);
-            message.setText("Update Android System WebView to open Leafset.");
+            message.setText(R.string.update_webview);
             message.setGravity(android.view.Gravity.CENTER);
             setContentView(message);
             return;
@@ -58,7 +60,6 @@ public final class MainActivity extends Activity {
             view.setPadding(area.left, area.top, area.right, area.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
-        web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.background));
         frame.addView(web);
         setContentView(frame);
@@ -90,14 +91,7 @@ public final class MainActivity extends Activity {
         });
         updater = new AndroidUpdater(this);
         exports = new Exports(this, web);
-        folders = new FolderBridge(this, web);
-        WebViewCompat.addWebMessageListener(web, "LeafsetAndroid", Collections.singleton(LocalContent.ORIGIN),
-                (view, message, origin, mainFrame, reply) -> {
-                    if (!mainFrame || !LocalContent.local(origin)) return;
-                    if (message.getType() == androidx.webkit.WebMessageCompat.TYPE_STRING
-                            && "checkUpdates".equals(message.getData())) updater.checkManually();
-                    else exports.receive(message);
-                });
+        folders = new FolderBridge(this);
 
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -105,6 +99,25 @@ public final class MainActivity extends Activity {
         }
         web.loadUrl(LocalContent.ORIGIN + "/");
         updater.checkOnStartup();
+    }
+
+    private boolean attachBridges() {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)) {
+            WebViewCompat.addWebMessageListener(web, "LeafsetAndroid", Collections.singleton(LocalContent.ORIGIN),
+                    (view, message, origin, mainFrame, reply) -> {
+                        if (!mainFrame || !LocalContent.local(origin)) return;
+                        if (message.getType() == androidx.webkit.WebMessageCompat.TYPE_STRING
+                                && "checkUpdates".equals(message.getData())) updater.checkManually();
+                        else exports.receive(message);
+                    });
+            WebViewCompat.addWebMessageListener(web, "LeafsetFolder", Collections.singleton(LocalContent.ORIGIN),
+                    (view, message, origin, mainFrame, reply) -> {
+                        if (mainFrame && LocalContent.local(origin)) folders.receive(message, reply);
+                    });
+            return true;
+        }
+        return false;
     }
 
     private void finishSelection(Uri[] uris) {
@@ -153,9 +166,11 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // Only Android 9–12 use this fallback. Android 13+ uses the platform dispatcher registered above.
+    @SuppressLint("GestureBackNavigation")
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-        if (web == null) super.onBackPressed();
-        else back();
+        if (Build.VERSION.SDK_INT < 33 && web != null) back();
+        else super.onBackPressed();
     }
 
     private void back() {
