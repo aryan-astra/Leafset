@@ -56,7 +56,7 @@ async function archiveDigest(path) {
   return hash.digest('hex')
 }
 
-async function getArchive(path, scratch) {
+export async function getArchive(path, scratch) {
   async function verify(file) {
     if ((await archiveDigest(file)) !== digest) throw Error(`BusyTeX archive digest mismatch: ${file}`)
   }
