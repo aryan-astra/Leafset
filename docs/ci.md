@@ -19,6 +19,7 @@ npm run build -- --outDir .cache/checks
 node scripts/ci-core.mjs .cache/checks/core
 node node_modules/playwright/cli.js install --only-shell chromium
 node scripts/ci-browser.mjs
+node scripts/ci-workspace.mjs
 ```
 
 The build type-checks the app. The first setup downloads the pinned BusyTeX archive (522 MB) and the
@@ -31,6 +32,11 @@ It stubs disconnected account and storage services and rejects unexpected HTTP r
 a synthetic ZIP, checks that Auto starts off, edits during a build and verifies that Leafset rejects
 the stale result. It then builds with the real TeX worker, checks the rendered text and downloaded
 PDF, compares exported source and binary files byte for byte, and reopens the project at 390 px.
+It also simulates a broken cover encoder to make sure the PDF still opens.
+
+The [workspace checks](../scripts/ci-workspace.mjs) use separate Chromium profiles for catalog
+migration and rollback, strict local writes, offline autosave, quota recovery, file renames, mobile
+keyboard navigation and folder sync. Two tabs exercise competing changes to a library selection.
 
 The check needs no provider account or user files. It has read-only repository access, disables
 credential persistence and uploads no test projects or screenshots. DevKit-specific tests skip when

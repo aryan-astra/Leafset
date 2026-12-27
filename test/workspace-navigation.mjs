@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
 const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 page.setDefaultTimeout(15000)
 const errors = []

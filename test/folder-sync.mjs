@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { unpack } from '../src/archive.ts'
 
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
 try {
   const context = await browser.newContext({ viewport: { width: 1366, height: 800 } })
   const url = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)

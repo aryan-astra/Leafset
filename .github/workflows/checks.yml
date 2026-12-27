@@ -47,6 +47,8 @@ jobs:
         run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Check stale builds, PDF, ZIP and narrow-screen persistence
         run: node scripts/ci-browser.mjs
+      - name: Check database upgrades, autosave, editor navigation and sync conflicts
+        run: node scripts/ci-workspace.mjs
       - name: Check citation entry and opt-in Android folder transfers
         run: |
           node test/citations-browser.mjs

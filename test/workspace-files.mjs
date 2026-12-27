@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { pack, unpack } from '../src/archive.ts'
 
 const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
 const page = await browser.newPage({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' })
 page.setDefaultTimeout(30000)
 const errors = []
