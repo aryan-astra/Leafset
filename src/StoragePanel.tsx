@@ -7,7 +7,7 @@ import { demo } from './mode'
 import { hosted } from './hosted'
 import { DeviceLink, useDevice } from './DeviceLink'
 import type { Project } from './project'
-import { storedProject } from './storage'
+import { flushLeafsetProjects, storedProject } from './storage'
 import { SyncPanel } from './SyncPanel'
 import { profile, connectFolder, switchLibrary } from './libraryProfile'
 import { availableProviders, cloudNames, connectCloud, type Provider } from './cloudDrive'
@@ -29,7 +29,9 @@ import {
 import {
   backupIntervals,
   disableBackups,
+  disconnectBackups,
   enableBackups,
+  matchesBackupTarget,
   pauseConnection,
   useBackupStatus,
 } from './backgroundBackup'
@@ -152,6 +154,8 @@ export function StoragePanel({
   const savedFolder = remembered && 'folder' in remembered ? remembered.folder : undefined
   const savedName = remembered && ('folder' in remembered ? remembered.folder.name : remembered.service)
   const label = target ? destinationName(target) : ''
+  const [match, setMatch] = useState<{ id: string; target: Destination }>()
+  const sameDestination = !!match && match.id === plan?.id && match.target === target
   const p = projects.find((item) => item.id === source) || projects[0]
   const picker = (
     window as Window & { showDirectoryPicker?: (o: { mode: 'readwrite' }) => Promise<Folder> }
@@ -180,8 +184,18 @@ export function StoragePanel({
     if (target) void run(() => refresh())
   }, [target])
   useEffect(() => {
-    if (target && plan?.lastSaved && label === savedName) void refresh().catch(() => {})
-  }, [plan?.lastSaved])
+    if (!target || !plan) return
+    let live = true
+    void matchesBackupTarget(plan, target).then((same) => {
+      if (live) setMatch(same ? { id: plan.id, target } : undefined)
+    })
+    return () => {
+      live = false
+    }
+  }, [target, plan, backupStatus.connected])
+  useEffect(() => {
+    if (sameDestination && plan?.lastSaved) void refresh().catch(() => {})
+  }, [plan?.lastSaved, sameDestination])
   useEffect(() => {
     if (plan?.minutes) setIntervalMinutes(plan.minutes)
   }, [plan?.minutes])
@@ -189,6 +203,8 @@ export function StoragePanel({
     if (!target || !p) return
     if ('folder' in target && !(await folderPermission(target.folder, true)))
       throw Error('Folder access was denied.')
+    if (!(await flushLeafsetProjects()))
+      throw Error('Save your latest edits before copying this project.')
     const current = await storedProject(p.id)
     if (!current) throw Error('This project is unavailable.')
     const bytes = await compress(current)
@@ -208,7 +224,7 @@ export function StoragePanel({
   function disconnect() {
     return run(async () => {
       if (!target) return
-      await disableBackups()
+      await disconnectBackups(target)
       await forgetBackupDestination(target)
       setTarget()
       list([])
@@ -220,7 +236,7 @@ export function StoragePanel({
     !('folder' in target) &&
     (connection(target).expires <= Date.now() ||
       needsReconnect(error) ||
-      (plan && !backupStatus.connected && label === savedName && needsReconnect(plan.error || '')))
+      (sameDestination && !backupStatus.connected && needsReconnect(plan?.error || '')))
 
   if (profile) return <SyncPanel />
   const select = (name: Service) => {
@@ -494,11 +510,13 @@ export function StoragePanel({
                 disabled={busy}
                 onClick={() => run(() => enableBackups(target, interval))}
               >
-                {plan && backupStatus.connected && savedName === label
+                {sameDestination && backupStatus.connected
                   ? 'Apply interval'
-                  : plan && savedName === label
+                  : sameDestination
                     ? 'Resume automatic backups'
-                    : 'Enable automatic backups'}
+                    : plan
+                      ? 'Replace backup destination'
+                      : 'Enable automatic backups'}
               </button>
             </div>
           </details>
@@ -513,6 +531,9 @@ export function StoragePanel({
                 ? `Automatic backups are paused. Reconnect ${savedName} and resume.`
                 : `Automatic backups every ${plan.minutes} min to ${savedName}.`}
             {plan.lastSaved && ' Last copy saved ' + new Date(plan.lastSaved).toLocaleString() + '.'}
+            {target &&
+              !sameDestination &&
+              ' The current schedule is for a different destination or connection.'}
           </small>
           {plan.error && (
             <small role="alert">
