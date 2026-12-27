@@ -2,15 +2,49 @@ import { record } from './diagnostics.ts'
 import { demo } from './mode'
 import type { Project } from './project'
 import { scope } from './libraryProfile'
-const openLibrary = (name: string) =>
-  new Promise<IDBDatabase>((resolve, reject) => {
+
+const database = demo ? 'leafset-demo' : 'leafset-v0' + scope
+const connections = new Map<string, Promise<IDBDatabase>>()
+function openLibrary(name: string) {
+  const current = connections.get(name)
+  if (current) return current
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(name, 1)
     request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
-    request.onsuccess = () => resolve(request.result)
+    request.onblocked = () => reject(Error('Close other Leafset tabs and try again.'))
+    request.onsuccess = () => {
+      const db = request.result
+      // A blocked request can still finish after the caller has already retried.
+      if (connections.get(name) !== opening) return db.close()
+      db.onclose = db.onversionchange = () => {
+        if (connections.get(name) === opening) connections.delete(name)
+        db.close()
+      }
+      resolve(db)
+    }
     request.onerror = () => reject(request.error)
   })
-const database = demo ? 'leafset-demo' : 'leafset-v0' + scope
-const db = openLibrary(database)
+  connections.set(name, opening)
+  opening.catch(() => {
+    if (connections.get(name) === opening) connections.delete(name)
+  })
+  return opening
+}
+async function transaction(name: string, mode: 'readonly' | 'readwrite') {
+  // A suspended WebView can lose its connection before the close event arrives.
+  // Reopen once, only before a transaction has started. Never replay a write.
+  const options = mode === 'readwrite' ? { durability: 'strict' as const } : undefined
+  const opening = openLibrary(name)
+  const db = await opening
+  try {
+    return db.transaction('projects', mode, options)
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error
+    if (connections.get(name) === opening) connections.delete(name)
+    db.close()
+    return (await openLibrary(name)).transaction('projects', mode, options)
+  }
+}
 // Notify only other tabs on the same library, and only after a successful commit.
 // No project data is placed on the channel.
 const updates =
@@ -43,54 +77,72 @@ export function watchProjects(refresh: () => void) {
     window.removeEventListener('pageshow', restore)
   }
 }
-let local: Promise<IDBDatabase> | undefined
-export async function library(localOnly = false): Promise<Project[]> {
-  const source = localOnly && scope ? (local ??= openLibrary('leafset-v0')) : db
-  const request = (await source).transaction('projects').objectStore('projects').getAll()
+async function read<T>(name: string, query: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const tx = await transaction(name, 'readonly')
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result.sort((a, b) => b.updated - a.updated))
-    request.onerror = () => reject(request.error)
+    const request = query(tx.objectStore('projects'))
+    tx.oncomplete = () => resolve(request.result)
+    tx.onabort = () => reject(tx.error || Error('Could not read local projects.'))
   })
 }
+export async function library(localOnly = false): Promise<Project[]> {
+  const name = localOnly && scope ? 'leafset-v0' : database
+  const projects = await read(name, (store) => store.getAll())
+  return projects.sort((a, b) => b.updated - a.updated)
+}
 export async function storedProject(id: string): Promise<Project | undefined> {
-  const request = (await db).transaction('projects').objectStore('projects').get(id)
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
+  return read(database, (store) => store.get(id))
 }
 export function persist(p: Project, remove = false) {
   return persistMany([p], remove)
 }
 // A stale project or storage failure must leave every other selected project intact.
 export async function persistMany(projects: Project[], remove = false): Promise<void> {
-  const tx = (await db).transaction('projects', 'readwrite')
+  if (!projects.length) return
+  // Keep the key and expected revision fixed across the asynchronous read and put.
+  const batch = projects.map((p) => ({ ...p }))
+  const ids = new Set<string>()
+  for (const { id, revision } of batch) {
+    if (!id || typeof id !== 'string' || !Number.isSafeInteger(revision) || revision < 0)
+      throw Error('Invalid project ID or revision. No changes saved.')
+    if (ids.has(id)) throw Error('Duplicate project ID. No changes saved.')
+    ids.add(id)
+  }
+  const tx = await transaction(database, 'readwrite')
   const store = tx.objectStore('projects')
   return new Promise((resolve, reject) => {
-    for (const p of projects) {
-      const read = store.get(p.id)
-      read.onsuccess = () => {
-        const revision = read.result?.revision ?? -1
-        if (revision !== p.revision - (remove ? 0 : 1)) {
-          reject(Error('Project changed in another tab. Export this copy as ZIP before reloading.'))
-          tx.abort()
-          return
-        }
-        if (remove) store.delete(p.id)
-        else store.put(p)
-      }
+    let failure: unknown
+    const abort = (error: unknown) => {
+      failure = error
+      tx.abort()
     }
+    tx.onabort = () =>
+      reject(failure || tx.error || Error('Local storage unavailable. Export a ZIP to keep your work.'))
     tx.oncomplete = () => {
       resolve()
       notifyProjectChange()
       if (scope) window.dispatchEvent(new Event('leafset-saved'))
       if (!remove && document.hidden)
-        window.dispatchEvent(
-          new CustomEvent('leafset-hidden-save', { detail: projects.map((p) => p.id) }),
-        )
+        window.dispatchEvent(new CustomEvent('leafset-hidden-save', { detail: [...ids] }))
     }
-    tx.onabort = () =>
-      reject(tx.error || Error('Local storage unavailable. Export a ZIP to keep your work.'))
+    try {
+      for (const p of batch) {
+        const existing = store.get(p.id)
+        existing.onsuccess = () => {
+          try {
+            const revision = existing.result === undefined ? -1 : existing.result.revision
+            if (revision !== p.revision - (remove ? 0 : 1))
+              throw Error('Project changed in another tab. Export this copy as ZIP before reloading.')
+            if (remove) store.delete(p.id)
+            else store.put(p)
+          } catch (error) {
+            abort(error)
+          }
+        }
+      }
+    } catch (error) {
+      abort(error)
+    }
   })
 }
 export function download(name: string, bytes: Uint8Array, type: string) {
