@@ -9,7 +9,6 @@ import { Cable } from 'lucide-react'
 import { useLive } from './LivePanel'
 import { AccountButton, RailHandle } from './Navigation'
 import { Collaboration } from './Collaboration'
-import { Literature } from './Literature'
 import { useThreads } from './Threads'
 import { Divider } from './Divider'
 import { PageOrbit, PreviewArt } from './PreviewArt'
@@ -71,6 +70,7 @@ import { Assistant } from './Assistant'
 import { Brand } from './brand/Brand'
 import type { Account } from './main'
 const Pdf = lazy(() => import('./Pdf'))
+const Literature = lazy(() => import('./Literature').then(({ Literature }) => ({ default: Literature })))
 const isPdf = (path: string) => /\.pdf$/i.test(path)
 function ImageFile({ data, name }: { data: Uint8Array; name: string }) {
   const url = useMemo(
@@ -1070,25 +1070,27 @@ export default function Workspace({
             </div>
           )}
           {dialog === 'Find literature' && (
-            <Literature
-              files={p.files}
-              seed={
-                view.current?.state.sliceDoc(
-                  view.current.state.selection.main.from,
-                  view.current.state.selection.main.to,
-                ) || find
-              }
-              save={(path, bib) => {
-                const files = latest.current.files
-                if (!Object.hasOwn(files, path)) assertProjectPaths([...Object.keys(files), path])
-                else if (typeof files[path] !== 'string')
-                  throw Error('Choose an editable bibliography file.')
-                change(
-                  { files: { ...files, [path]: textOf(files, path).trimEnd() + '\n\n' + bib + '\n' } },
-                  'Before adding reference',
-                )
-              }}
-            />
+            <Suspense fallback={<small role="status">Opening literature search…</small>}>
+              <Literature
+                files={p.files}
+                seed={
+                  view.current?.state.sliceDoc(
+                    view.current.state.selection.main.from,
+                    view.current.state.selection.main.to,
+                  ) || find
+                }
+                save={(path, bib) => {
+                  const files = latest.current.files
+                  if (!Object.hasOwn(files, path)) assertProjectPaths([...Object.keys(files), path])
+                  else if (typeof files[path] !== 'string')
+                    throw Error('Choose an editable bibliography file.')
+                  change(
+                    { files: { ...files, [path]: textOf(files, path).trimEnd() + '\n\n' + bib + '\n' } },
+                    'Before adding reference',
+                  )
+                }}
+              />
+            </Suspense>
           )}
           {dialog === 'References' && (
             <>
