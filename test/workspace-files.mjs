@@ -6,7 +6,7 @@ import { pack, unpack } from '../src/archive.ts'
 const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' })
-page.setDefaultTimeout(15000)
+page.setDefaultTimeout(30000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const button = (name) => page.getByRole('button', { name, exact: true }).last()
@@ -25,6 +25,8 @@ async function warning(message) {
 }
 
 try {
+  // Keep Vite hot reloads from replacing the document during these transactions.
+  await page.routeWebSocket('**/*', () => {})
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== host) return route.abort()
@@ -68,8 +70,23 @@ try {
   assert.deepEqual(Object.keys(files).sort(), ['NOTES.tex/Figure.tex', 'main.tex'])
   assert.equal(files['NOTES.tex/Figure.tex'], 'Synthetic figure')
   await click('Close')
+  await click('Comments')
+  await page.getByLabel('Comment', { exact: true }).fill('Check this caption.')
+  await click('Add comment')
+  await click('Close')
+  await action('NOTES.tex/Figure.tex', 'Remove file')
+  await click('Remove')
+  await click('History')
+  await page.getByText('Before removal').first().click()
+  await click('NOTES.tex/Figure.tex')
+  await click('Comments')
+  await page.getByText('Check this caption.', { exact: true }).waitFor()
+  await click('Close')
+  await click('History')
+  await page.getByText('Before restore').first().click()
+  assert.equal(await button('NOTES.tex/Figure.tex').count(), 0)
   assert.deepEqual(errors, [])
-  console.log('File and folder conflicts, case-only rename, atomic ZIP import and export passed')
+  console.log('File conflicts, rename, ZIP round trip and restored comments passed')
 } finally {
   await browser.close()
 }

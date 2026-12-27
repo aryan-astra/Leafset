@@ -1006,7 +1006,10 @@ export default function Workspace({
           )}
           {dialog === 'History' && (
             <div className="choices">
-              <p>Restore a local snapshot. The current version will also be saved.</p>
+              <p>
+                Restore files, compiler settings and saved comments. The current version will also be
+                saved.
+              </p>
               <button
                 onClick={() => {
                   change({}, 'Saved checkpoint')
@@ -1020,7 +1023,15 @@ export default function Workspace({
                 <button
                   key={i}
                   onClick={() => {
-                    change(snapshot(h), 'Before restore')
+                    // Older snapshots only stored sources. Keep their surviving files' current notes.
+                    const comments =
+                      h.comments ??
+                      Object.fromEntries(
+                        Object.entries(latest.current.comments ?? {}).filter(([path]) =>
+                          Object.hasOwn(h.files, path),
+                        ),
+                      )
+                    change({ ...snapshot(h), comments }, 'Before restore')
                     openTabs([h.main])
                     reference('')
                     open(h.main)
