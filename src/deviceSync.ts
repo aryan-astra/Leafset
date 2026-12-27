@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { cloudDrive, disconnectCloud, type Drive, type RemoteFile } from './cloudDrive'
 import { type Folder, folderPermission } from './backupDestinations'
 import { maxBackup } from './backup'
+import { writeFolderFile } from './folderWrites'
 import { currentProfile, profile, scope, savedFolder, switchLibrary } from './libraryProfile'
 import { choose, themes, type Theme } from './theme'
 import { reconcile, type Cursors } from './reconcile'
@@ -79,20 +80,7 @@ async function folderDrive(account: string, signal: AbortSignal): Promise<Drive>
       }
       return items
     },
-    async put(name, bytes) {
-      signal.throwIfAborted()
-      const file = await root.getFileHandle(name, { create: true })
-      const stream = await file.createWritable()
-      try {
-        signal.throwIfAborted()
-        await stream.write(Uint8Array.from(bytes))
-        signal.throwIfAborted()
-        await stream.close()
-      } catch (e) {
-        await stream.abort().catch(() => {})
-        throw e
-      }
-    },
+    put: (name, bytes) => writeFolderFile(root, name, bytes, signal),
     async read({ name }) {
       const file = await (await root.getFileHandle(name)).getFile()
       if (file.size > (name.endsWith('.json') ? 65536 : maxBackup))

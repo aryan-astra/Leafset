@@ -1,4 +1,5 @@
 import { maxBackup } from './backup'
+import { writeFolderFile } from './folderWrites'
 import { api } from './changes'
 import type { Link } from './routing'
 
@@ -61,32 +62,7 @@ export async function saveBackup(
 ) {
   signal?.throwIfAborted()
   if (bytes.length > maxBackup) throw Error('Choose a ZIP under 48 MB.')
-  if ('folder' in target) {
-    const handle = await target.folder.getFileHandle(name, { create: true })
-    const existing = await handle.getFile()
-    signal?.throwIfAborted()
-    // A previous write may have closed successfully before its acknowledgment.
-    // Empty placeholders can be retried, but never replace a different archive.
-    if (existing.size) {
-      if (existing.size === bytes.length) {
-        const saved = new Uint8Array(await existing.arrayBuffer())
-        signal?.throwIfAborted()
-        if (saved.every((byte, i) => byte === bytes[i])) return
-      }
-      throw Error('A different file already has this backup name. Move it aside and retry.')
-    }
-    const stream = await handle.createWritable()
-    try {
-      signal?.throwIfAborted()
-      await stream.write(Uint8Array.from(bytes))
-      signal?.throwIfAborted()
-      await stream.close()
-    } catch (e) {
-      await stream.abort().catch(() => {})
-      throw e
-    }
-    return
-  }
+  if ('folder' in target) return writeFolderFile(target.folder, name, bytes, signal)
   const body = { credential: connection(target).credential, bytes: encode(bytes), name, confirm: true }
   await api('drive' in target ? 'drive-save' : 'cloud-save', body, signal)
 }
