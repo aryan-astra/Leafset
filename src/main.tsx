@@ -281,7 +281,7 @@ function App() {
       show('')
     })
     // Other tabs may have changed the library while this tab was on the welcome screen.
-    if (!demo) void reload().catch(() => fail('Could not load projects from this browser.'))
+    if (!demo) void reload().catch(() => fail('Could not load the project library.'))
   }
   function home() {
     if (!demo) sessionStorage.removeItem('inside')
@@ -423,9 +423,19 @@ function App() {
           <WelcomeLinks />
           <div className="welcomeContent">
             <h1>Your paper, in focus.</h1>
-            <p>A LaTeX workspace for papers and resumes.</p>
+            <p>
+              {appPlatform
+                ? 'Write and build PDFs on this device, even offline.'
+                : 'A LaTeX workspace for papers and resumes.'}
+            </p>
+            {appPlatform && (
+              <button className="pill primary" onClick={() => enter('Local')}>
+                Continue locally <ArrowRight />
+                {badge('Local')}
+              </button>
+            )}
             <button
-              className="pill primary"
+              className={appPlatform ? 'pill nativeProvider' : 'pill primary'}
               aria-description={last === 'ChatGPT' ? 'Last used' : undefined}
               onClick={
                 connected && session.sharing ? () => chooseProvider('Connected') : account.connect
@@ -468,16 +478,30 @@ function App() {
                 </small>
               )}
             </div>
-            <button
-              className="guest"
-              aria-description={last === 'Local' ? 'Last used' : undefined}
-              onClick={() => enter('Local')}
-            >
-              Continue locally <ArrowRight />
-              {badge('Local')}
-            </button>
+            {!appPlatform && (
+              <button
+                className="guest"
+                aria-description={last === 'Local' ? 'Last used' : undefined}
+                onClick={() => enter('Local')}
+              >
+                Continue locally <ArrowRight />
+                {badge('Local')}
+              </button>
+            )}
           </div>
           <footer className="row">
+            {!appPlatform && (
+              <>
+                <a
+                  href={import.meta.env.VITE_LEAFSET_REPOSITORY + '/releases/latest'}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Download apps
+                </a>
+                <span>·</span>
+              </>
+            )}
             <a href="/privacy">Privacy</a>
             <span>·</span>
             <a href="/terms">Terms</a>
@@ -722,17 +746,30 @@ function App() {
                 </button>
               )}
               {hosted && !android && <DiagnosticsLink open={() => show('Diagnostics')} />}
-              <button
-                className="setting"
-                onClick={() => {
-                  capture(undefined)
-                  show('Feedback')
-                }}
-              >
-                <MessageSquarePlus />
-                <span className="fill">Feedback</span>
-                <ChevronRight />
-              </button>
+              {android ? (
+                <a
+                  className="setting"
+                  href={import.meta.env.VITE_LEAFSET_REPOSITORY + '/issues'}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageSquarePlus />
+                  <span className="fill">Report an issue on GitHub</span>
+                  <ArrowUpRight />
+                </a>
+              ) : (
+                <button
+                  className="setting"
+                  onClick={() => {
+                    capture(undefined)
+                    show('Feedback')
+                  }}
+                >
+                  <MessageSquarePlus />
+                  <span className="fill">Feedback</span>
+                  <ChevronRight />
+                </button>
+              )}
             </div>
           )}
           {(hosted || appPlatform) && (dialog === 'Connect ChatGPT' || dialog === 'Connect Claude') && (

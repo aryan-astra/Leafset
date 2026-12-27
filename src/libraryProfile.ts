@@ -1,4 +1,5 @@
 import { demo } from './mode'
+import { appPlatform } from './hosted'
 import { cloudNames, type CloudProfile } from './cloudDrive'
 
 export type LibraryProfile = CloudProfile | { provider: 'folder'; account: string }
@@ -22,7 +23,9 @@ export const libraryName = profile
   ? profile.provider === 'folder'
     ? 'Synced folder'
     : cloudNames[profile.provider]
-  : 'This browser'
+  : appPlatform
+    ? 'This device'
+    : 'This browser'
 export const scope = profile ? ':' + profile.provider + ':' + profile.account : ''
 export function switchLibrary(next?: LibraryProfile) {
   if (demo) return

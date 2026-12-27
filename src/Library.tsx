@@ -1,7 +1,7 @@
 import { DiagnosticsNotice } from './DiagnosticsSettings'
 import { SyncIndicator } from './SyncPanel'
 import { scope } from './libraryProfile'
-import { hosted } from './hosted'
+import { android, appPlatform, hosted } from './hosted'
 import { record } from './diagnostics'
 import { Hanami } from './Hanami'
 import { lazy, Suspense } from 'react'
@@ -704,7 +704,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             </div>
           </div>
         )}
-        {hosted && <DiagnosticsNotice />}
+        {hosted && !android && <DiagnosticsNotice />}
       </main>
       {(dialog || error) && (
         <Modal title={dialog || 'Project'} close={() => start('')}>
@@ -798,7 +798,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                     {targets.length === 1
                       ? 'this project and its history'
                       : 'these ' + targets.length + ' projects and their histories'}{' '}
-                    from this browser?{' '}
+                    from this {appPlatform ? 'device' : 'browser'}?{' '}
                     {scope
                       ? 'Synced copies on other devices and in storage will remain.'
                       : 'This cannot be undone.'}

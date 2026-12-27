@@ -356,6 +356,14 @@ header {
     font-size: 10px;
   }
 }
+.welcome .pill.nativeProvider {
+  margin-top: 16px;
+  background: #ededeb;
+  color: #171716;
+}
+.welcome .pill.nativeProvider:hover:not(:disabled) {
+  background: #fff;
+}
 .welcome .pill.claude {
   opacity: 1;
   background: #d78d6d;

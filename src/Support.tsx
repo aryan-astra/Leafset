@@ -117,12 +117,19 @@ export function Policies({ privacy }: { privacy: boolean }) {
       </nav>
       <article>
         <h1>{title}</h1>
-        <small>Updated 26 December 2026</small>
+        <small>Updated 28 December 2026</small>
         {privacy ? (
           <>
             <p>
-              Leafset saves projects and preferences in this browser. It compiles your documents on this
-              device. Clearing browser data can erase your work. Keep an independent backup.
+              Leafset saves projects and preferences on this device. It compiles documents locally.
+              Clearing browser or app data can erase your work. Keep an independent backup.
+            </p>
+            <h2>Installed apps</h2>
+            <p>
+              The desktop and Android apps include their own editor and TeX compiler. They check GitHub
+              Releases for updates at startup and when you request a check. GitHub receives normal
+              connection details, including your IP address. Update checks send no project data. You
+              choose when to download updates. The apps do not send usage reports.
             </p>
             <h2>Hosting and optional diagnostics</h2>
             <p>
