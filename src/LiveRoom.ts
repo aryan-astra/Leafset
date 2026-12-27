@@ -223,12 +223,13 @@ export class LiveRoom {
   async pair(code?: string) {
     if (this.pending) throw Error('Finish or cancel your previous invitation.')
     const link = this.create(!code)
+    this.pending = link
     try {
       const result = await link.pair(code ? invitationId(code).offer : undefined)
-      if (!code) this.pending = link
       return code ? result : prefix + this.data.id + '/' + result
     } catch (e) {
       record('collaboration', e)
+      if (this.pending === link) this.pending = undefined
       link.close()
       this.peers.delete(link)
       throw e
@@ -247,6 +248,7 @@ export class LiveRoom {
     }
   }
   connected(peer: Link, vector: Uint8Array) {
+    if (this.pending === peer) this.pending = undefined
     if (peer.id === this.me || this.online.some((p) => p !== peer && p.id === peer.id))
       return peer.drop()
     record('joined')
@@ -319,7 +321,7 @@ export class LiveRoom {
     if (this.data.pending && !missing) this.resync()
     if (next) {
       const applied = missing ? this.data.diff(missing) : bytes
-      for (const other of this.online) if (other !== peer) other.update(applied)
+      for (const other of this.online) if (other !== peer || missing) other.update(applied)
     }
     this.data.lastSync = Date.now()
     const ok = await this.save(next)

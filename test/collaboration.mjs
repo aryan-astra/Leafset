@@ -150,19 +150,37 @@ try {
     const downstream = new LiveRoom(sender.data.id, sender.data.state)
     let requests = 0
     receiver.save = async () => true
-    receiver.peers.add({
+    const helper = {
       id: 'other',
       ready: true,
       control: () => requests++,
       update: (bytes) => downstream.data.merge(bytes),
-    })
-    edit('one two')
+    }
+    receiver.peers.add(helper)
+    const first = edit('one two')
+    downstream.data.merge(first)
     await receiver.receive({}, edit('one two three'))
     const waiting = receiver.waiting
-    await receiver.receive({}, sender.data.diff(receiver.data.vector()))
+    // The editor that supplied the missing prefix also needs the delayed suffix.
+    await receiver.receive(helper, first)
     return [requests, waiting, receiver.waiting, downstream.data.read().files['main.tex']]
   })
   assert.deepEqual(repaired, [1, true, false, 'one two three'])
+  const cancelled = await a.evaluate(async () => {
+    const { LiveRoom } = await import('/src/LiveRoom.ts')
+    const host = new LiveRoom(crypto.randomUUID())
+    host.put({ name: 'Cancel', main: 'main.tex', engine: 'pdfLaTeX', files: { 'main.tex': 'one' } })
+    const guest = new LiveRoom(host.data.id, host.data.state)
+    try {
+      await guest.pair(await host.pair())
+      guest.cancel()
+      return guest.peers.size
+    } finally {
+      guest.close()
+      host.close()
+    }
+  })
+  assert.equal(cancelled, 0)
   await pair(a, z, false, true)
   await a.evaluate(() => window.dispatchEvent(new Event('online')))
   const proposeName = async () => {
