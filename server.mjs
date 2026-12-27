@@ -16,10 +16,12 @@ import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
+const embedded = Boolean(process.versions.electron && process.type === 'browser')
+let desktop
 const port = Number(process.env.LEAFSET_PORT || 4173)
 const host = '127.0.0.1:' + port
 const sdk = join(root, '.cache/siwc/packages/local/dist/index.js')
-const available = process.platform === 'win32' && existsSync(sdk)
+const available = !embedded && process.platform === 'win32' && existsSync(sdk)
 const session = randomUUID()
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -32,6 +34,8 @@ const mime = {
   '.wasm': 'application/wasm',
   '.txt': 'text/plain',
   '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
   '.png': 'image/png',
 }
 const system = join(
@@ -67,7 +71,7 @@ const storage = {
   encrypt: (text) => dpapi('Protect', text),
   decrypt: async (bytes) => (await dpapi('Unprotect', bytes)).toString('utf8'),
 }
-if (process.argv.includes('--check-store')) {
+if (!embedded && process.argv.includes('--check-store')) {
   const sample = randomUUID()
   if ((await storage.decrypt(await storage.encrypt(sample))) !== sample)
     throw Error('DPAPI check failed')
@@ -191,11 +195,6 @@ export const server = createServer(async (req, res) => {
   }
   const inbound = 'http://' + req.headers.host
   if (
-    req.headers.host === host &&
-    (url.startsWith('/api/storage/') || url.startsWith('/api/auth/claude/'))
-  )
-    return storageHttp(req, res)
-  if (
     req.method === 'GET' &&
     ((req.headers.host === host && url === '/' && /[?&]state=/.test(req.url)) ||
       (req.headers.host === 'localhost:' + port && /^\/authorize\/[a-f0-9-]+$/.test(url)))
@@ -216,6 +215,16 @@ export const server = createServer(async (req, res) => {
       (url === '/connected' ? 'Authorized.' : 'Authorization incomplete.') +
         ' Return to Leafset to continue. You can close this tab.',
     )
+  }
+  // Only the embedded session may load the desktop workspace. OAuth redirects
+  // above and the independently authorized local MCP endpoint work externally.
+  if (desktop && url !== '/mcp' && req.headers['x-leafset-desktop'] !== desktop.token) return deny()
+  if (
+    req.headers.host === host &&
+    (url.startsWith('/api/storage/') || url.startsWith('/api/auth/claude/'))
+  ) {
+    delete req.headers['x-leafset-desktop']
+    return storageHttp(req, res, desktop?.configDir)
   }
   const navigation =
     req.method === 'GET' &&
@@ -279,11 +288,24 @@ export const server = createServer(async (req, res) => {
     file = 'dist/index.html'
   } else if (/^\/assets\/[\w.-]+$/.test(url)) file = 'dist' + url
   else if (brandFiles.includes(url.slice(1))) file = 'dist' + url
+  else if (desktop && url === '/THIRD-PARTY-NOTICES.txt') file = 'dist' + url
   else if (/^\/core\/busytex\/[\w.-]+$/.test(url)) {
     file = 'public' + url
-    res.setHeader('Cache-Control', 'private, max-age=86400')
+    if (!desktop) res.setHeader('Cache-Control', 'private, max-age=86400')
   } else if (url === '/chatgpt.svg') file = '.cache/siwc/assets/brand/chatgpt-button-black-21.svg'
-  const path = file && join(root, file)
+  if (desktop?.web && file?.startsWith('dist/')) {
+    const content = desktop.web.get(file.slice(5))
+    if (!content) {
+      res.statusCode = 404
+      return res.end()
+    }
+    res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream')
+    res.setHeader('Content-Length', content.length)
+    return res.end(content)
+  }
+  const path =
+    file &&
+    (desktop && file.startsWith('public/') ? join(desktop.resources, file.slice(7)) : join(root, file))
   if (!path || !existsSync(path) || !statSync(path).isFile()) {
     res.statusCode = 404
     return res.end()
@@ -293,4 +315,18 @@ export const server = createServer(async (req, res) => {
   createReadStream(path)
     .on('error', () => res.destroy())
     .pipe(res)
-}).listen(port, '127.0.0.1', () => console.log('Leafset on http://' + host))
+})
+
+export function startDesktop(options) {
+  if (!embedded || !options.token || !options.resources || desktop)
+    throw Error('Invalid desktop server configuration.')
+  desktop = options
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject)
+      resolve('http://' + host)
+    })
+  })
+}
+if (!embedded) server.listen(port, '127.0.0.1', () => console.log('Leafset on http://' + host))
