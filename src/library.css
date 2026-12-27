@@ -535,6 +535,11 @@ dialog .specimen {
 .list .shortMeta {
   display: none;
 }
+.openProject .matchPath {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .more {
   color: var(--muted);
   padding: 7px;

@@ -212,14 +212,18 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     notifyProjectChange()
   }
   const first = !projects.length
-  const showcase = section === 'Templates' || (first && section === 'Projects' && !query)
+  const term = query.trim().normalize().toLowerCase()
+  const showcase = section === 'Templates' || (first && section === 'Projects' && !term)
+  const matches = (value: string) => value.normalize().toLowerCase().includes(term)
+  const fileMatches = new Map<string, string>()
   const shown = projects
-    .filter((p) => section !== 'Starred' || stars.has(p.id))
-    .filter((p) =>
-      [p.name, ...Object.keys(p.files)].some((n) =>
-        n.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    )
+    .filter((p) => {
+      if (section === 'Starred' && !stars.has(p.id)) return false
+      if (!term || matches(p.name)) return true
+      const path = Object.keys(p.files).find(matches)
+      if (path) fileMatches.set(p.id, path)
+      return !!path
+    })
     .sort((a, b) =>
       sort === 'Name'
         ? a.name.localeCompare(b.name)
@@ -569,6 +573,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
             <div key={String(grid)} className={grid ? 'gallery' : 'list'}>
               {shown.map((p) => {
                 const cover = localStorage.getItem('cover:' + p.id + scope)
+                const match = fileMatches.get(p.id)
                 const date = (n: number) =>
                   new Date(n).toLocaleDateString(undefined, {
                     day: 'numeric',
@@ -592,11 +597,17 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                       </div>
                       <div className="meta">
                         <strong>{p.name}</strong>
-                        <small className="shortMeta">
-                          {Object.keys(p.files).length}{' '}
-                          {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
-                          {p.shared ? ' · Shared' : ''}
-                        </small>
+                        {match ? (
+                          <small className="matchPath" title={match}>
+                            {match}
+                          </small>
+                        ) : (
+                          <small className="shortMeta">
+                            {Object.keys(p.files).length}{' '}
+                            {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
+                            {p.shared ? ' · Shared' : ''}
+                          </small>
+                        )}
                       </div>
                       {!grid && (
                         <>
@@ -659,15 +670,15 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               })}
               {!shown.length && (
                 <div className="noMatch">
-                  <p>{query ? 'No matching projects' : 'Star a project to keep it here.'}</p>
+                  <p>{term ? 'No matching projects' : 'Star a project to keep it here.'}</p>
                   <button
                     className="outline"
                     onClick={() => {
-                      if (query) filter('')
+                      if (term) filter('')
                       else navigate('Projects')
                     }}
                   >
-                    {query ? 'Clear search' : 'All projects'}
+                    {term ? 'Clear search' : 'All projects'}
                   </button>
                 </div>
               )}

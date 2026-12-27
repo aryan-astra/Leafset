@@ -80,7 +80,15 @@ try {
     assert.ok(await page.getByRole('button', { name: 'Gallery' }).isVisible())
     await search.press('Tab')
     assert.ok(await page.getByLabel('Sort projects').evaluate((el) => el === document.activeElement))
+    await search.fill('  MAIN.TeX ')
+    const paths = page.locator('.openProject .matchPath:visible')
+    for (const layout of ['List', 'Gallery']) {
+      await click(layout)
+      await expectNames(page, 'Draft', 'Draft copy')
+      assert.deepEqual(await paths.allTextContents(), ['main.tex', 'main.tex'])
+    }
     await search.fill('')
+    assert.equal(await paths.count(), 0)
     await click('Star Draft')
     await click('Starred')
     await expectNames(page, 'Draft')
