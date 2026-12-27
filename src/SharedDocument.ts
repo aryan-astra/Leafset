@@ -16,11 +16,14 @@ function replace(text: Y.Text, value: string) {
   let from = 0,
     end = 0
   while (from < old.length && old[from] === value[from]) from++
+  // Keep UTF-16 pairs intact when two code points share just one surrogate.
+  if (from && /[\uDC00-\uDFFF]/.test(old.charAt(from))) from--
   while (
     end < Math.min(old.length, value.length) - from &&
     old[old.length - end - 1] === value[value.length - end - 1]
   )
     end++
+  if (end && /[\uDC00-\uDFFF]/.test(old.charAt(old.length - end))) end--
   if (old.length - end > from) text.delete(from, old.length - end - from)
   if (value.length - end > from) text.insert(from, value.slice(from, value.length - end))
 }
@@ -43,6 +46,7 @@ export class SharedDocument {
   private notes = this.doc.getMap<Note & { file: string }>('notes')
   private paths: Record<string, string> = {}
   private updates: Uint8Array[] = []
+  private patch?: Uint8Array
   private previous?: SharedFields
   lastSync?: number
   readonly id: string
@@ -56,6 +60,8 @@ export class SharedDocument {
       this.read()
     }
     this.doc.on('update', (bytes: Uint8Array) => {
+      // Only the local persistence log needs the compacted snapshot.
+      this.patch = bytes
       this.updates =
         this.updates.length >= 96 ? [Y.encodeStateAsUpdate(this.doc)] : [...this.updates, bytes]
     })
@@ -149,7 +155,7 @@ export class SharedDocument {
       if (transaction.changed.size && this.meta.get('author') !== author) this.meta.set('author', author)
     }, 'local')
     this.previous = value
-    return before === this.updates ? undefined : this.updates.at(-1)
+    return before === this.updates ? undefined : this.patch
   }
   read(): SharedFields {
     valid(this.entries.size > 0 && this.entries.size <= 500 && this.notes.size <= 2000)

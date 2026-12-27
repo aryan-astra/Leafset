@@ -69,3 +69,23 @@ test('Invalid shared paths are rejected before the workspace sees them', () => {
   const patch = a.put({ ...p, files: { ...p.files, '../unsafe.tex': 'x' } }, 'Peer')
   assert.throws(() => b.merge(patch))
 })
+test('Replacing emoji with a common surrogate preserves the exact text across a restart', () => {
+  const [a, b] = pair()
+  for (const text of ['a😀z', 'a😃z', 'a🈃z']) {
+    const update = a.put({ ...p, files: { ...p.files, 'main.tex': text } }, 'Editor')
+    assert.equal(b.merge(update).files['main.tex'], text)
+    assert.equal(new SharedDocument(a.id, a.state).read().files['main.tex'], text)
+  }
+})
+test('Compacting the local log never retransmits a full attachment for a keystroke', () => {
+  const a = new SharedDocument(crypto.randomUUID())
+  const files = { ...p.files, 'large.png': new Uint8Array(64000) }
+  a.put({ ...p, files }, 'Editor')
+  for (let n = 0; n < 100; n++) {
+    const update = a.put({ ...p, files: { ...files, 'main.tex': 'page ' + n } }, 'Editor')
+    assert.ok(update.length < 1024, 'large patch on edit ' + n)
+  }
+  const restored = new SharedDocument(a.id, a.state).read()
+  assert.equal(restored.files['main.tex'], 'page 99')
+  assert.deepEqual(restored.files['large.png'], files['large.png'])
+})
