@@ -126,6 +126,16 @@ try {
     conflict: false,
   })
   assert.deepEqual(errors, [])
+  const download = await page.evaluate(async () => {
+    const { download } = await import('/src/storage.ts')
+    let message
+    window.LeafsetAndroid = { postMessage: (data) => (message = JSON.parse(data)) }
+    download('Safe/path?.zip', Uint8Array.of(0, 1, 255), 'application/zip')
+    const { url, name, type } = message
+    const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
+    return { name, type, bytes: [...bytes] }
+  })
+  assert.deepEqual(download, { name: 'Safe-path-.zip', type: 'application/zip', bytes: [0, 1, 255] })
   console.log('Atomic batches, revision races, strict durability, closed connection and reload passed')
 } finally {
   await browser.close()

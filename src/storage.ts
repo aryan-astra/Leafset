@@ -5,6 +5,7 @@ import { scope } from './libraryProfile'
 
 declare global {
   interface Window {
+    LeafsetAndroid?: { postMessage: (message: string) => void }
     flushLeafsetProjects: () => Promise<boolean>
   }
 }
@@ -195,7 +196,9 @@ export function download(name: string, bytes: Uint8Array, type: string) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([Uint8Array.from(bytes)], { type }))
   link.download = name.replace(/[\\/:*?"<>|]/g, '-')
-  link.click()
+  if (window.LeafsetAndroid)
+    window.LeafsetAndroid.postMessage(JSON.stringify({ url: link.href, name: link.download, type }))
+  else link.click()
   record('download')
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
