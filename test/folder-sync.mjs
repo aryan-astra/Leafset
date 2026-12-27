@@ -10,6 +10,7 @@ try {
   const errors = []
   context.on('page', (tab) => tab.on('pageerror', (e) => errors.push(e.message)))
   page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('**/api/repository', (route) => route.fulfill({ status: 404 }))
   await page.goto(url)
   await page.evaluate(async () => {
     const { connectFolder } = await import('/src/libraryProfile.ts')
@@ -76,6 +77,15 @@ try {
   const archives = await contents()
   assert.equal(archives.length, 2)
   assert.ok(archives.some((zip) => unpack(Uint8Array.from(zip))['main.tex'] === 'Resumed'))
+  await page.evaluate(() => {
+    localStorage.removeItem('leafset.library')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'leafset.library' }))
+  })
+  await page.getByRole('button', { name: 'Reload library', exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: /^Reconnect|^Disconnect|^Sync now/ }).count(), 0)
+  assert.ok(await page.locator('dialog[open]').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+  await page.getByRole('button', { name: 'Reload library', exact: true }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
     'Folder ZIP recovery after interrupted write, network return and rapid pause/resume passed',

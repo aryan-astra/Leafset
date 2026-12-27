@@ -26,15 +26,17 @@ import { folderPermission, type Folder } from './backupDestinations'
 export function SyncIndicator({ open }: { open: () => void }) {
   const state = useSyncStatus()
   if (!profile) return null
-  const message = state.paused
-    ? 'Paused'
-    : state.error
-      ? 'Check sync'
-      : state.pending
-        ? 'Changes waiting'
-        : state.running
-          ? 'Syncing…'
-          : libraryName
+  const message = state.stale
+    ? 'Reload library'
+    : state.paused
+      ? 'Paused'
+      : state.error
+        ? 'Check sync'
+        : state.pending
+          ? 'Changes waiting'
+          : state.running
+            ? 'Syncing…'
+            : libraryName
   const Icon =
     state.error || state.paused
       ? CloudOff
@@ -82,6 +84,15 @@ export function SyncPanel() {
     }
   }
   if (!profile) return null
+  if (state.stale)
+    return (
+      <div className="connectStack">
+        <small role="alert">{state.error}</small>
+        <button className="primary" onClick={() => location.reload()}>
+          <RefreshCw /> Reload library
+        </button>
+      </div>
+    )
   const connection = profile
   async function reconnect() {
     if (connection.provider === 'folder') {
