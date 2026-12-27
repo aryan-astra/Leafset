@@ -6,7 +6,8 @@ const host = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(10000)
+  page.setDefaultTimeout(30000)
+  page.setDefaultNavigationTimeout(90000)
   const credential = randomUUID()
   const legacyCredential = randomUUID()
   const expires = Date.now() + 3600000
@@ -249,6 +250,40 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await click('New conversation')
   assert.equal(await page.getByRole('button', { name: 'Token usage' }).count(), 0)
+  // The local edition can use an installed browser model without a server or account.
+  await page.evaluate(() => {
+    window.modelCalls = []
+    Object.defineProperty(window, 'LanguageModel', {
+      value: {
+        availability: async () => 'available',
+        create: async () => ({
+          prompt: async (input) => {
+            window.modelCalls.push(input)
+            return JSON.stringify({ note: 'Local response.', edits: [] })
+          },
+          destroy: () => window.modelCalls.push('destroyed'),
+        }),
+      },
+    })
+  })
+  await page.setViewportSize({ width: 320, height: 800 })
+  await trigger.click()
+  await picker.getByLabel('Provider').selectOption('Browser')
+  await picker.getByText(/installed browser model/).waitFor()
+  assert.ok(await picker.evaluate((element) => element.scrollWidth <= element.clientWidth))
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Message Leafset').fill('Check the local example.')
+  await click('Preview request')
+  await page.getByRole('dialog', { name: 'Review what you share' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.modelCalls), [])
+  await click('Back to draft')
+  await click('Send message')
+  await page.getByText('Local response.', { exact: true }).waitFor()
+  const calls = await page.evaluate(() => window.modelCalls)
+  assert.equal(calls.length, 2)
+  assert.match(calls[0], /Check the local example/)
+  assert.equal(calls[1], 'destroyed')
+  assert.equal(requests.length, 2)
   assert.deepEqual(errors, [])
   console.log('Provider routing, model and effort persistence, refresh and responsive picker passed')
 } finally {

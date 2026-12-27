@@ -471,7 +471,7 @@ export function Assistant({
   async function sendRequest(type: 'ask' | 'edit', j: Request, request: string, signal: AbortSignal) {
     try {
       const result =
-        j.route === 'Browser'
+        j.route === 'Browser' && !demo
           ? await onDevice(j, signal)
           : await api(
               type,

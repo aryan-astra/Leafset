@@ -110,9 +110,10 @@ export function ModelPicker({
   const available: { route: Route; name: string }[] = account.links
     .filter((l) => l.model && connectionLabel(l) === 'Connected')
     .map((l) => ({ route: `Key:${l.provider}`, name: l.provider }))
-  if (account.session.sharing) available.unshift({ route: 'Connected', name: 'ChatGPT · your plan' })
+  if (account.session.sharing || !hosted)
+    available.unshift({ route: 'Connected', name: 'ChatGPT · your plan' })
+  available.push({ route: 'Browser', name: 'On this device' })
   if (hosted) {
-    available.push({ route: 'Browser', name: 'On this device' })
     for (const app of Object.keys(apps) as App[])
       available.push({ route: app, name: app + ' · copy prompt' })
   }
@@ -183,6 +184,9 @@ export function ModelPicker({
                 ))}
               </select>
             </label>
+            {route === 'Browser' && (
+              <small>Uses an installed browser model. No downloads or cloud fallback.</small>
+            )}
             {chatgpt && account.session.sharing && (
               <>
                 <label>
