@@ -50,7 +50,7 @@ import {
 } from 'lucide-react'
 import { undo, redo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
-import { Source, selectLine, lineAt, type Jump } from './Source'
+import { Source, selectLine, lineAt, useSourceHistory, type Jump } from './Source'
 import { safePath, isTex, indexFiles, snapshot, textOf, type Project, type Engine } from './project'
 import { diagnostic, type Position } from './compile'
 import { readImport } from './archive'
@@ -118,7 +118,7 @@ export default function Workspace({
   const view = useRef<EditorView>(null)
   const reviewMount = useRef<HTMLDivElement>(null)
   const upload = useRef<HTMLInputElement>(null)
-  const cache = useRef<Record<string, { line: number; scroll: number }>>({})
+  const cache = useSourceHistory(tabs, p.files)
   const idx = useMemo(() => indexFiles(p.files, p.main), [p.files, p.main])
   const problem = engine.problem
   const issue = diagnostic(problem)
@@ -233,6 +233,7 @@ export default function Workspace({
     const resize = () => {
       toggle(desktop.matches)
       expand(false)
+      if (phone.matches) chat.expand(false)
     }
     desktop.addEventListener('change', resize)
     phone.addEventListener('change', resize)
@@ -253,15 +254,15 @@ export default function Workspace({
   }, [p.files])
   function open(file: string, line?: number) {
     chat.expand(false)
-    if (view.current)
-      cache.current[active] = { line: lineAt(view.current), scroll: view.current.scrollDOM.scrollTop }
     if (isPdf(file)) {
       reference(file)
       switchPanel('PDF')
     } else {
       setActive(file)
-      count(0)
-      if (file !== active) engine.preview(undefined)
+      if (file !== active) {
+        count(0)
+        engine.preview(undefined)
+      }
       openTabs((t) => (t.includes(file) ? t : [...t, file]))
       if (line) focus({ file, line })
       switchPanel('Source')
@@ -273,11 +274,6 @@ export default function Workspace({
     document
       .querySelector('.openTabs .selected')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    const old = cache.current[active]
-    if (old && view.current) {
-      selectLine(view.current, old.line)
-      view.current.scrollDOM.scrollTop = old.scroll
-    }
   }, [active])
   useEffect(() => {
     if (jump && view.current && jump.file === active) {
@@ -287,7 +283,7 @@ export default function Workspace({
   }, [jump, active])
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (document.querySelector('dialog[open]')) return
+      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         expand(false)
@@ -499,6 +495,7 @@ export default function Workspace({
             aria-pressed={panel === v}
             className={panel === v ? 'active' : ''}
             onClick={() => {
+              chat.expand(false)
               switchPanel(v)
               toggle(false)
               expand(false)
@@ -666,17 +663,17 @@ export default function Workspace({
                 ))}
             </div>
             <button
-              className="wide"
               aria-label="Undo"
               title="Undo"
+              disabled={!title || chat.wide}
               onClick={() => view.current && undo(view.current)}
             >
               <Undo2 />
             </button>
             <button
-              className="wide"
               aria-label="Redo"
               title="Redo"
+              disabled={!title || chat.wide}
               onClick={() => view.current && redo(view.current)}
             >
               <Redo2 />
@@ -706,6 +703,8 @@ export default function Workspace({
           {title ? (
             <Source
               key={active}
+              file={active}
+              history={cache}
               view={view}
               remote={peerFiles.current === p.files}
               text={textOf(p.files, active)}
