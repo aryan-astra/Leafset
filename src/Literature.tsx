@@ -4,8 +4,8 @@ import { api } from './changes'
 import { demo } from './mode'
 import { hosted } from './hosted'
 import { indexFiles, type Files } from './project'
+import { catalogArticles, entry, type Article } from './citations'
 
-type Article = { title: string; authors: string[]; year: string; id: string; arxiv?: boolean }
 function arxiv(text: string) {
   if (/<!DOCTYPE/i.test(text)) throw Error('Invalid arXiv response.')
   const doc = new DOMParser().parseFromString(text, 'application/xml')
@@ -15,9 +15,16 @@ function arxiv(text: string) {
     .slice(0, 6)
     .map((entry) => ({
       title: entry.querySelector('title')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      authors: Array.from(entry.querySelectorAll('author name'), (n) => n.textContent || ''),
-      year: entry.querySelector('published')?.textContent?.slice(0, 4) || '',
-      id: entry.querySelector('id')?.textContent?.split('/abs/')[1] || '',
+      authors: Array.from(
+        entry.querySelectorAll('author'),
+        (author) => author.querySelector('name')?.textContent?.trim() || '',
+      ),
+      year: entry.querySelector('published')?.textContent?.trim().slice(0, 4) || '',
+      id:
+        entry
+          .querySelector('id')
+          ?.textContent?.trim()
+          .match(/^https?:\/\/arxiv\.org\/abs\/(.+)$/i)?.[1] || '',
       arxiv: true,
     }))
 }
@@ -36,31 +43,6 @@ const example: Article = {
   id: '1706.03762',
   year: '2017',
   arxiv: true,
-}
-const clean = (s: string) =>
-  s
-    .replace(/[\\{}~^]/g, ' ')
-    .replace(/[$#%&_]/g, (c) => '\\' + c)
-    .replace(/\s+/g, ' ')
-    .trim()
-function entry(p: Article, key: string) {
-  const fields = {
-    title: '{' + clean(p.title) + '}',
-    author: p.authors.map(clean).join(' and '),
-    year: p.year,
-    ...(p.arxiv
-      ? { archivePrefix: 'arXiv', eprint: p.id, howpublished: 'arXiv:' + p.id }
-      : { doi: p.id, howpublished: 'doi:' + clean(p.id) }),
-  }
-  return (
-    '@misc{' +
-    key +
-    ',\n' +
-    Object.entries(fields)
-      .map(([k, v]) => '  ' + k + ' = {' + v + '}')
-      .join(',\n') +
-    '\n}'
-  )
 }
 type SearchProps = {
   files: Files
@@ -88,17 +70,7 @@ export function Literature({ files, seed, save }: SearchProps) {
         ? { articles: [example] }
         : await api('literature', { query: query.trim(), provider })
       const rows: Article[] = result.xml ? arxiv(result.xml) : result.articles
-      const valid = rows.filter(
-        (a) =>
-          typeof a.title === 'string' &&
-          a.title.trim() &&
-          Array.isArray(a.authors) &&
-          a.authors.length &&
-          a.authors.every((name) => typeof name === 'string' && name.trim()) &&
-          /^\d{4}$/.test(a.year) &&
-          typeof a.id === 'string' &&
-          (a.arxiv ? /^[\w.-]+(?:\/\d+)?$/ : /^10\.\d+\/[-A-Z0-9._();:/]+$/i).test(a.id),
-      )
+      const valid = catalogArticles(rows)
       list(valid)
       if (!valid.length) say('No complete records found. Try another title or source.')
     } catch (e) {
