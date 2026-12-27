@@ -1,7 +1,7 @@
 import { record, watchProject } from './diagnostics'
 import { useEffect, useState, useRef } from 'react'
 import { checkpoint, type Project } from './project'
-import { persist } from './storage'
+import { persist, registerProjectFlush } from './storage'
 
 export function useProject(initial: Project) {
   const [p, render] = useState(initial)
@@ -17,6 +17,7 @@ export function useProject(initial: Project) {
   const saved = useRef(initial)
   const saving = useRef<Promise<boolean> | null>(null)
   const lastCheckpoint = useRef(0)
+  const deadline = useRef<number | undefined>(undefined)
   function change(delta: Partial<Project>, why?: string) {
     const previous = latest.current
     const date = Date.now()
@@ -31,22 +32,23 @@ export function useProject(initial: Project) {
     }
     latest.current = next
     render(next)
+    // A continuous stream of keystrokes must not postpone the first save indefinitely.
+    if (document.hidden) void flush()
+    else deadline.current ??= window.setTimeout(() => void flush(), 2000)
   }
   async function flush(): Promise<boolean> {
-    if (saving.current) return saving.current
+    clearTimeout(deadline.current)
+    deadline.current = undefined
+    while (saving.current) {
+      if (!(await saving.current)) return false
+    }
+    if (saved.current === latest.current) return true
     const save = async () => {
       try {
         while (saved.current !== latest.current) {
           const draft = latest.current
           const revision = saved.current.revision + 1
-          try {
-            await persist({ ...draft, revision })
-          } catch (e) {
-            // Source takes precedence over a disposable preview if local storage fills up.
-            if (!draft.preview || !(e instanceof DOMException) || e.name !== 'QuotaExceededError')
-              throw e
-            await persist({ ...draft, preview: undefined, revision })
-          }
+          await persist({ ...draft, revision })
           saved.current = { ...draft, revision }
           if (latest.current === draft) latest.current = saved.current
         }
@@ -54,7 +56,13 @@ export function useProject(initial: Project) {
         return true
       } catch (e) {
         record('storage', e, 0, latest.current)
-        report((e as Error).message)
+        report(
+          e instanceof Error && e.name === 'QuotaExceededError'
+            ? 'Storage is full. Save a ZIP before closing, then free up space and retry.'
+            : e instanceof Error && e.message
+              ? e.message
+              : 'Could not save locally. Save a ZIP before closing.',
+        )
         return false
       }
     }
@@ -67,10 +75,15 @@ export function useProject(initial: Project) {
     }
   }
   useEffect(() => {
+    if (saved.current === latest.current) return
     const timer = setTimeout(() => void flush(), 350)
     return () => clearTimeout(timer)
   }, [p])
   useEffect(() => {
+    const unregister = registerProjectFlush(flush)
+    function leaving() {
+      void flush()
+    }
     function hidden() {
       if (document.hidden) void flush()
     }
@@ -82,9 +95,13 @@ export function useProject(initial: Project) {
       }
     }
     window.addEventListener('beforeunload', before)
+    window.addEventListener('pagehide', leaving)
     document.addEventListener('visibilitychange', hidden)
     return () => {
+      unregister()
+      clearTimeout(deadline.current)
       window.removeEventListener('beforeunload', before)
+      window.removeEventListener('pagehide', leaving)
       document.removeEventListener('visibilitychange', hidden)
     }
   }, [])

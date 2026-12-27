@@ -3,6 +3,12 @@ import { demo } from './mode'
 import type { Project } from './project'
 import { scope } from './libraryProfile'
 
+declare global {
+  interface Window {
+    flushLeafsetProjects: () => Promise<boolean>
+  }
+}
+
 const database = demo ? 'leafset-demo' : 'leafset-v0' + scope
 const connections = new Map<string, Promise<IDBDatabase>>()
 function openLibrary(name: string) {
@@ -90,17 +96,57 @@ export async function library(localOnly = false): Promise<Project[]> {
   const projects = await read(name, (store) => store.getAll())
   return projects.sort((a, b) => b.updated - a.updated)
 }
-export async function storedProject(id: string): Promise<Project | undefined> {
-  return read(database, (store) => store.get(id))
+export async function storedProject(id: string, localOnly = false): Promise<Project | undefined> {
+  return read(localOnly && scope ? 'leafset-v0' : database, (store) => store.get(id))
 }
+
+const pendingWrites = new Set<Promise<void>>()
+const editors = new Set<() => Promise<boolean>>()
+export function registerProjectFlush(flush: () => Promise<boolean>) {
+  editors.add(flush)
+  return () => {
+    editors.delete(flush)
+  }
+}
+// Desktop exit and explicit transfers must include the debounce window and wait for commits.
+export async function flushLeafsetProjects(): Promise<boolean> {
+  try {
+    do {
+      const saves = await Promise.all([...pendingWrites, ...[...editors].map((save) => save())])
+      if (saves.includes(false)) return false
+    } while (pendingWrites.size)
+    return true
+  } catch {
+    return false
+  }
+}
+window.flushLeafsetProjects = flushLeafsetProjects
+
 export function persist(p: Project, remove = false) {
   return persistMany([p], remove)
 }
-// A stale project or storage failure must leave every other selected project intact.
 export async function persistMany(projects: Project[], remove = false): Promise<void> {
   if (!projects.length) return
   // Keep the key and expected revision fixed across the asynchronous read and put.
   const batch = projects.map((p) => ({ ...p }))
+  const task = write(batch, remove).catch((error) => {
+    // Only the PDF cache is disposable. The retry must still pass the original revision checks.
+    if (!remove && error?.name === 'QuotaExceededError' && batch.some((p) => p.preview))
+      return write(
+        batch.map((p) => ({ ...p, preview: undefined })),
+        false,
+      )
+    throw error
+  })
+  pendingWrites.add(task)
+  try {
+    await task
+  } finally {
+    pendingWrites.delete(task)
+  }
+}
+// A stale project or storage failure must leave every other selected project intact.
+async function write(batch: Project[], remove: boolean): Promise<void> {
   const ids = new Set<string>()
   for (const { id, revision } of batch) {
     if (!id || typeof id !== 'string' || !Number.isSafeInteger(revision) || revision < 0)

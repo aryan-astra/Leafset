@@ -86,6 +86,45 @@ try {
     restored.map(({ id, revision }) => [id, revision]),
     [[result.id, 2]],
   )
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'leafset.library',
+      JSON.stringify({ provider: 'folder', account: crypto.randomUUID() }),
+    )
+  })
+  await page.reload()
+  const scoped = await page.evaluate(async (id) => {
+    const { storedProject } = await import('/src/storage.ts')
+    return [(await storedProject(id))?.revision, (await storedProject(id, true))?.revision]
+  }, result.id)
+  assert.deepEqual(scoped, [undefined, 2])
+  const fallback = await page.evaluate(async (id) => {
+    const { storedProject, persist } = await import('/src/storage.ts')
+    const local = await storedProject(id, true)
+    const put = IDBObjectStore.prototype.put
+    let attempts = 0
+    IDBObjectStore.prototype.put = function (value) {
+      attempts++
+      if (value.preview) throw new DOMException('Test quota', 'QuotaExceededError')
+      return put.call(this, value)
+    }
+    const preview = { pdf: new Blob(['PDF']), details: new Blob(['{}']) }
+    const adding = persist({ ...local, revision: 0, preview })
+    const flushed = await window.flushLeafsetProjects()
+    const saved = await storedProject(id)
+    await adding
+    const stale = persist({ ...local, revision: 0 })
+    const conflict = await window.flushLeafsetProjects()
+    await stale.catch(() => {})
+    return { flushed, source: saved.files[saved.main], preview: !!saved.preview, attempts, conflict }
+  }, result.id)
+  assert.deepEqual(fallback, {
+    flushed: true,
+    source: 'Test',
+    preview: false,
+    attempts: 2,
+    conflict: false,
+  })
   assert.deepEqual(errors, [])
   console.log('Atomic batches, revision races, strict durability, closed connection and reload passed')
 } finally {
