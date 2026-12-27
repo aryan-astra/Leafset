@@ -1,7 +1,9 @@
-import { hosted } from './hosted.ts'
+import { android, hosted as browserConnections } from './hosted.ts'
+
 import type { Project } from './project.ts'
 import type { Area, FileInfo, Metrics, Reason } from './metrics.ts'
 
+const hosted = browserConnections && !android
 const preference = 'leafset-insights-v1'
 const change = 'leafset-insights-change'
 let current: Project | undefined

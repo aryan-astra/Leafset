@@ -22,7 +22,7 @@ import { useChatGPTModels } from './useChatGPTModels'
 import { PortraitPicker } from './PortraitPicker'
 import { PageOrbit } from './PreviewArt'
 import { demo } from './mode'
-import { hosted } from './hosted'
+import { android, appPlatform, hosted } from './hosted'
 import { disconnectDevice, localOrigin, planChannel, purposes, type Purpose } from './device'
 import { DeviceLink, useDevice } from './DeviceLink'
 import { DeviceWindow } from './DeviceWindow'
@@ -193,7 +193,7 @@ function App() {
   const profileVersion = useRef(0)
   const [authorizing, authorize] = useState<AbortController>()
   useEffect(() => {
-    if (demo) return
+    if (demo || android) return
     let live = true
     void connectionOptions()
       .then((options) => {
@@ -708,7 +708,20 @@ function App() {
                   </button>
                 </div>
               )}
-              {hosted && <DiagnosticsLink open={() => show('Diagnostics')} />}
+              {appPlatform && (
+                <button
+                  className="setting"
+                  onClick={() => {
+                    if (android) window.LeafsetAndroid?.postMessage('checkUpdates')
+                    else window.LeafsetDesktop?.checkUpdates()
+                  }}
+                >
+                  <RefreshCw />
+                  <span className="fill">Check for updates</span>
+                  <small>v{import.meta.env.VITE_LEAFSET_VERSION}</small>
+                </button>
+              )}
+              {hosted && !android && <DiagnosticsLink open={() => show('Diagnostics')} />}
               <button
                 className="setting"
                 onClick={() => {
@@ -722,14 +735,14 @@ function App() {
               </button>
             </div>
           )}
-          {hosted && (dialog === 'Connect ChatGPT' || dialog === 'Connect Claude') && (
+          {(hosted || appPlatform) && (dialog === 'Connect ChatGPT' || dialog === 'Connect Claude') && (
             <WebProvider
               name={dialog === 'Connect Claude' ? 'Claude' : 'ChatGPT'}
               choose={chooseProvider}
               connectKey={() => connections(dialog === 'Connect Claude' ? 'Claude' : 'OpenAI', snapshot)}
             />
           )}
-          {!hosted && dialog === 'Connect ChatGPT' && (
+          {!hosted && !appPlatform && dialog === 'Connect ChatGPT' && (
             <>
               <p>
                 Use your own eligible ChatGPT plan through this computer’s local Leafset server.
@@ -780,7 +793,7 @@ function WebProvider({
 }) {
   return (
     <div className="connectStack">
-      {name === 'ChatGPT' && (
+      {name === 'ChatGPT' && !appPlatform && (
         <DeviceLink kind="plan" label="Connect my ChatGPT plan" connected={() => choose('Connected')} />
       )}
       <button className="outline" onClick={connectKey}>

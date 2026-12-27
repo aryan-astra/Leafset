@@ -1,4 +1,4 @@
-import { hosted } from './hosted'
+import { android, appPlatform, hosted } from './hosted'
 import { Hanami } from './Hanami'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ArrowLeft, Star } from 'lucide-react'
@@ -12,7 +12,7 @@ function Repository() {
   useEffect(() => {
     const controller = new AbortController()
     async function refresh() {
-      if (document.hidden) return
+      if (document.hidden || android) return
       try {
         const response = await fetch('/api/repository', { signal: controller.signal })
         if (!response.ok) return
@@ -346,11 +346,17 @@ export function Policies({ privacy }: { privacy: boolean }) {
           >
             Leafset source
           </a>
-          {hosted && (
+          {(hosted || appPlatform) && (
             <>
               {' '}
               · <a href="/core/busytex/SOURCES.txt">Compiler sources and notices</a> ·{' '}
               <a href="/core/busytex/LICENSE-AGPL.txt">GNU AGPL</a>
+            </>
+          )}
+          {appPlatform && (
+            <>
+              {' '}
+              · <a href="/THIRD-PARTY-NOTICES.txt">App sources and licenses</a>
             </>
           )}
         </p>

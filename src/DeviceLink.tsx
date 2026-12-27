@@ -1,7 +1,7 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { Laptop, LoaderCircle } from 'lucide-react'
 import { pair, paired, subscribeDevice, type Purpose } from './device'
-import { localSetup } from './hosted'
+import { android, localSetup } from './hosted'
 
 export function useDevice(kind: Purpose) {
   return useSyncExternalStore(subscribeDevice, () => paired(kind))
@@ -18,6 +18,8 @@ export function DeviceLink({
   const [job, setJob] = useState<AbortController>()
   const [error, warn] = useState('')
   useEffect(() => () => job?.abort(), [job])
+  if (android)
+    return <small>Pairing with a desktop companion requires a browser on that computer.</small>
   async function start() {
     const controller = new AbortController()
     setJob(controller)
