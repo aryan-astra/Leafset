@@ -174,7 +174,8 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [deleting, confirmDeletion] = useState<Project[]>([])
   const [query, filter] = useState('')
   const [error, fail] = useState('')
-  const [busy, wait] = useState(false)
+  const [task, setTask] = useState<AbortController>()
+  const busy = !!task
   function refresh() {
     void reload().catch(() => fail('Could not refresh projects. Reopen Projects to try again.'))
   }
@@ -235,6 +236,12 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const count = selection.items.length
   const unstar = !!count && selection.items.every((p) => stars.has(p.id))
   function start(d: string) {
+    if (d && busy) return
+    if (dialog === 'Import' && task) {
+      // A pending file read can finish after the user has opened another dialog.
+      task.abort()
+      setTask(undefined)
+    }
     if (!d) {
       confirmDeletion([])
       pick(undefined)
@@ -246,23 +253,26 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     entry('')
     choose('Blank document')
   }
-  async function run(work: () => Promise<void>) {
+  async function run(work: (signal: AbortSignal) => Promise<void>) {
     if (busy) return
-    wait(true)
+    const current = new AbortController()
+    setTask(current)
     fail('')
     try {
-      await work()
+      await work(current.signal)
     } catch (e) {
+      if (current.signal.aborted) return
       record('library', e)
       fail((e as Error).message)
     } finally {
-      wait(false)
+      if (!current.signal.aborted) setTask(undefined)
     }
   }
   function importFiles(list: File[], dir = false) {
     if (!list.length) return
-    void run(async () => {
+    void run(async (signal) => {
       const incoming = flattenRoot(await readImport(list, dir))
+      signal.throwIfAborted()
       const roots = mainCandidates(incoming)
       if (!roots.length) {
         if (!Object.keys(incoming).some((n) => /\.pdf$/i.test(n)))
@@ -477,11 +487,16 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               )}
             </div>
             <span className="fill" />
-            <button className="outline" onClick={() => start('Import')}>
+            <button className="outline" disabled={busy} onClick={() => start('Import')}>
               <ArrowUpFromLine />
               Import
             </button>
-            <button className="primary" aria-label="New project" onClick={() => start('New project')}>
+            <button
+              className="primary"
+              aria-label="New project"
+              disabled={busy}
+              onClick={() => start('New project')}
+            >
               <Plus />
               New<span className="wide">project</span>
             </button>
@@ -694,7 +709,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               <LivePanel open={open} close={() => start('')} />
             </Suspense>
           )}
-          {dialog === 'Import' && (
+          {dialog === 'Import' && !busy && (
             <div className="choices">
               <div className="dropHint">
                 <CloudUpload />
@@ -863,7 +878,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
               </div>
             </form>
           )}
-          {busy && dialog.startsWith('Import') && <p>Reading project…</p>}
+          {busy && dialog === 'Import' && <p role="status">Reading project…</p>}
           {error && (
             <p className="danger" role="alert">
               {error}

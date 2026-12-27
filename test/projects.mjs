@@ -72,6 +72,34 @@ try {
     assert.equal(await projectName.inputValue(), 'sample')
     await page.keyboard.press('Escape')
     await expectNames(page, 'Draft')
+    for (const rejectRead of [false, true]) {
+      await page.evaluate((rejectRead) => {
+        const dataTransfer = new DataTransfer()
+        const file = new File(['Old source'], 'old.tex')
+        file.arrayBuffer = () =>
+          new Promise((resolve, reject) => {
+            window.finishRead = () => {
+              if (rejectRead) reject(Error('Stale import error'))
+              else resolve(new TextEncoder().encode('Old source').buffer)
+            }
+          })
+        dataTransfer.items.add(file)
+        document
+          .querySelector('.shelf')
+          .dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+      }, rejectRead)
+      await page.getByText('Reading project…').waitFor()
+      await page.keyboard.press('Escape')
+      await click('New project')
+      await projectName.fill('Fresh project')
+      await page.evaluate(() => window.finishRead())
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      )
+      assert.equal(await projectName.inputValue(), 'Fresh project')
+      assert.equal(await page.getByRole('alert').count(), 0)
+      await page.keyboard.press('Escape')
+    }
     await choose('Draft', 'Duplicate')
     await expectNames(page, 'Draft', 'Draft copy')
     const search = page.getByLabel('Find a project')
