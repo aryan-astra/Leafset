@@ -31,7 +31,8 @@ test('Dropbox ZIP upload, list pages, download and disconnect use an authorized 
     assert.match(args, /\\u00c7/)
     assert.equal(JSON.parse(args).path, '/' + name)
     if (url.endsWith('/upload')) {
-      assert.equal(JSON.parse(args).mode, 'overwrite')
+      assert.equal(JSON.parse(args).mode, 'add')
+      assert.equal(JSON.parse(args).autorename, false)
       assert.deepEqual(options.body, zip)
       return Response.json({ id: 'fake-file' })
     }
@@ -57,6 +58,25 @@ test('Dropbox ZIP upload, list pages, download and disconnect use an authorized 
   await cloud('cloud-forget', { credential })
   assert.match((await cloud('cloud-list', { credential })).error, /expired/)
   assert.equal(calls.length, 5)
+})
+
+test('Dropbox retries verify the original without overwriting a different ZIP', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/list_folder')) return Response.json({ entries: [] })
+    if (url.endsWith('/upload')) {
+      assert.equal(JSON.parse(options.headers['Dropbox-API-Arg']).mode, 'add')
+      return new Response(null, { status: 409 })
+    }
+    assert.ok(url.endsWith('/download'))
+    return new Response(zip)
+  })
+  const { credential } = await cloud('cloud-connect', { provider: 'Dropbox', key })
+  const data = { credential, name, bytes, confirm: true }
+  assert.deepEqual(await cloud('cloud-save', data), { id: name })
+  const changed = Buffer.from(backup(project('Other', { 'main.tex': 'changed' }, 'main.tex')))
+  const result = await cloud('cloud-save', { ...data, bytes: changed.toString('base64') })
+  assert.match(result.error, /different backup/)
+  await cloud('cloud-forget', { credential })
 })
 
 test('Reject unknown backup services before using a credential', async () => {

@@ -10,6 +10,10 @@ const backupName = (name) =>
 
 async function request(url, options, signal, format = 'json') {
   const response = await fetch(url, { ...options, signal, redirect: 'manual' })
+  if (response.status === 409 && url === dropboxContent + 'upload') {
+    await response.body?.cancel()
+    return null
+  }
   check(
     response.ok,
     response.status === 401 || response.status === 403
@@ -112,11 +116,22 @@ async function save({ key }, data, signal) {
       body,
       headers: {
         ...headers,
-        'Dropbox-API-Arg': dropboxArgs({ path: '/' + data.name, mode: 'overwrite', mute: true }),
+        'Dropbox-API-Arg': dropboxArgs({
+          path: '/' + data.name,
+          mode: 'add',
+          autorename: false,
+          mute: true,
+        }),
       },
     },
     signal,
   )
+  if (file === null) {
+    // A retry can collide with the previous successful write. Never replace another ZIP.
+    const existing = await read({ key }, data.name, signal)
+    check(existing.bytes === data.bytes, 'A different backup already exists with this name.')
+    return { id: data.name }
+  }
   return { id: file.id }
 }
 
