@@ -162,11 +162,11 @@ svg.spray {
     transform-origin: 0 0;
     animation:
       unfurl 1.35s cubic-bezier(0.19, 0.7, 0.24, 1) var(--open) both,
-      paperFold 16s ease-in-out calc(var(--cycle) + var(--open)) infinite;
+      paperFold 2.56s ease-in-out calc(var(--cycle) + var(--open)) forwards;
   }
   .openingHeart {
     animation-name: openHeart, paperFold;
-    animation-duration: 0.75s, 16s;
+    animation-duration: 0.75s, 2.56s;
   }
   :root:has(dialog[aria-label='Settings'][open])
     :is(.spray-library, .spray-rail, .studio header .spray-mark)
@@ -174,7 +174,7 @@ svg.spray {
     animation: none;
   }
   .blossomSky .spray {
-    animation: swayBranch 9s ease-in-out infinite alternate;
+    animation: swayBranch 7.5s ease-in-out 2 alternate;
   }
   .blossomSky .spray-right {
     animation-delay: -6s;
@@ -183,19 +183,18 @@ svg.spray {
     animation: inkBranch 0.68s ease both;
   }
   .blossomSky i {
-    animation: driftingPetal linear infinite;
+    animation: driftingPetal linear forwards;
   }
 }
 @keyframes paperFold {
   0%,
-  16%,
   100% {
     transform: rotate(0) scale(1);
   }
-  5% {
+  31.25% {
     transform: rotate(-12deg) scale(0.23, 0.35);
   }
-  12% {
+  75% {
     transform: rotate(2deg) scale(1.03);
   }
 }

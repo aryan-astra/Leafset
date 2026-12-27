@@ -66,7 +66,7 @@ function Flower({
   return (
     <g className="corolla" data-x={x} data-y={y} style={{ transformOrigin: x + 'px ' + y + 'px' }}>
       <g
-        style={{ '--cycle': 2400 + ((x * 73 + y * 11 + tilt * 83) % 12900) + 'ms' } as CSSProperties}
+        style={{ '--cycle': 2400 + ((x * 73 + y * 11 + tilt * 83) % 9000) + 'ms' } as CSSProperties}
         transform={`translate(${x} ${y}) rotate(${tilt}) scale(${scale} ${scale * (0.77 + random() * 0.25)})`}
       >
         {Array.from({ length: double ? 2 : 1 }, (_, n) => (
@@ -278,18 +278,21 @@ export function Hanami({
     <div className="blossomSky" aria-hidden="true">
       <Spray variant="left" />
       <Spray variant="right" />
-      {Array.from({ length: 14 }, (_, i) => (
-        <i
-          key={i}
-          style={{
-            left: ((i * 37) % 100) + '%',
-            top: ((i * 61) % 94) + '%',
-            animationDelay: -(i * 2.63) + 's',
-            animationDuration: 9 + (i % 6) * 1.3 + 's',
-            opacity: i % 3 === 0 ? 0.72 : 0.44,
-          }}
-        />
-      ))}
+      {Array.from({ length: 14 }, (_, i) => {
+        const duration = 9 + (i % 6) * 1.3
+        return (
+          <i
+            key={i}
+            style={{
+              left: ((i * 37) % 100) + '%',
+              top: ((i * 61) % 94) + '%',
+              animationDelay: -((i * 2.63) % duration) + 's',
+              animationDuration: duration + 's',
+              opacity: i % 3 === 0 ? 0.72 : 0.44,
+            }}
+          />
+        )
+      })}
     </div>
   )
 }
