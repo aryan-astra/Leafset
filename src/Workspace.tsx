@@ -113,6 +113,9 @@ export default function Workspace({
   const [tabs, openTabs] = useState([p.main])
   const [panel, switchPanel] = useState('Source')
   const [side, toggle] = useState(innerWidth > 1050)
+  const drawer = side && innerWidth <= 1050
+  const fileToggle = useRef<HTMLButtonElement>(null)
+  const fileList = useRef<HTMLElement>(null)
   const [toolbar, mount] = useState<HTMLDivElement | null>(null)
   const [full, expand] = useState(false)
   const [dialog, show] = useState('')
@@ -169,8 +172,10 @@ export default function Workspace({
       } else if (v === 'pdf' || v === 'expand' || v === 'split') {
         switchPanel('PDF')
         expand(v === 'expand' && !mobile())
-      } else if (v === 'files' || v === 'hide files') toggle(v === 'files')
-      else if (v === 'ai connections') account.connections(undefined, latest.current)
+      } else if (v === 'files' || v === 'hide files') {
+        if (v === 'files') expand(false)
+        toggle(v === 'files')
+      } else if (v === 'ai connections') account.connections(undefined, latest.current)
       else if (v === 'comments' || v === 'collaborate')
         showCollaboration(v === 'comments' ? 'Comments' : 'Collaborate')
       else
@@ -290,11 +295,20 @@ export default function Workspace({
       focus(undefined)
     }
   }, [jump, active])
+  useLayoutEffect(() => {
+    if (drawer) fileList.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [drawer])
+  function closeDrawer() {
+    toggle(false)
+    fileToggle.current?.focus({ preventScroll: true })
+  }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return
+      if (drawer && e.key === 'Escape' && !document.querySelector(':popover-open')) closeDrawer()
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        if (drawer) toggle(false)
         expand(false)
         if (mobile()) switchPanel('Chat')
         requestAnimationFrame(() =>
@@ -437,10 +451,14 @@ export default function Workspace({
           </span>
         </button>
         <button
+          ref={fileToggle}
           aria-label="Toggle files"
           title="Files"
-          aria-pressed={side}
-          onClick={() => toggle(!side)}
+          aria-pressed={side && !full}
+          onClick={() => {
+            toggle(full || !side)
+            expand(false)
+          }}
         >
           <PanelLeft />
         </button>
@@ -532,11 +550,13 @@ export default function Workspace({
       <main className="panes">
         {side && (
           <>
-            <button className="scrim" aria-label="Close files" onClick={() => toggle(false)} />
+            <button className="scrim" aria-label="Close files" onClick={closeDrawer} />
             <aside
+              ref={fileList}
               aria-label="Project files"
               onKeyDown={(e) => {
-                if (e.key === 'Escape' && !e.currentTarget.querySelector(':popover-open')) toggle(false)
+                if (!drawer && e.key === 'Escape' && !e.currentTarget.querySelector(':popover-open'))
+                  closeDrawer()
               }}
             >
               <div className="fileSections">
@@ -649,7 +669,11 @@ export default function Workspace({
             <RailHandle />
           </>
         )}
-        <section className={'editing' + (chat.wide ? ' conversation' : '')} aria-label="Source editor">
+        <section
+          inert={drawer}
+          className={'editing' + (chat.wide ? ' conversation' : '')}
+          aria-label="Source editor"
+        >
           <div className="tabs row">
             <div className="openTabs row">
               <div className={'tab wide' + (chat.wide ? ' selected' : '')}>
@@ -782,8 +806,8 @@ export default function Workspace({
             busy={engine.busy}
           />
         </section>
-        <Divider />
-        <section className="preview" aria-label="PDF preview">
+        {!drawer && <Divider />}
+        <section inert={drawer} className="preview" aria-label="PDF preview">
           <div className="row tools">
             <button
               className="build"

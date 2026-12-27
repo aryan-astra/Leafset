@@ -12,6 +12,7 @@ const click = (name) => button(name).click()
 const source = page.locator('.cm-content')
 
 try {
+  await page.routeWebSocket('**/*', () => {})
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== host) return route.abort()
@@ -63,6 +64,17 @@ try {
   await click('History')
   assert.equal(await page.getByText('Saved checkpoint').count(), 0)
   await click('Close')
+  await click('Toggle files')
+  assert.ok(await page.locator('aside').evaluate((el) => el.contains(document.activeElement)))
+  assert.equal(await page.getByRole('region', { name: 'Source editor' }).count(), 0)
+  await page.keyboard.press('Escape')
+  assert.ok(await button('Toggle files').evaluate((el) => document.activeElement === el))
+  await page.setViewportSize({ width: 900, height: 720 })
+  await click('Expand preview')
+  await click('Toggle files')
+  await button('New file').waitFor()
+  await click('Close files')
+  await source.waitFor()
   assert.deepEqual(errors, [])
   console.log('Per-file mobile undo and redo, chat navigation and composition shortcuts passed')
 } finally {
