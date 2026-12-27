@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reconcile } from '../src/reconcile.ts'
 import { project } from '../src/project.ts'
+import { projectSummary } from '../src/librarySchema.ts'
 import { encodeSync, decodeSync } from '../src/syncArchive.ts'
 
 function fixture() {
@@ -39,11 +40,11 @@ function fixture() {
         projects[0].files['main.tex'] = text
         projects[0].revision++
       },
-      sync(options = {}) {
+      sync(options = {}, rows = projects) {
         return reconcile(
           drive,
           [...files.keys()].reverse().map((name) => ({ name })),
-          projects,
+          rows,
           { ...replica, ...options },
         )
       },
@@ -54,6 +55,43 @@ function fixture() {
   a.projects.push(project('Paper', { 'main.tex': 'start' }, 'main.tex'))
   return { a, b, device, files, drive }
 }
+test('sync loads only changed documents and rejects stale catalog entries', async () => {
+  const { a, b, files } = fixture()
+  a.projects.push(project('Second', { 'main.tex': 'unchanged' }, 'main.tex'))
+  await a.sync()
+  await b.sync()
+  const reads = []
+  const sync = (rows = a.projects.map(projectSummary)) =>
+    a.sync(
+      {
+        async load(row) {
+          reads.push(row.id)
+          return a.projects.find((p) => p.id === row.id)
+        },
+      },
+      rows,
+    )
+  assert.equal((await sync()).sent, 0)
+  assert.deepEqual(reads, [])
+  a.edit('saved')
+  const stale = a.projects.map(projectSummary)
+  a.edit('saved again')
+  assert.match((await sync(stale)).error, /changed while syncing/)
+  assert.equal(files.size, 2)
+  assert.equal((await sync()).sent, 1)
+  const id = a.projects[0].id
+  assert.deepEqual(reads, [id, id])
+  await b.sync()
+  const peer = b.projects.find((p) => p.id === id)
+  assert.equal(peer.files['main.tex'], 'saved again')
+  peer.files['main.tex'] = 'from device'
+  peer.revision++
+  await b.sync()
+  assert.equal((await sync()).pulled, 1)
+  assert.deepEqual(reads, [id, id, id])
+  assert.equal(a.projects[0].history[0].files['main.tex'], 'saved again')
+  assert.equal(a.projects[0].files['main.tex'], 'from device')
+})
 test('two devices converge without rewriting identical changes or an open editor', async () => {
   const { a, b, files } = fixture()
   await a.sync()

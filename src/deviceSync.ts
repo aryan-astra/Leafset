@@ -7,7 +7,14 @@ import { currentProfile, profile, scope, savedFolder, switchLibrary } from './li
 import { choose, themes, type Theme } from './theme'
 import { reconcile, type Cursors } from './reconcile'
 import { downloadArchive, uploadArchive } from './copies'
-import { flushLeafsetProjects, library, persist, persistMany, storedProject } from './storage'
+import {
+  flushLeafsetProjects,
+  loadProject,
+  projectSummaries,
+  persist,
+  persistMany,
+  storedProject,
+} from './storage'
 import { project } from './project'
 import { android } from './hosted'
 import { androidDrive, disconnectAndroidFolder } from './androidDrive'
@@ -161,9 +168,10 @@ async function run() {
       if (!(await flushLeafsetProjects())) throw Error('Save your latest edits before syncing.')
       const cursors: Cursors = JSON.parse(localStorage.getItem(key + '.versions') || '{}')
       const locks = (await navigator.locks.query()).held || []
-      const result = await reconcile(drive, entries, await library(), {
+      const result = await reconcile(drive, entries, await projectSummaries(), {
         signal,
         cursors,
+        load: loadProject,
         encode: uploadArchive,
         decode: downloadArchive,
         save: () => localStorage.setItem(key + '.versions', JSON.stringify(cursors)),

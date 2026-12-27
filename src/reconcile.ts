@@ -1,5 +1,6 @@
 import type { Drive, RemoteFile } from './cloudDrive.ts'
 import { type Project, checkpoint } from './project.ts'
+import type { ProjectSummary } from './librarySchema.ts'
 import { idPattern, initialVersion, type encodeSync, type decodeSync } from './syncArchive.ts'
 
 export type Cursor = {
@@ -18,6 +19,7 @@ type Replica = {
   encode: typeof encodeSync
   decode: typeof decodeSync
   starred: (id: string) => boolean
+  load?: (row: ProjectSummary) => Promise<Project>
   store: (project: Project, starred: boolean) => Promise<void>
   busy: (id: string) => boolean
 }
@@ -30,12 +32,21 @@ const conflictLabel = ' (conflict)'
 export async function reconcile(
   drive: Drive,
   entries: RemoteFile[],
-  projects: Project[],
+  projects: (Project | ProjectSummary)[],
   replica: Replica,
 ) {
   const versions = new Map<string, Version>()
   const locals = new Map(projects.map((p) => [p.id, p]))
   const { cursors, save, signal } = replica
+  async function fullProject(row: Project | ProjectSummary) {
+    if ('files' in row) return row
+    if (!replica.load) throw Error('The project could not be opened for sync.')
+    const project = await replica.load(row)
+    signal?.throwIfAborted()
+    if (project.id !== row.id || project.revision !== row.revision)
+      throw Error('The project changed while syncing. Retry to include the latest edits.')
+    return project
+  }
   async function read({ copies, id, parent, version }: Version) {
     // Some providers allow duplicate names. Accept only a fully verified copy.
     let failure: unknown
@@ -90,7 +101,8 @@ export async function reconcile(
       // The conflict suffix belongs only to the local library. Do not rename
       // another device's original when saving an edit to this branch.
       const labelled = last?.labelled && p.name.endsWith(conflictLabel)
-      const source = labelled ? { ...p, name: p.name.slice(0, -conflictLabel.length) } : p
+      const document = await fullProject(p)
+      const source = labelled ? { ...document, name: p.name.slice(0, -conflictLabel.length) } : document
       const { bytes, signature, version } = await replica.encode(source, id, parent, starred)
       signal?.throwIfAborted()
       if (signature === last?.signature) {
@@ -165,6 +177,7 @@ export async function reconcile(
       const conflict = !localId && (locals.has(id) || !!cursors[id])
       const key = localId ?? (conflict ? crypto.randomUUID() : id)
       const result = await read(head)
+      const previous = old && (await fullProject(old))
       if (replica.busy(key) || (old && replica.starred(key) !== cursors[key].starred)) {
         pending++
         continue
@@ -173,7 +186,7 @@ export async function reconcile(
         ...result.project,
         id: key,
         revision: old ? old.revision + 1 : 0,
-        history: old ? checkpoint(old, 'Before device sync') : [],
+        history: previous ? checkpoint(previous, 'Before device sync') : [],
       }
       const labelled = key !== id && !incoming.name.endsWith(conflictLabel)
       if (labelled) incoming.name += conflictLabel
