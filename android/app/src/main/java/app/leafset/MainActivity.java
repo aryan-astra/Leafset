@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        updater = new AndroidUpdater(this);
+        updater = new AndroidUpdater(this, web);
         exports = new Exports(this, web);
         folders = new FolderBridge(this);
 
@@ -108,8 +108,8 @@ public final class MainActivity extends Activity {
                     (view, message, origin, mainFrame, reply) -> {
                         if (!mainFrame || !LocalContent.local(origin)) return;
                         if (message.getType() == androidx.webkit.WebMessageCompat.TYPE_STRING
-                                && "checkUpdates".equals(message.getData())) updater.checkManually();
-                        else exports.receive(message);
+                                && updater.receive(message.getData())) return;
+                        exports.receive(message);
                     });
             WebViewCompat.addWebMessageListener(web, "LeafsetFolder", Collections.singleton(LocalContent.ORIGIN),
                     (view, message, origin, mainFrame, reply) -> {
@@ -193,6 +193,12 @@ public final class MainActivity extends Activity {
                 if (web.canGoBack()) web.goBack();
                 else moveTaskToBack(true);
             });
+    }
+
+    @Override protected void onPause() {
+        // Ask for the pending keystrokes before a picker or the launcher covers the editor.
+        if (web != null) web.evaluateJavascript("void window.flushLeafsetProjects?.()", null);
+        super.onPause();
     }
 
     @Override protected void onDestroy() {

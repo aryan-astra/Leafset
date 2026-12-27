@@ -3,7 +3,7 @@
 Leafset checks the [latest public GitHub release](https://api.github.com/repos/aryan-astra/Leafset/releases/latest) at startup. You can also choose **Check for updates**. The native checker sends a GET request without account credentials, project content or the installed version. GitHub receives the normal network request, including your IP address. The editor stays available if the check fails. A manual check reports the result.
 
 1. Review the version and size. **Later** skips the download. Choose **Download** to fetch the APK directly from GitHub. You can cancel during the transfer.
-2. Save your work before installing. Installing an update restarts the app. Once Leafset verifies the file, choose **Install**, or **Settings** if Android needs permission to install from Leafset.
+2. Once Leafset verifies the file, choose **Install**, or **Settings** if Android needs permission to install from Leafset. Installing an update restarts the app. Leafset waits up to ten seconds for pending local saves to finish before it opens the installer. If a save fails or times out, the update stops. Keep the editor open, export a backup or retry the save, then check for updates again.
 3. Confirm or cancel in Android’s installer. If you granted permission, you can revoke it later in Android’s **Install unknown apps** settings.
 
 ## Release requirements

@@ -10,6 +10,7 @@ import android.content.pm.Signature;
 import android.net.Uri;
 import android.provider.Settings;
 import android.text.format.Formatter;
+import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
@@ -28,6 +29,9 @@ import java.util.concurrent.TimeUnit;
 final class AndroidUpdater {
     private static final int INSTALL_SETTINGS = 4178;
     private final Activity activity;
+    private final WebView web;
+    private final UpdateSave save = new UpdateSave();
+    private final Runnable saveTimeout = () -> saved(false);
     private final PackageManager packages;
     private final GitHubUpdates updates = new GitHubUpdates();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -37,8 +41,9 @@ final class AndroidUpdater {
     private AlertDialog dialog;
     private File awaitingPermission;
 
-    AndroidUpdater(Activity activity) {
+    AndroidUpdater(Activity activity, WebView web) {
         this.activity = activity;
+        this.web = web;
         packages = activity.getPackageManager();
     }
 
@@ -46,8 +51,15 @@ final class AndroidUpdater {
         check(false);
     }
 
-    void checkManually() {
-        check(true);
+    boolean receive(String message) {
+        if ("checkUpdates".equals(message)) {
+            check(true);
+            return true;
+        }
+        if (message == null || !message.startsWith(UpdateSave.PREFIX)) return false;
+        Boolean result = save.finish(message);
+        if (result != null) saved(result);
+        return true;
     }
 
     private boolean active() {
@@ -175,7 +187,7 @@ final class AndroidUpdater {
                 .setOnCancelListener(d -> discard())
                 .setPositiveButton(allowed ? "Install" : "Settings", (d, which) -> {
                     if (allowed) {
-                        install();
+                        saveBeforeInstall();
                         return;
                     }
                     try {
@@ -191,7 +203,41 @@ final class AndroidUpdater {
     }
 
     void onActivityResult(int requestCode) {
-        if (requestCode == INSTALL_SETTINGS && awaitingPermission != null && active()) install();
+        if (requestCode == INSTALL_SETTINGS && awaitingPermission != null && active()) saveBeforeInstall();
+    }
+
+    private void saveBeforeInstall() {
+        // Android can terminate the old process during an upgrade. The page's
+        // promise resolves only after the actual IndexedDB transaction commits.
+        dialog = new AlertDialog.Builder(activity)
+                .setMessage("Saving open projects…")
+                .setCancelable(false)
+                .show();
+        String id = save.begin();
+        web.postDelayed(saveTimeout, 10_000);
+        try {
+            web.evaluateJavascript("""
+                (async () => {
+                  let saved = false;
+                  try { saved = await window.flushLeafsetProjects(); } catch {}
+                  window.LeafsetAndroid.postMessage('%s' + (saved === true ? 'ok' : 'failed'));
+                })()
+                """.replace("%s", id), null);
+        } catch (RuntimeException e) {
+            saved(false);
+        }
+    }
+
+    private void saved(boolean ok) {
+        web.removeCallbacks(saveTimeout);
+        save.cancel();
+        if (!active() || awaitingPermission == null) return;
+        dialog.dismiss();
+        if (ok) install();
+        else {
+            discard();
+            toast("Update paused. Save your edits or export a backup, then try again.");
+        }
     }
 
     private void install() {
@@ -229,6 +275,8 @@ final class AndroidUpdater {
 
     void close() {
         closed = true;
+        web.removeCallbacks(saveTimeout);
+        save.cancel();
         worker.shutdownNow();
         if (dialog != null) dialog.dismiss();
         discard();
