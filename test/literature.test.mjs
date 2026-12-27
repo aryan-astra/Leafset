@@ -1,9 +1,29 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { onRequest } from '../functions/api/literature.js'
+import { literature } from '../scripts/literature.mjs'
 
 const origin = 'https://example.com'
 const terms = { query: 'Synthetic & rows=500', provider: 'Crossref' }
+
+test('Android contacts only the selected catalog without browser credentials or a referrer', async (t) => {
+  globalThis.window = {}
+  t.after(() => {
+    delete globalThis.window
+  })
+  // Keep the other tests independent of this module's catalog rate limit.
+  t.mock.method(Date, 'now', () => 10000)
+  const outbound = t.mock.method(globalThis, 'fetch', () => Response.json({ message: { items: [] } }))
+  assert.deepEqual(await literature(terms), { articles: [] })
+  const [url, init] = outbound.mock.calls[0].arguments
+  assert.equal(url.origin, 'https://api.crossref.org')
+  assert.equal(url.searchParams.get('query.bibliographic'), terms.query)
+  assert.equal(init.credentials, 'omit')
+  assert.equal(init.referrerPolicy, 'no-referrer')
+  assert.deepEqual(init.headers, {})
+  assert.equal(init.redirect, 'manual')
+})
+
 function send(data, headers = {}) {
   return onRequest({
     request: new Request(origin + '/api/literature', {

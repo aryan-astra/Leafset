@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Search, Plus, ExternalLink } from 'lucide-react'
 import { api } from './changes'
 import { demo } from './mode'
-import { hosted } from './hosted'
+import { android, hosted } from './hosted'
 import { indexFiles, type Files } from './project'
 import { catalogArticles, entry, referenceFor, type Article } from './citations'
 
@@ -67,9 +67,13 @@ export function Literature({ files, seed, save }: SearchProps) {
     say('')
     list([])
     try {
+      const terms = { query: query.trim(), provider }
       const result = demo
         ? { articles: [example] }
-        : await api('literature', { query: query.trim(), provider })
+        : android
+          ? await (await import('../scripts/literature.mjs')).literature(terms)
+          : await api('literature', terms)
+      if (result.error) throw Error(result.error)
       const rows: Article[] = result.xml ? arxiv(result.xml) : result.articles
       const valid = catalogArticles(rows)
       list(valid)
@@ -132,7 +136,7 @@ export function Literature({ files, seed, save }: SearchProps) {
         <small>
           {demo
             ? 'Preview uses one offline example.'
-            : hosted
+            : hosted && !android
               ? 'Search sends your query through Leafset to ' + provider + '.'
               : 'Only your search terms go to ' + provider + ' when you press Search.'}
         </small>

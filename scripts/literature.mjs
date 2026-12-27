@@ -56,7 +56,9 @@ export async function literature({ query, provider }, signal) {
       // Workers supports manual redirects. Reject 3xx below without forwarding the query.
       redirect: 'manual',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers: { 'User-Agent': 'Leafset/0.1 (bibliography search)' },
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      headers: typeof window === 'undefined' ? { 'User-Agent': 'Leafset (bibliography search)' } : {},
     })
     if (!response.ok) throw Error()
     const body = await readLimitedText(response, 1500000)
