@@ -1154,10 +1154,7 @@ export default function Workspace({
             >
               <input
                 autoFocus
-                onFocus={(e) => {
-                  const end = dialog === 'Rename file' ? name.lastIndexOf('.') : -1
-                  e.target.setSelectionRange(0, end > 0 ? end : name.length)
-                }}
+                onFocus={(e) => e.target.select()}
                 aria-label="Name"
                 maxLength={150}
                 value={name}
