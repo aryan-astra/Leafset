@@ -1,0 +1,49 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'film/**'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web and offline compilation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Type-check and build the web app
+        run: npm run build -- --outDir .cache/checks
+      - name: Cache the pinned BusyTeX archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/busytex.tar.gz
+          key: busytex-${{ hashFiles('scripts/prepare-core.mjs') }}
+      - name: Verify and extract BusyTeX
+        run: node scripts/ci-core.mjs .cache/checks/core
+      - name: Install Chromium headless shell
+        run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
+      - name: Check stale builds, PDF, ZIP and narrow-screen persistence
+        run: node scripts/ci-browser.mjs
