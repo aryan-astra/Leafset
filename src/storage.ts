@@ -1,6 +1,7 @@
 import { record } from './diagnostics.ts'
 import { demo } from './mode'
 import type { Project } from './project'
+import { libraryVersion, projectSummary, upgradeLibrary, type ProjectSummary } from './librarySchema'
 import { scope } from './libraryProfile'
 
 declare global {
@@ -16,8 +17,11 @@ function openLibrary(name: string) {
   const current = connections.get(name)
   if (current) return current
   const opening = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(name, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' })
+    const request = indexedDB.open(name, libraryVersion)
+    request.onupgradeneeded = (event) => {
+      if (connections.get(name) !== opening) return request.transaction!.abort()
+      upgradeLibrary(request.result, request.transaction!, event.oldVersion)
+    }
     request.onblocked = () => reject(Error('Close other Leafset tabs and try again.'))
     request.onsuccess = () => {
       const db = request.result
@@ -37,19 +41,20 @@ function openLibrary(name: string) {
   })
   return opening
 }
-async function transaction(name: string, mode: 'readonly' | 'readwrite') {
+async function transaction(name: string, mode: 'readonly' | 'readwrite', store = 'projects') {
   // A suspended WebView can lose its connection before the close event arrives.
   // Reopen once, only before a transaction has started. Never replay a write.
   const options = mode === 'readwrite' ? { durability: 'strict' as const } : undefined
+  const stores = mode === 'readwrite' ? ['projects', 'catalog'] : store
   const opening = openLibrary(name)
   const db = await opening
   try {
-    return db.transaction('projects', mode, options)
+    return db.transaction(stores, mode, options)
   } catch (error) {
     if (!(error instanceof DOMException) || error.name !== 'InvalidStateError') throw error
     if (connections.get(name) === opening) connections.delete(name)
     db.close()
-    return (await openLibrary(name)).transaction('projects', mode, options)
+    return (await openLibrary(name)).transaction(stores, mode, options)
   }
 }
 // Notify only other tabs on the same library, and only after a successful commit.
@@ -84,10 +89,14 @@ export function watchProjects(refresh: () => void) {
     window.removeEventListener('pageshow', restore)
   }
 }
-async function read<T>(name: string, query: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const tx = await transaction(name, 'readonly')
+async function read<T>(
+  name: string,
+  query: (store: IDBObjectStore) => IDBRequest<T>,
+  store = 'projects',
+): Promise<T> {
+  const tx = await transaction(name, 'readonly', store)
   return new Promise((resolve, reject) => {
-    const request = query(tx.objectStore('projects'))
+    const request = query(tx.objectStore(store))
     tx.oncomplete = () => resolve(request.result)
     tx.onabort = () => reject(tx.error || Error('Could not read local projects.'))
   })
@@ -96,6 +105,17 @@ export async function library(localOnly = false): Promise<Project[]> {
   const name = localOnly && scope ? 'leafset-v0' : database
   const projects = await read(name, (store) => store.getAll())
   return projects.sort((a, b) => b.updated - a.updated)
+}
+export async function projectSummaries(localOnly = false): Promise<ProjectSummary[]> {
+  const name = localOnly && scope ? 'leafset-v0' : database
+  const rows = await read<ProjectSummary[]>(name, (store) => store.getAll(), 'catalog')
+  return rows.sort((a, b) => b.updated - a.updated)
+}
+export async function loadProject(row: ProjectSummary): Promise<Project> {
+  const project = await storedProject(row.id)
+  if (!project || project.revision !== row.revision)
+    throw Error('This project changed. Refresh Projects and try again.')
+  return project
 }
 export async function storedProject(id: string, localOnly = false): Promise<Project | undefined> {
   return read(localOnly && scope ? 'leafset-v0' : database, (store) => store.get(id))
@@ -126,13 +146,22 @@ window.flushLeafsetProjects = flushLeafsetProjects
 export function persist(p: Project, remove = false) {
   return persistMany([p], remove)
 }
-export async function persistMany(projects: Project[], remove = false): Promise<void> {
+export function persistMany(projects: Project[], remove?: boolean): Promise<void>
+export function persistMany(projects: ProjectSummary[], remove: true): Promise<void>
+export async function persistMany(
+  projects: (Project | ProjectSummary)[],
+  remove = false,
+): Promise<void> {
   if (!projects.length) return
   // Keep the key and expected revision fixed across the asynchronous read and put.
   const batch = projects.map((p) => ({ ...p }))
   const task = write(batch, remove).catch((error) => {
     // Only the PDF cache is disposable. The retry must still pass the original revision checks.
-    if (!remove && error?.name === 'QuotaExceededError' && batch.some((p) => p.preview))
+    if (
+      !remove &&
+      error?.name === 'QuotaExceededError' &&
+      batch.some((p) => 'preview' in p && p.preview)
+    )
       return write(
         batch.map((p) => ({ ...p, preview: undefined })),
         false,
@@ -147,7 +176,7 @@ export async function persistMany(projects: Project[], remove = false): Promise<
   }
 }
 // A stale project or storage failure must leave every other selected project intact.
-async function write(batch: Project[], remove: boolean): Promise<void> {
+async function write(batch: (Project | ProjectSummary)[], remove: boolean): Promise<void> {
   const ids = new Set<string>()
   for (const { id, revision } of batch) {
     if (!id || typeof id !== 'string' || !Number.isSafeInteger(revision) || revision < 0)
@@ -157,6 +186,8 @@ async function write(batch: Project[], remove: boolean): Promise<void> {
   }
   const tx = await transaction(database, 'readwrite')
   const store = tx.objectStore('projects')
+  const catalog = tx.objectStore('catalog')
+  const revisions = store.index('revision')
   return new Promise((resolve, reject) => {
     let failure: unknown
     const abort = (error: unknown) => {
@@ -174,14 +205,20 @@ async function write(batch: Project[], remove: boolean): Promise<void> {
     }
     try {
       for (const p of batch) {
-        const existing = store.get(p.id)
+        const expected = p.revision - (remove ? 0 : 1)
+        const existing = expected < 0 ? store.getKey(p.id) : revisions.getKey([p.id, expected])
         existing.onsuccess = () => {
           try {
-            const revision = existing.result === undefined ? -1 : existing.result.revision
-            if (revision !== p.revision - (remove ? 0 : 1))
+            if (expected < 0 ? existing.result !== undefined : existing.result !== p.id)
               throw Error('Project changed in another tab. Export this copy as ZIP before reloading.')
-            if (remove) store.delete(p.id)
-            else store.put(p)
+            if (remove) {
+              store.delete(p.id)
+              catalog.delete(p.id)
+            } else {
+              if (!('files' in p)) throw Error('Open the full project before editing.')
+              store.put(p)
+              catalog.put(projectSummary(p))
+            }
           } catch (error) {
             abort(error)
           }

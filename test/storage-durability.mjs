@@ -104,6 +104,7 @@ try {
     const put = IDBObjectStore.prototype.put
     let attempts = 0
     IDBObjectStore.prototype.put = function (value) {
+      if (this.name !== 'projects') return put.call(this, value)
       attempts++
       if (value.preview) throw new DOMException('Test quota', 'QuotaExceededError')
       return put.call(this, value)

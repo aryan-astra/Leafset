@@ -49,6 +49,7 @@ for (const path of [
   ...[...appFiles, 'package.mjs', 'package-lock.json'].map((p) => 'desktop/' + p),
   'scripts/prepare-core.mjs',
   'scripts/build-app.mjs',
+  'src/librarySchema.ts',
 ]) {
   const source = (await readFile(join(root, path), 'utf8')).replaceAll('\r\n', '\n')
   fingerprint.update(path + '\0' + sha256(source))
