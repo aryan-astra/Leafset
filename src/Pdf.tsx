@@ -9,11 +9,22 @@ import {
   useImperativeHandle,
   type Ref,
 } from 'react'
-import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } from 'pdfjs-dist'
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  TextLayer,
+  type PDFDocumentProxy,
+  type PDFPageProxy,
+} from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import type { Position } from './compile'
 GlobalWorkerOptions.workerSrc = worker
+
+// Discard the backing store immediately, even if a detached canvas is still referenced.
+function release(canvas: HTMLCanvasElement | null) {
+  if (canvas) canvas.width = canvas.height = 0
+}
 
 // Page bottoms stay ordered even for mixed paper sizes and partially rendered documents.
 function readingPage(el: HTMLDivElement) {
@@ -64,22 +75,29 @@ function Page({
     if (!visible || width < 1) return
     let dead = false,
       cancel = () => {}
+    let renderedPage: PDFPageProxy | undefined
     const el = box.current!
+    const canvas = document.createElement('canvas')
     async function draw() {
       const page = await doc.getPage(n)
       if (dead) return
+      renderedPage = page
       const natural = page.getViewport({ scale: 1 })
       resize([natural.width, natural.height])
       const view = page.getViewport({ scale: width / natural.width })
       const ratio = Math.min(
         2.5,
         Math.max(1.5, devicePixelRatio),
-        Math.sqrt(8000000 / (width * view.height)),
+        Math.sqrt(8_000_000 / (width * view.height)),
+        8192 / Math.max(width, view.height),
       )
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.ceil(width * ratio)
-      canvas.height = Math.ceil(view.height * ratio)
-      const render = page.render({ canvas, viewport: view, transform: [ratio, 0, 0, ratio, 0, 0] })
+      canvas.width = Math.max(1, Math.floor(width * ratio))
+      canvas.height = Math.max(1, Math.floor(view.height * ratio))
+      const render = page.render({
+        canvas,
+        viewport: view,
+        transform: [canvas.width / width, 0, 0, canvas.height / view.height, 0, 0],
+      })
       cancel = () => render.cancel()
       await render.promise
       if (dead) return
@@ -88,6 +106,7 @@ function Page({
       layer.className = 'textLayer'
       layer.style.setProperty('--total-scale-factor', String(view.scale))
       layer.style.setProperty('--scale-factor', String(view.scale))
+      release(el.querySelector('canvas'))
       el.replaceChildren(canvas, layer)
       const text = new TextLayer({
         container: layer,
@@ -106,11 +125,18 @@ function Page({
     return () => {
       dead = true
       cancel()
+      renderedPage?.cleanup()
+      // Keep the last completed frame while a new zoom level is rendering.
+      if (!canvas.isConnected) release(canvas)
     }
   }, [doc, n, visible, width])
   useEffect(() => {
-    if (!visible) box.current?.replaceChildren()
-  }, [visible])
+    const el = box.current!
+    return () => {
+      release(el.querySelector('canvas'))
+      el.replaceChildren()
+    }
+  }, [visible, doc])
   return (
     <div
       className="page"
