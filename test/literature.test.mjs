@@ -87,3 +87,28 @@ test('Pages searches fixed catalogs, throttles bursts, limits responses and omit
     assert.doesNotMatch(await failure.text(), /private diagnostics/)
   }
 })
+
+test('Crossref keeps complete records without silently dropping authors or truncating titles', async (t) => {
+  const now = Date.now() + 60000
+  t.mock.method(Date, 'now', () => now)
+  const item = {
+    title: ['  Synthetic title  '],
+    author: [{ given: 'Test', family: 'Author' }, { name: 'Test Group' }],
+    issued: { 'date-parts': [[2024]] },
+    DOI: '10.1234/test',
+  }
+  const items = [
+    null,
+    { ...item, author: {} },
+    { ...item, author: [...item.author, {}] },
+    { ...item, title: 'Synthetic title' },
+    { ...item, author: [null] },
+    item,
+  ]
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ message: { items } }))
+  assert.deepEqual(await (await send(terms)).json(), {
+    articles: [
+      { title: 'Synthetic title', authors: ['Test Author', 'Test Group'], id: item.DOI, year: '2024' },
+    ],
+  })
+})

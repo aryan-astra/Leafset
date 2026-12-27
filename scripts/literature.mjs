@@ -16,6 +16,20 @@ export async function readLimitedText(message, limit) {
   }
 }
 
+const text = (value) => (typeof value === 'string' ? value.trim() : '')
+
+function crossrefArticle(item) {
+  const title = Array.isArray(item?.title) && text(item.title[0])
+  const id = text(item?.DOI)
+  const year = item?.issued?.['date-parts']?.[0]?.[0]
+  if (!title || !id || !Number.isInteger(year) || !Array.isArray(item.author)) return
+  const authors = item.author.map(
+    (n) => text(n?.name) || [text(n?.given), text(n?.family)].filter(Boolean).join(' '),
+  )
+  // A missing contributor should disqualify the record, not change its attribution.
+  if (authors.length && authors.every(Boolean)) return { title, id, year: String(year), authors }
+}
+
 let nextSearch = 0
 export async function literature({ query, provider }, signal) {
   if (
@@ -48,16 +62,7 @@ export async function literature({ query, provider }, signal) {
     const body = await readLimitedText(response, 1500000)
     if (isArxiv) return { xml: body }
     return {
-      articles: JSON.parse(body)
-        .message.items.slice(0, 6)
-        .map((a) => ({
-          title: a.title?.[0] || '',
-          id: a.DOI || '',
-          year: String(a.issued?.['date-parts']?.[0]?.[0] || ''),
-          authors: (a.author || [])
-            .map((n) => n.name || [n.given, n.family].filter(Boolean).join(' '))
-            .filter(Boolean),
-        })),
+      articles: JSON.parse(body).message.items.slice(0, 6).map(crossrefArticle).filter(Boolean),
     }
   } catch {
     return { status: 502, error: provider + ' is unavailable or rate limited. Try the other catalog.' }
