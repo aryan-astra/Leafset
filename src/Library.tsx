@@ -55,7 +55,7 @@ import {
 } from 'lucide-react'
 import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
-import { pack, readImport, flattenRoot } from './archive'
+import { pack, readImport } from './archive'
 import { download, notifyProjectChange, persist, persistMany, watchProjects } from './storage'
 import { Brand } from './brand/Brand'
 
@@ -271,7 +271,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   function importFiles(list: File[], dir = false) {
     if (!list.length) return
     void run(async (signal) => {
-      const incoming = flattenRoot(await readImport(list, dir))
+      const incoming = await readImport(list, dir, true)
       signal.throwIfAborted()
       const roots = mainCandidates(incoming)
       if (!roots.length) {
