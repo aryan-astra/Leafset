@@ -147,23 +147,34 @@ jobs:
           sudo chmod g+rw /dev/kvm
           export ANDROID_AVD_HOME="$RUNNER_TEMP/leafset-avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd -n "$LEAFSET_TEST_AVD" -k 'system-images;android-36;google_apis;x86_64' -d pixel_6
-          adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd "$LEAFSET_TEST_AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'adb -s emulator-5554 emu kill || true' EXIT
-          if ! timeout 240 bash -c 'until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == "1" ]]; do sleep 2; done'; then
+          echo 'Creating the test device'
+          echo no | timeout -k 5 90 avdmanager create avd -n "$LEAFSET_TEST_AVD" -k 'system-images;android-36;google_apis;x86_64' -d pixel_6
+          timeout -k 5 30 adb start-server
+          echo 'Booting the Android emulator'
+          # Keep the restarted WebView on software GLES on this headless runner.
+          ulimit -c 0
+          "$ANDROID_HOME/emulator/emulator" -avd "$LEAFSET_TEST_AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu software -feature -Vulkan -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'timeout -k 5 15 adb -s emulator-5554 emu kill || true' EXIT
+          if ! timeout -k 10 240 bash -c 'until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == "1" ]]; do sleep 2; done'; then
             tail -80 "$RUNNER_TEMP/emulator.log"
             exit 1
           fi
-          adb -s emulator-5554 shell wm size 1280x960
-          adb -s emulator-5554 shell wm density 160
-          adb -s emulator-5554 shell input keyevent 82
-          adb -s emulator-5554 shell cmd connectivity airplane-mode enable
-          adb -s emulator-5554 shell svc wifi disable
-          adb -s emulator-5554 shell svc data disable
-          adb -s emulator-5554 install android/app/build/outputs/apk/debug/app-debug.apk
-          if ! timeout 420 node android/emulator-smoke.mjs; then
-            adb -s emulator-5554 logcat -d -t 700 -s AndroidRuntime:E chromium:E ActivityManager:W
+          device_shell() {
+            echo "Running adb shell $*"
+            timeout -k 5 30 adb -s emulator-5554 shell "$@"
+          }
+          device_shell wm size 1280x960
+          device_shell wm density 160
+          device_shell input keyevent 82
+          device_shell cmd connectivity airplane-mode enable
+          device_shell svc wifi disable
+          device_shell svc data disable
+          echo 'Installing the bundled compiler and editor'
+          timeout -k 10 180 adb -s emulator-5554 install --no-streaming android/app/build/outputs/apk/debug/app-debug.apk
+          echo 'Testing offline PDF rendering and persistence'
+          if ! timeout -k 10 420 node android/emulator-smoke.mjs; then
+            tail -50 "$RUNNER_TEMP/emulator.log"
+            timeout -k 5 15 adb -s emulator-5554 logcat -d -t 700 -s AndroidRuntime:E chromium:E ActivityManager:W || true
             exit 1
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
