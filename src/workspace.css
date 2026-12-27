@@ -959,6 +959,11 @@ kbd {
 .full .scrim {
   display: none;
 }
+.chatIntro {
+  overflow: auto;
+  justify-content: safe center;
+  text-align: center;
+}
 @media (max-width: 1050px) {
   .panes {
     --drawer-width: min(270px, 84vw);
@@ -1066,20 +1071,11 @@ kbd {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 8px;
     flex: 1;
-    text-align: center;
-    padding: 15px 0;
   }
   .chatIntro h2 {
     font: 22px Georgia;
-  }
-  .chatIntro p {
-    font-size: 12px;
-    overflow-wrap: anywhere;
-    max-width: 90%;
-    margin-bottom: 12px;
   }
   .chatIntro button {
     font-size: 12px;
@@ -1152,6 +1148,10 @@ kbd {
 @media (max-height: 500px) and (max-width: 850px) {
   .studio.showSource .assistant {
     display: none;
+  }
+  .showChat .composer textarea {
+    min-height: 36px;
+    max-height: 22dvh;
   }
   .previewArt {
     height: 62px;
@@ -1316,19 +1316,14 @@ kbd {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 9px;
     flex: 1;
-    overflow: auto;
   }
   .chatIntro h2 {
     font:
       normal 30px Georgia,
       serif;
     letter-spacing: -0.04em;
-  }
-  .chatIntro p {
-    margin-bottom: 16px;
   }
   .chatIntro button {
     border-radius: 20px;
@@ -1729,6 +1724,8 @@ dialog:is([aria-label='Collaborate'], [aria-label='Comments']) :is(button, p, sm
 .chatIntro p {
   font-size: 12px;
   margin-bottom: 5px;
+  overflow-wrap: anywhere;
+  max-width: 90%;
 }
 @media (min-width: 851px) {
   .editing.conversation .tabs > button {

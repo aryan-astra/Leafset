@@ -60,6 +60,7 @@ async function check(width, step) {
   if (issues.length) errors.push([width, step, issues])
 }
 try {
+  await p.route('**/api/repository', (r) => r.fulfill({ json: {} }))
   await p.route('**/api/storage/config', (r) => r.fulfill({ json: { providers: [] } }))
   await p.route('**/api/session', (r) => r.fulfill({ json: { sharing: false, status: 'disconnected' } }))
   for (const width of [320, 768, 1024, 1440]) {
@@ -144,8 +145,17 @@ try {
     await click('Close')
     if (width === 320 || width === 1440) await photo('editor' + width)
     assert.equal(await p.locator('.chatIntro').isVisible(), false)
-    if (width < 850) {
+    if (width <= 850) {
       await click('Chat')
+      if (width === 320) {
+        await p.setViewportSize({ width: 640, height: 320 })
+        await check(640, 'landscape chat')
+        const composer = await p.locator('.composer').boundingBox()
+        assert.ok(composer.y + composer.height <= 320, 'Keep the message field and send button visible')
+        await click('Workspace actions')
+        await click('Close')
+        await p.setViewportSize({ width, height: 640 })
+      }
       await click('Tighten the writing')
       assert.equal(await p.getByLabel('Message Leafset').inputValue(), 'Tighten the writing')
       await check(width, 'chat')
