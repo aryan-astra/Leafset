@@ -4,9 +4,28 @@ import { EditorView, basicSetup } from 'codemirror'
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 import { EditorSelection, Transaction } from '@codemirror/state'
+import { historyField } from '@codemirror/commands'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete'
-import type { Citation } from './project'
+import type { Citation, Files } from './project'
+
+type SavedTab = {
+  text: string
+  selection: EditorSelection
+  scroll: ReturnType<EditorView['scrollSnapshot']>
+  history?: unknown
+  removed: number
+}
+
+// Keep only editor data, never mounted views, proposal widgets or their callbacks.
+export function useSourceHistory(tabs: string[], files: Files) {
+  const cache = useRef(new Map<string, SavedTab>())
+  useLayoutEffect(() => {
+    for (const [file, saved] of cache.current)
+      if (!tabs.includes(file) || files[file] !== saved.text) cache.current.delete(file)
+  }, [tabs, files])
+  return cache
+}
 
 export type Jump = { file: string; line: number }
 export function lineAt(view: EditorView) {
@@ -81,6 +100,8 @@ const style = syntaxHighlighting(
   ]),
 )
 type Props = {
+  file: string
+  history: ReturnType<typeof useSourceHistory>
   remote: boolean
   view: RefObject<EditorView | null>
   text: string
@@ -93,6 +114,12 @@ export function Source(props: Props) {
   const latest = useRef(props)
   latest.current = props
   useLayoutEffect(() => {
+    const cache = props.history.current
+    const entry = cache.get(props.file)
+    cache.delete(props.file)
+    // A peer or checkpoint can change a background tab before this mount.
+    const saved = entry?.text === props.text ? entry : undefined
+    let removed = saved?.removed ?? 0
     const complete = (ctx: CompletionContext) => {
       const key = ctx.matchBefore(/\\(?:[a-z]*cite[a-z]*|nocite)\{[^}]*$/i)
       if (key)
@@ -113,8 +140,11 @@ export function Source(props: Props) {
     const view = new EditorView({
       parent: root.current!,
       doc: props.text,
+      selection: saved?.selection,
+      scrollTo: saved?.scroll,
       extensions: [
         basicSetup,
+        saved?.history ? historyField.init(() => saved.history) : [],
         suggestions,
         EditorView.lineWrapping,
         StreamLanguage.define(stex),
@@ -128,6 +158,9 @@ export function Source(props: Props) {
           autocorrect: 'off',
         }),
         EditorView.updateListener.of((u) => {
+          u.changes.iterChangedRanges((from, to) => {
+            removed += to - from
+          })
           if (u.docChanged && !u.transactions.some((t) => t.annotation(Transaction.remote)))
             latest.current.onEdit(u.state.doc.toString())
           if (u.selectionSet || u.docChanged)
@@ -136,7 +169,24 @@ export function Source(props: Props) {
       ],
     })
     props.view.current = view
+    if (saved) {
+      props.onSelect(saved.selection.main.to - saved.selection.main.from)
+      if (matchMedia('(pointer: fine)').matches) view.focus()
+    }
     return () => {
+      const text = latest.current.text
+      if (view.state.doc.toString() === text.replace(/\r\n?/g, '\n')) {
+        // Bound both the number of cached stacks and the text retained by inverse edits.
+        const keep = removed <= 512 * 1024 && text.length <= 1024 * 1024
+        cache.set(props.file, {
+          text,
+          selection: view.state.selection,
+          scroll: view.scrollSnapshot(),
+          history: keep ? view.state.field(historyField) : undefined,
+          removed: keep ? removed : 0,
+        })
+        if (cache.size > 12) cache.delete(cache.keys().next().value!)
+      }
       view.destroy()
       props.view.current = null
     }
