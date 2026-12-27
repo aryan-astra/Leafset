@@ -10,7 +10,7 @@ let browser
 try {
   await server.listen()
   const host = new URL(server.resolvedUrls.local[0]).origin
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   page.setDefaultTimeout(30000)
   const errors = []

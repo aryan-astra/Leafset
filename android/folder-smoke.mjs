@@ -14,7 +14,7 @@ let browser
 try {
   await server.listen()
   const origin = new URL(server.resolvedUrls.local[0]).origin
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
   const page = await browser.newPage({
     viewport: { width: 340, height: 720 },
     reducedMotion: 'reduce',
