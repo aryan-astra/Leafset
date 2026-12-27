@@ -4,7 +4,7 @@ import { api } from './changes'
 import { demo } from './mode'
 import { hosted } from './hosted'
 import { indexFiles, type Files } from './project'
-import { catalogArticles, entry, type Article } from './citations'
+import { catalogArticles, entry, referenceFor, type Article } from './citations'
 
 function arxiv(text: string) {
   if (/<!DOCTYPE/i.test(text)) throw Error('Invalid arXiv response.')
@@ -58,7 +58,8 @@ export function Literature({ files, seed, save }: SearchProps) {
   const bibs = Object.keys(files).filter(
     (path) => /\.bib$/i.test(path) && typeof files[path] === 'string',
   )
-  const [path, pick] = useState(bibs[0] || 'references.bib')
+  const [selected, pick] = useState(bibs[0])
+  const path = bibs.includes(selected) ? selected : bibs[0] || 'references.bib'
   const { cites } = indexFiles(files)
   async function search() {
     if (!query.trim() || busy) return
@@ -93,7 +94,12 @@ export function Literature({ files, seed, save }: SearchProps) {
             aria-label="Literature query"
             maxLength={180}
             value={query}
-            onChange={(e) => set(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              set(e.target.value)
+              if (!demo) list([])
+              say('')
+            }}
             placeholder="Title, author or keywords"
           />
         </label>
@@ -153,10 +159,8 @@ export function Literature({ files, seed, save }: SearchProps) {
         </label>
       )}
       {articles.map((a) => {
-        const key = (a.arxiv ? 'arxiv' : 'doi') + a.id.replace(/[^A-Za-z0-9]/g, '')
+        const { key, added } = referenceFor(a, cites)
         const bib = entry(a, key)
-        const added =
-          cites.some((c) => c.key === key) || bibs.some((f) => String(files[f]).includes(a.id))
         return (
           <div className="record" key={a.id}>
             <a
@@ -178,8 +182,12 @@ export function Literature({ files, seed, save }: SearchProps) {
               className="outline"
               disabled={added}
               onClick={() => {
-                save(path, bib)
-                say('Saved to ' + path + '. Insert the citation from References.')
+                try {
+                  save(path, bib)
+                  say('Saved to ' + path + '. Insert the citation from References.')
+                } catch (error) {
+                  say((error as Error).message)
+                }
               }}
             >
               <Plus />

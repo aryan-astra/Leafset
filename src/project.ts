@@ -87,7 +87,7 @@ export function mainCandidates(files: Files) {
     (a, b) => Number(!/^main\.tex$/i.test(a)) - Number(!/^main\.tex$/i.test(b)),
   )
 }
-export type Citation = { key: string; title: string; source: string }
+export type Citation = { key: string; title: string; source: string; identifiers?: string[] }
 // These keys are inserted literally between the braces of a citation command.
 function citationKey(key: string) {
   return key !== '*' && /^[^\s\x00-\x1f,\\{}%#$^~"&]+$/.test(key)
@@ -134,7 +134,16 @@ function* bibEntries(text: string) {
               .map((field) => fields.get(field))
               .filter(Boolean)
               .join(' · ')
-            yield { key, title }
+            const identifiers = ['doi', 'eprint', 'url', 'howpublished']
+              .map((field) => fields.get(field) || '')
+              .filter(Boolean)
+              .map((id) =>
+                id
+                  .replace(/^(?:doi:|arxiv:|https?:\/\/(?:(?:dx\.)?doi\.org\/|arxiv\.org\/abs\/))\s*/i, '')
+                  .replace(/\\_/g, '_')
+                  .toLowerCase(),
+              )
+            yield { key, title, identifiers }
           }
           break
         }

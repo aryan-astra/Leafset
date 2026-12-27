@@ -1,3 +1,5 @@
+import type { Citation } from './project.ts'
+
 export type Article = { title: string; authors: string[]; year: string; id: string; arxiv?: boolean }
 
 const doi = /^10\.\d+\/[-A-Z0-9._();:/]+$/i
@@ -23,6 +25,18 @@ export function catalogArticles(rows: Article[]) {
     seen.add(id)
     return true
   })
+}
+
+export function referenceFor(article: Article, cites: Citation[]) {
+  const id = article.id.toLowerCase()
+  const existing = cites.find((c) => c.identifiers?.includes(id))
+  if (existing) return { key: existing.key, added: true }
+
+  const keys = new Set(cites.map((c) => c.key.toLowerCase()))
+  const base = (article.arxiv ? 'arxiv' : 'doi') + article.id.replace(/[^A-Za-z0-9]/g, '')
+  let key = base
+  for (let n = 2; keys.has(key.toLowerCase()); n++) key = base + '-' + n
+  return { key, added: false }
 }
 
 // Emit literal text. Even escaped unmatched braces can unbalance a BibTeX field.
