@@ -20,6 +20,7 @@ type SyncStatus = {
   conflicts?: number
   minutes: number
   paused?: boolean
+  stale?: boolean
 }
 const intervals = [1, 5, 15, 30, 60]
 let status: SyncStatus = {
@@ -45,11 +46,12 @@ export function useSyncStatus() {
   )
 }
 export function setSyncInterval(minutes: number) {
-  if (!intervals.includes(minutes)) return
+  if (!validLibrary() || !intervals.includes(minutes)) return
   localStorage.setItem(key + '.interval', String(minutes))
   emit({ minutes })
 }
 export function pauseSync(paused: boolean) {
+  if (!validLibrary()) return
   localStorage.setItem(key + '.paused', paused ? '1' : '0')
   if (paused) controller?.abort()
   emit({ paused })
@@ -139,14 +141,18 @@ async function syncSettings(drive: Drive, entries: RemoteFile[], signal: AbortSi
 }
 
 function validLibrary() {
+  if (!profile || status.stale) return false
   const current = currentProfile()
-  return profile && current?.provider === profile.provider && current.account === profile.account
+  if (current?.provider === profile.provider && current.account === profile.account) return true
+  controller?.abort()
+  emit({ error: 'Library changed in another tab. Reload to continue.', paused: true, stale: true })
+  return false
 }
 function changed() {
   window.dispatchEvent(new Event('leafset-library'))
 }
 async function run() {
-  if (!profile || status.paused || !validLibrary()) return
+  if (!profile || !validLibrary() || status.paused) return
   const request = new AbortController()
   controller = request
   const { signal } = request
@@ -159,6 +165,8 @@ async function run() {
           ? await folderDrive(profile.account, signal)
           : cloudDrive(profile, signal)
       const entries = await drive.list()
+      if (!validLibrary()) return
+      signal.throwIfAborted()
       const cursors: Cursors = JSON.parse(localStorage.getItem(key + '.versions') || '{}')
       const locks = (await navigator.locks.query()).held || []
       const result = await reconcile(drive, entries, await library(), {
@@ -181,6 +189,7 @@ async function run() {
           })
         },
       })
+      if (!validLibrary()) return
       signal.throwIfAborted()
       if (result.pulled) {
         changed()
@@ -188,8 +197,10 @@ async function run() {
       }
       emit({ pending: result.pending, conflicts: result.conflicts || status.conflicts })
       await syncSettings(drive, entries, signal)
+      if (!validLibrary()) return
       signal.throwIfAborted()
       if (result.error) throw Error(result.error)
+      if (result.pending) return
       const last = Date.now()
       localStorage.setItem(key + '.last', String(last))
       emit({ last })
@@ -217,11 +228,14 @@ export function syncNow(): Promise<void> {
   return inFlight
 }
 export async function leaveLibrary() {
-  if (!profile) return
+  if (!profile || !validLibrary()) return
   controller?.abort()
   await inFlight
-  if (profile.provider !== 'folder') await disconnectCloud(profile.provider)
-  switchLibrary()
+  await navigator.locks.request(key, async () => {
+    if (!profile || !validLibrary()) return
+    if (profile.provider !== 'folder') await disconnectCloud(profile.provider)
+    if (validLibrary()) switchLibrary()
+  })
 }
 
 export async function copyLocal(ids: string[]) {
@@ -234,6 +248,7 @@ export async function copyLocal(ids: string[]) {
     created: p.created,
   }))
   if (!copies.length) throw Error('Choose a project first.')
+  if (!validLibrary()) throw Error('Open a synced library first.')
   await persistMany(copies)
   changed()
   await inFlight
@@ -267,10 +282,7 @@ export function useDeviceSync(inside: boolean, projectId?: string) {
     window.addEventListener(
       'storage',
       (e) => {
-        if (!validLibrary()) {
-          controller?.abort()
-          emit({ error: 'Library changed in another tab. Reload to continue.', paused: true })
-        }
+        if (!validLibrary()) return
         if (e.key === key + '.paused') {
           if (e.newValue === '1') controller?.abort()
           emit({ paused: e.newValue === '1' })
