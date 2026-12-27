@@ -58,7 +58,14 @@ async function check(phone) {
   await end()
   await press('Control+s')
   await page.keyboard.insertText(' %sun')
-  for (let i = 0; i < 3; i++) await press('Shift+ArrowLeft')
+  if (phone) {
+    // Use a native selection on the touchscreen instead of a physical Shift key.
+    await page.waitForFunction(() => document.querySelector('.cm-content').textContent.endsWith('%sun'))
+    await source.evaluate(() => {
+      for (let i = 0; i < 3; i++) getSelection().modify('extend', 'backward', 'character')
+    })
+  } else for (let i = 0; i < 3; i++) await press('Shift+ArrowLeft')
+  await page.getByRole('button', { name: 'Edit selection' }).waitFor()
   await page.waitForFunction(() => document.querySelector('.cm-scroller').scrollTop > 1000)
   if (phone) await click('Toggle files')
   await click('part.tex')
