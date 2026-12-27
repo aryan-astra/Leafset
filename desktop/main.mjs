@@ -230,7 +230,17 @@ async function start() {
   await window.loadURL(origin + '/')
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+// Some AppImage launchers add --no-sandbox when the distribution blocks
+// user namespaces. Do not open documents with renderer isolation disabled.
+if (app.commandLine.hasSwitch('no-sandbox')) {
+  dialog.showErrorBox(
+    'Leafset needs the Chromium sandbox',
+    process.platform === 'linux'
+      ? 'This desktop cannot start the sandbox. On Ubuntu or Debian, use the Leafset .deb package.'
+      : 'Open Leafset without the sandbox override.',
+  )
+  app.exit(1)
+} else if (!app.requestSingleInstanceLock()) app.quit()
 else
   start().catch((error) => {
     dialog.showErrorBox(
