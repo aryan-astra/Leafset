@@ -14,7 +14,7 @@ import { compressForBackup } from './copies'
 import { demo } from './mode'
 import { scope } from './libraryProfile'
 import { cloudNames } from './cloudDrive'
-import { library, storedProject } from './storage'
+import { projectSummaries, storedProject } from './storage'
 
 export const backupIntervals = [1, 5, 15, 30, 60, 120, 360]
 type SavedDestination = { folder: Folder } | { service: Service }
@@ -209,15 +209,21 @@ function runBackup(ids?: string[], force = false): Promise<boolean> {
       try {
         if ('folder' in target && !(await folderPermission(target.folder)))
           throw Error('Allow access to the backup folder in Storage.')
-        const projects = ids ? await Promise.all(ids.map((id) => storedProject(id))) : await library()
+        const projects = ids
+          ? ids.map((id) => ({ id, name: 'Project', revision: undefined }))
+          : await projectSummaries()
         if (!ids) {
-          const existing = new Set(projects.map((p) => p?.id))
+          const existing = new Set(projects.map((p) => p.id))
           for (const id of Object.keys(plan.projects)) if (!existing.has(id)) delete plan.projects[id]
         }
-        for (const p of projects) {
+        for (const row of projects) {
           signal.throwIfAborted()
-          if (!p || plan.projects[p.id]?.revision === p.revision) continue
+          if (row.revision !== undefined && plan.projects[row.id]?.revision === row.revision) continue
           try {
+            // Load changed projects one at a time, with the newest committed revision.
+            const p = await storedProject(row.id)
+            if (!p || plan.projects[p.id]?.revision === p.revision) continue
+            signal.throwIfAborted()
             const { bytes, digest } = await compressForBackup(p)
             signal.throwIfAborted()
             if (plan.projects[p.id]?.digest !== digest) {
@@ -232,7 +238,7 @@ function runBackup(ids?: string[], force = false): Promise<boolean> {
           } catch (e) {
             signal.throwIfAborted()
             const message = (e as Error).message
-            error ||= `${p.name}: ${message}`
+            error ||= `${row.name}: ${message}`
             if (!('folder' in target) && needsReconnect(message)) {
               arm = undefined
               break
