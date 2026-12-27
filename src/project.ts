@@ -88,6 +88,61 @@ export function mainCandidates(files: Files) {
   )
 }
 export type Citation = { key: string; title: string; source: string }
+// These keys are inserted literally between the braces of a citation command.
+function citationKey(key: string) {
+  return key !== '*' && /^[^\s\x00-\x1f,\\{}%#$^~"&]+$/.test(key)
+}
+
+// Split only at the outer level. Titles and author names often contain commas,
+// nested braces, multiple lines, or @ signs. Do not expand macros or run TeX.
+function* bibEntries(text: string) {
+  const header = /%[^\r\n]*|@([\w-]+)\s*([({])/g
+  for (let match; (match = header.exec(text));) {
+    if (!match[1]) continue
+    const ignore = /^(comment|string|preamble)$/i.test(match[1])
+    const close = match[2] === '{' ? '}' : ')'
+    let start = header.lastIndex
+    let depth = 0
+    let quoted = false
+    let key: string | undefined
+    const fields = new Map<string, string>()
+    let i = start
+    for (; i < text.length; i++) {
+      const ch = text[i]
+      if (ch === '\\') i++
+      else if (ch === '{') depth++
+      else if (ch === '}' && depth) depth--
+      else if (!depth && !ignore && ch === '"') quoted = !quoted
+      else if (!depth && !quoted && !ignore && ch === '@' && key !== undefined) {
+        // Resume at a new entry after a missing closing delimiter.
+        i--
+        break
+      } else if (!depth && !quoted && (ch === ',' || ch === close)) {
+        const part = text.slice(start, i).trim()
+        if (key === undefined) key = part
+        else {
+          const field = /^(\w+)\s*=\s*([\s\S]+)$/.exec(part)
+          if (field) {
+            const value = field[2].replace(/^"|"$/g, '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim()
+            fields.set(field[1].toLowerCase(), value)
+          }
+        }
+        start = i + 1
+        if (ch === close) {
+          if (!ignore && citationKey(key)) {
+            const title = ['title', 'author', 'year']
+              .map((field) => fields.get(field))
+              .filter(Boolean)
+              .join(' · ')
+            yield { key, title }
+          }
+          break
+        }
+      }
+    }
+    header.lastIndex = i + 1
+  }
+}
 export function indexFiles(files: Files, main = 'main.tex') {
   const outline: { name: string; file: string; line: number; level: number }[] = []
   const sections = new Map<string, ((typeof outline)[number] | string)[]>()
@@ -96,19 +151,7 @@ export function indexFiles(files: Files, main = 'main.tex') {
   for (const [file, source] of Object.entries(files)) {
     if (typeof source !== 'string') continue
     if (/\.bib$/i.test(file))
-      for (const [entry, key] of source.matchAll(
-        /^\s*@(?!comment|string|preamble)\w+\s*[{(]\s*([^,\s]+),[^@]*/gim,
-      )) {
-        const field = (name: string) =>
-          entry
-            .match(new RegExp('\\b' + name + '\\s*=\\s*[{"]?([^}"\\n]+)', 'i'))?.[1]
-            .replace(/[{},]+$/, '') || ''
-        cites.push({
-          key,
-          title: [field('title'), field('author'), field('year')].filter(Boolean).join(' · '),
-          source: file,
-        })
-      }
+      for (const item of bibEntries(source)) cites.push({ ...item, source: file })
     if (!isTex(file)) continue
     const entries: ((typeof outline)[number] | string)[] = []
     sections.set(file, entries)
@@ -129,8 +172,10 @@ export function indexFiles(files: Files, main = 'main.tex') {
             level: cmd === 'subsubsection' ? 2 : cmd === 'subsection' ? 1 : 0,
           })
       }
-      for (const [, key] of s.matchAll(/\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}/g))
-        cites.push({ key, title: 'Inline reference', source: file })
+      for (const [, rawKey] of s.matchAll(/\\bibitem\s*(?:\[[^\]]*\]\s*)?\{([^}]+)\}/g)) {
+        const key = rawKey.trim()
+        if (citationKey(key)) cites.push({ key, title: 'Inline reference', source: file })
+      }
       for (const [, keys] of s.matchAll(
         /\\(?:cite\w*|parencite|textcite|autocite|nocite)\*?(?:\[[^\]]*\])*\{([^}]+)\}/g,
       ))
@@ -149,12 +194,17 @@ export function indexFiles(files: Files, main = 'main.tex') {
   }
   visit(main)
   for (const path of sections.keys()) visit(path)
-  const known = new Set(cites.map((c) => c.key))
+  const known = new Set<string>()
+  const repeated = new Set<string>()
+  for (const { key } of cites) {
+    if (known.has(key)) repeated.add(key)
+    known.add(key)
+  }
   return {
     outline,
     cites,
     missing: [...used].filter((k) => !known.has(k)),
-    duplicates: [...known].filter((k) => cites.filter((c) => c.key === k).length > 1),
+    duplicates: [...known].filter((key) => repeated.has(key)),
   }
 }
 /** File values are immutable in the editor. Replaced binaries conservatively miss. */
