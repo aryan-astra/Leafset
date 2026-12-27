@@ -42,17 +42,20 @@ export function snapshot({ files, main, engine }: Snapshot) {
 export function checkpoint(p: Project, why: string) {
   return [{ ...snapshot(p), comments: p.comments ?? {}, date: Date.now(), why }, ...p.history].slice(0, 12)
 }
+const deviceName = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$) *(?:\.|$)/i
 export function safePath(input: string) {
   const path = input.normalize('NFC')
   if (
     path.length > 240 ||
-    /[\x00-\x1f\\:*?"<>|]/.test(path) ||
+    /[\p{Cc}\p{Cs}\p{Bidi_Control}\\:*?"<>|]/u.test(path) ||
     path
       .split('/')
       .some(
         (x) =>
           !x.trim() ||
           x.startsWith('.') ||
+          x.endsWith('.') ||
+          deviceName.test(x) ||
           x !== x.trim() ||
           ['__proto__', 'constructor', 'prototype'].includes(x),
       )
@@ -62,9 +65,24 @@ export function safePath(input: string) {
     throw Error('Unsupported file: ' + path)
   return path
 }
+export function assertProjectPaths(paths: string[]) {
+  const files = new Set<string>()
+  const folders = new Set<string>()
+  for (const path of paths) {
+    const key = safePath(path).toLowerCase()
+    if (files.has(key)) throw Error('Duplicate file: ' + path)
+    if (folders.has(key)) throw Error('A folder already uses this file name: ' + path)
+    for (let i = key.indexOf('/'); i !== -1; i = key.indexOf('/', i + 1)) {
+      const folder = key.slice(0, i)
+      if (files.has(folder)) throw Error('A file already uses this folder name: ' + folder)
+      folders.add(folder)
+    }
+    files.add(key)
+  }
+}
 export function mainCandidates(files: Files) {
   const tex = Object.keys(files).filter((p) => isTex(p) && typeof files[p] === 'string')
-  const roots = tex.filter((p) => /^[ \t]*\\documentclass\b/m.test(textOf(files, p)))
+  const roots = tex.filter((p) => /^\uFEFF?[ \t]*\\documentclass\b/m.test(textOf(files, p)))
   return (roots.length ? roots : tex).sort(
     (a, b) => Number(!/^main\.tex$/i.test(a)) - Number(!/^main\.tex$/i.test(b)),
   )
