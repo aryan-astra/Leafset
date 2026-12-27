@@ -5,12 +5,15 @@ const limit = 500
 const ignored =
   /(^|\/)(?:__MACOSX|\.git|\.gitignore|\.gitattributes|\.latexmkrc|\.overleaf|\.DS_Store|\.idea|\.vscode|node_modules)(\/|$)|\.(?:aux|log|toc|synctex\.gz|fls|fdb_latexmk)$/i
 const editable = /\.(tex|bib|bbl|txt|cls|sty|bst|ltx|cfg|clo|tikz|md|csv|def|dtx|dat|bbx|cbx|latex)$/i
-export function pack(files: Files) {
+export function pack(files: Files, deterministic = false) {
+  const entries = Object.entries(files)
+  if (deterministic) entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return zipSync(
     Object.fromEntries(
-      Object.entries(files).map(([k, v]) => [safePath(k), typeof v === 'string' ? strToU8(v) : v]),
+      entries.map(([k, v]) => [safePath(k), typeof v === 'string' ? strToU8(v) : v]),
     ),
-    { level: 5 },
+    // ZIP timestamps use local wall time. Keep identical backups stable across time zones.
+    { level: 5, mtime: deterministic ? new Date(1980, 0, 1) : undefined },
   )
 }
 // One ordinary source ZIP per project. A numbered prefix disambiguates
