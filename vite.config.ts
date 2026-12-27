@@ -34,6 +34,11 @@ export default defineConfig({
     },
   ],
   server: {
+    // Build tools rename large temporary trees. Watching them can lock the
+    // directory on Windows and reload an editor during an unrelated build.
+    watch: {
+      ignored: ['**/.cache/**', '**/android/**/build/**', '**/android/.gradle/**', '**/film/out/**'],
+    },
     fs: {
       deny: [
         '.env',
