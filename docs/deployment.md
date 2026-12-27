@@ -4,7 +4,9 @@
 
 ## Release
 
-Cloudflare Pages watches `aryan-astra/Leafset` on GitHub. Pushing to `main` triggers a production build. Preview branches are disabled. Cloudflare’s Git integration performs the checkout. GitHub Actions and deployment credentials in this repository are unnecessary.
+Cloudflare Pages watches `aryan-astra/Leafset` on GitHub. A normal push to `main` triggers a production web build. Preview branches are disabled. The [GitHub app release workflow](ci.md) runs separately and stores installers and update files only on GitHub.
+
+For a GitHub-only release, begin the head commit message with `[CF-Pages-Skip] ` as documented in [Pages build controls](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/). This leaves GitHub Actions enabled and skips the Pages build. Keep the prefix on the tip of every push that must leave the hosted site unchanged.
 
 Pages installs the locked npm dependencies with Node 24, runs `npm run build:cloudflare` and publishes `dist`. Local runs write to `.cache/hosted-dist` to keep the local desktop server separate. A build needs network access to the npm registry and the pinned BusyTeX release on GitHub, plus a standard tar executable. The release archive is verified against its SHA-256 digest before extraction.
 
