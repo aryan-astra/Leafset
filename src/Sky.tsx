@@ -163,7 +163,7 @@ function render(
   let next = 1.4,
     index = 0
   const bursts: Nova[] = []
-  return (seconds: number, pointer: Pointer) => {
+  return (seconds: number, pointer: Pointer, resting = false) => {
     const phase = (seconds / 17 + 0.5) % 1
     const weight = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase)
     context.clearRect(0, 0, canvas.width, canvas.height)
@@ -199,7 +199,7 @@ function render(
       next = 1.4
       index = 0
     }
-    if (seconds >= next) {
+    if (!resting && seconds >= next) {
       const big = index % 3 === 1
       const angle = (index % 3 === 2 ? 0.94 : 0.32) + embers() * 0.32
       const x = cx - rx * Math.cos(angle),
@@ -218,6 +218,7 @@ function render(
         if (!clicks[i].paint(dust, now, pointer)) clicks.splice(i, 1)
       }
     }
+    return bursts.length > 0 || clicks.length > 0
   }
 }
 type Pointer = { x: number; y: number; weight: number }
@@ -367,14 +368,17 @@ export function Sky() {
     const impacts = generator(Math.floor(Math.random() * 2 ** 32))
     const pointer = { x: 0, y: 0, weight: 0 }
     const target = { ...pointer }
+    const idleDelay = 8000
     let worker: Worker | undefined,
       resizeFrame = 0,
       layout = ''
     let frame = 0,
       last = 0,
+      restAt = 0,
       clock = 0,
       draw: ReturnType<typeof render>
     function animate(now: number) {
+      frame = 0
       if (document.hidden || !draw) return
       if (reduced.matches) {
         clicks.length = 0
@@ -384,20 +388,30 @@ export function Sky() {
       }
       const dt = now - last
       if (dt >= 1000 / 36) {
-        clock += Math.min(90, dt) / 1000
+        // Finish any live plumes, then stop scheduling frames until the next interaction.
+        const resting = now >= restAt
+        clock += (resting ? dt : Math.min(90, dt)) / 1000
         const follow = 1 - Math.exp(-dt / 38)
         pointer.x = mix(pointer.x, target.x, follow)
         pointer.y = mix(pointer.y, target.y, follow)
         pointer.weight = mix(pointer.weight, target.weight, 1 - Math.exp(-dt / 130))
-        draw(clock, pointer)
+        const glowing = draw(clock, pointer, resting)
         last = now
+        if (resting && !glowing) return
       }
       frame = requestAnimationFrame(animate)
     }
     function resume() {
       cancelAnimationFrame(frame)
-      last = performance.now() - 30
-      animate(performance.now())
+      const now = performance.now()
+      restAt = now + idleDelay
+      last = now - 30
+      animate(now)
+    }
+    function wake() {
+      if (!draw || reduced.matches || document.hidden) return
+      if (!frame) resume()
+      else restAt = performance.now() + idleDelay
     }
     function stopWorker() {
       worker?.terminate()
@@ -443,9 +457,12 @@ export function Sky() {
         pointer.y = target.y
       }
       target.weight = 1
+      wake()
     }
     function leave() {
+      if (!target.weight) return
       target.weight = 0
+      wake()
     }
     function click(e: MouseEvent) {
       if (reduced.matches || e.detail === 0) return
@@ -462,6 +479,7 @@ export function Sky() {
           impacts,
         ),
       )
+      wake()
     }
     const observer = new ResizeObserver(resize)
     observer.observe(root)

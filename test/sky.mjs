@@ -17,9 +17,14 @@ try {
     await page.route('**/api/session', (route) =>
       route.fulfill({ json: { status: 'disconnected', sharing: false } }),
     )
+    await page.route('**/api/repository', (route) => route.fulfill({ json: { stars: 0 } }))
     await page.addInitScript(() => {
-      window.skyPaint = { bursts: [], clips: 0 }
-      const { translate, rotate, drawImage, clip } = CanvasRenderingContext2D.prototype
+      window.skyPaint = { bursts: [], clips: 0, frames: 0 }
+      const { translate, rotate, drawImage, clip, clearRect } = CanvasRenderingContext2D.prototype
+      CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+        if (this.canvas.matches('.sky canvas:first-child')) window.skyPaint.frames++
+        return clearRect.apply(this, args)
+      }
       CanvasRenderingContext2D.prototype.translate = function (x, y) {
         if (this.canvas.matches('.sky canvas:nth-child(2)')) this.burstOrigin = [x, y]
         return translate.call(this, x, y)
@@ -198,10 +203,16 @@ try {
     }
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.waitForTimeout(100)
-    await page.evaluate(() => (window.skyPaint.bursts = []))
+    const still = await page.evaluate(() => {
+      window.skyPaint.bursts = []
+      return window.skyPaint.frames
+    })
     await click(x, y)
     await page.waitForTimeout(250)
     assert.deepEqual(await page.evaluate(() => window.skyPaint.bursts), [])
+    assert.equal(await page.evaluate(() => window.skyPaint.frames), still)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.waitForFunction((count) => window.skyPaint.frames > count + 1, still)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     assert.deepEqual(errors, [])
     await page.close()
