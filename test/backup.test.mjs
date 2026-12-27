@@ -27,6 +27,29 @@ test('An empty, explicitly selected root survives alongside another document', (
   )
   assert.equal(restore(backup(p), 'backup.zip').main, 'draft.tex')
 })
+test('a full 500-file backup can be recovered without silently changing the chosen root', () => {
+  const files = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [i + '.tex', 'data']))
+  const p = project('Full', files, '40.tex')
+  const bytes = backup(p)
+  const copy = restore(bytes, 'backup.zip')
+  assert.deepEqual(copy.files, p.files)
+  assert.equal(copy.main, p.main)
+  const reordered = { ...p, files: Object.fromEntries(Object.entries(files).reverse()) }
+  assert.deepEqual(backup(reordered), bytes)
+  assert.throws(() => backup({ ...p, files: { ...files, 'extra.tex': 'extra' } }), /500/)
+})
+test('a damaged Leafset manifest cannot fall back to the wrong root or compiler', () => {
+  for (const meta of [
+    { main: 'missing.tex', engine: 'pdfLaTeX' },
+    { main: 'main.tex', engine: 'unknown' },
+  ]) {
+    const zip = pack({
+      'main.tex': 'different',
+      'Leafset-backup.txt': JSON.stringify({ format: 'Leafset/1', name: 'Sample', ...meta }),
+    })
+    assert.throws(() => restore(zip, 'backup.zip'), /backup/i)
+  }
+})
 test('Automatic backup detects document and settings changes and ignores local history', async () => {
   const p = project('Example', { 'main.tex': 'draft', 'asset.pdf': new Uint8Array([0, 1]) }, 'main.tex')
   const original = await fingerprint(p)

@@ -3,6 +3,15 @@ import assert from 'node:assert/strict'
 import { encodeSync, decodeSync, initialVersion } from '../src/syncArchive.ts'
 import { project } from '../src/project.ts'
 import { unpack } from '../src/archive.ts'
+test('500 files survive a sync ZIP including its private manifest', async () => {
+  const files = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [i + '.tex', 'hello']))
+  const p = project('Full', files, '100.tex')
+  const { bytes, version } = await encodeSync(p, p.id, initialVersion, false)
+  const { project: result } = await decodeSync(bytes, p.id, initialVersion, version)
+  assert.deepEqual(result.files, p.files)
+  assert.equal(result.main, p.main)
+  assert.throws(() => unpack(bytes), /500/)
+})
 test('sync ZIP preserves sources, comments, dates, stars and IDs without transient data', async () => {
   const p = project(
     'Synthetic',

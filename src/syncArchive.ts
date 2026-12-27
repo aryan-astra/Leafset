@@ -57,7 +57,7 @@ export async function encodeSync(p: Project, id: string, parent: string, starred
     engine: p.engine,
     comments: comments(p.comments, p.files),
   })
-  const bytes = pack({ ...p.files, [manifest]: info })
+  const bytes = pack({ ...p.files, [manifest]: info }, true)
   const { signature, version } = await digest(p, id, parent, starred)
   // Validate the exact archive before acknowledging it as recoverable.
   await decodeSync(bytes, id, parent, version)
@@ -65,7 +65,7 @@ export async function encodeSync(p: Project, id: string, parent: string, starred
 }
 
 export async function decodeSync(bytes: Uint8Array, id: string, parent: string, version: string) {
-  const files = unpack(bytes),
+  const files = unpack(bytes, false, manifest),
     raw = files[manifest]
   if (typeof raw !== 'string' || raw.length > 2_000_000) throw Error('Invalid sync metadata.')
   delete files[manifest]
