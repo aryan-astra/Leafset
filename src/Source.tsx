@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
 import { StreamLanguage, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
-import { EditorSelection, Transaction } from '@codemirror/state'
+import { EditorSelection, Transaction, type ChangeSet } from '@codemirror/state'
 import { historyField } from '@codemirror/commands'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete'
@@ -25,6 +25,27 @@ export function useSourceHistory(tabs: string[], files: Files) {
       if (!tabs.includes(file) || files[file] !== saved.text) cache.current.delete(file)
   }, [tabs, files])
   return cache
+}
+
+// CodeMirror counts each line break once. Replay edits against the original text so
+// unchanged lines retain their exact separators, including in mixed Windows files.
+function editedText(source: string, changes: ChangeSet, separator: string) {
+  let extra = 0,
+    next = source.indexOf('\r\n')
+  function offset(position: number) {
+    while (next >= 0 && next < position + extra) {
+      extra++
+      next = source.indexOf('\r\n', next + 2)
+    }
+    return position + extra
+  }
+  let result = '',
+    at = 0
+  changes.iterChanges((from, to, _a, _b, insert) => {
+    result += source.slice(at, offset(from)) + insert.sliceString(0, insert.length, separator)
+    at = offset(to)
+  })
+  return result + source.slice(at)
 }
 
 export type Jump = { file: string; line: number }
@@ -111,6 +132,11 @@ type Props = {
 }
 export function Source(props: Props) {
   const root = useRef<HTMLDivElement>(null)
+  const raw = useRef(props.text)
+  const separator = useRef('\n')
+  useLayoutEffect(() => {
+    separator.current = props.text.match(/\r\n?|\n/)?.[0] ?? separator.current
+  }, [props.text])
   const latest = useRef(props)
   latest.current = props
   useLayoutEffect(() => {
@@ -161,8 +187,13 @@ export function Source(props: Props) {
           u.changes.iterChangedRanges((from, to) => {
             removed += to - from
           })
-          if (u.docChanged && !u.transactions.some((t) => t.annotation(Transaction.remote)))
-            latest.current.onEdit(u.state.doc.toString())
+          if (u.docChanged && !u.transactions.some((t) => t.annotation(Transaction.remote))) {
+            raw.current =
+              separator.current !== '\n' || raw.current.includes('\r')
+                ? editedText(raw.current, u.changes, separator.current)
+                : u.state.doc.toString()
+            latest.current.onEdit(raw.current)
+          }
           if (u.selectionSet || u.docChanged)
             latest.current.onSelect(u.state.selection.main.to - u.state.selection.main.from)
         }),
@@ -193,7 +224,8 @@ export function Source(props: Props) {
   }, [])
   useLayoutEffect(() => {
     const v = props.view.current
-    if (!v) return
+    if (!v || props.text === raw.current) return
+    raw.current = props.text
     const before = v.state.doc.toString(),
       after = props.text.replace(/\r\n?/g, '\n')
     if (before === after) return

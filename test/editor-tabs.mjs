@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium, devices } from 'playwright'
-import { pack } from '../src/archive.ts'
+import { readFile } from 'node:fs/promises'
+import { pack, unpack } from '../src/archive.ts'
 
 const host = 'http://127.0.0.1:' + (process.env.LEAFSET_PORT || 4173)
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -88,6 +89,16 @@ async function check(phone) {
   await click('part.tex')
   await click('Redo')
   assert.equal(await source.textContent(), 'Part two')
+
+  if (!phone) {
+    await click('Project settings')
+    const download = page.waitForEvent('download')
+    await click('Export source ZIP')
+    const files = unpack(await readFile(await (await download).path()))
+    assert.equal(files['main.tex'], main + ' %sky')
+    assert.equal(files['part.tex'], 'Part two')
+    await click('Close')
+  }
 
   // A snapshot restored while a different tab is active invalidates old undo stacks.
   await click('History')
