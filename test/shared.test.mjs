@@ -89,3 +89,17 @@ test('Compacting the local log never retransmits a full attachment for a keystro
   assert.equal(restored.files['main.tex'], 'page 99')
   assert.deepEqual(restored.files['large.png'], files['large.png'])
 })
+test('Relayed inserts and deletions survive a restart before their dependencies arrive', () => {
+  for (const suffix of [' added later', '']) {
+    const [sender, receiver] = pair()
+    const edit = (text) => sender.put({ ...p, files: { ...p.files, 'main.tex': text } }, 'Editor')
+    const first = edit('start middle end added')
+    const later = edit('start middle end' + suffix)
+    receiver.merge(later)
+    assert.equal(receiver.pending, true)
+    const restored = new SharedDocument(receiver.id, structuredClone(receiver.state))
+    restored.merge(first)
+    assert.equal(restored.pending, false)
+    assert.deepEqual(restored.read(), sender.read())
+  }
+})

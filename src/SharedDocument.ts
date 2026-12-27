@@ -77,6 +77,9 @@ export class SharedDocument {
   get ready() {
     return !!this.entries.size
   }
+  get pending() {
+    return !!(this.doc.store.pendingStructs || this.doc.store.pendingDs)
+  }
   diff(vector?: Uint8Array) {
     return Y.encodeStateAsUpdate(this.doc, vector)
   }
@@ -86,7 +89,11 @@ export class SharedDocument {
   merge(update: Uint8Array) {
     const prev = this.updates
     Y.applyUpdate(this.doc, update, 'remote')
-    return prev === this.updates ? undefined : this.read()
+    const fields = prev === this.updates ? undefined : this.read()
+    // An update relayed via another editor can arrive before its dependencies.
+    // Yjs emits only integrated changes. Its full encoding also keeps pending ones.
+    if (this.pending) this.updates = [this.diff()]
+    return fields
   }
   put(value: SharedFields, author: string) {
     const old = this.previous
