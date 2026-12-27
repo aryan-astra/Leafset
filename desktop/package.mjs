@@ -78,7 +78,7 @@ if (!process.argv.includes('--web-only')) {
   // No repository checkout, .env, developer SDK cache or provider files.
   const { Platform, build } = builder
   const dir = process.argv.includes('--dir')
-  const target = { win32: 'nsis', linux: 'AppImage', darwin: 'dmg' }[process.platform]
+  const target = { win32: 'nsis', linux: ['AppImage', 'deb'], darwin: 'dmg' }[process.platform]
   const icon = join(root, 'public/favicon.svg')
   await build({
     projectDir: desktop,
@@ -115,6 +115,10 @@ if (!process.argv.includes('--web-only')) {
         createDesktopShortcut: true,
       },
       linux: { icon, category: 'Office' },
+      deb: {
+        artifactName: names['linux-x64-deb'],
+        maintainer: 'Leafset contributors <aryan-astra@users.noreply.github.com>',
+      },
       mac: { icon, category: 'public.app-category.productivity', identity: '-', hardenedRuntime: false },
     },
   })

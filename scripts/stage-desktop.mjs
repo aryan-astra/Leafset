@@ -10,10 +10,13 @@ await mkdir(shipment, { recursive: true })
 for (const file of [
   names[platform],
   platform + '.runtime',
-  ...(platform === 'linux-x64' ? [names.web] : []),
+  ...(platform === 'linux-x64' ? [names.web, names['linux-x64-deb']] : []),
 ]) {
   const path = join('.cache/packages', file)
-  if (file === names[platform] && (await stat(path)).size < 150_000_000)
+  if (
+    (file === names[platform] || file === names['linux-x64-deb']) &&
+    (await stat(path)).size < 150_000_000
+  )
     throw Error('Installer too small to contain the offline runtime')
   await copyFile(path, join(shipment, file))
 }

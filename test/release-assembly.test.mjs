@@ -114,11 +114,11 @@ test('a partial upload stays private and a retry replaces only the failed file',
   state.corrupt = 'SHA256SUMS.txt'
   await assert.rejects(publish, /remains a draft/)
   assert.equal(state.published, false)
-  assert.equal(state.uploads.length, 8)
+  assert.equal(state.uploads.length, 9)
   state.corrupt = undefined
   await publish()
   assert.equal(state.published, true)
-  assert.deepEqual(state.uploads.slice(8), ['SHA256SUMS.txt'])
+  assert.deepEqual(state.uploads.slice(9), ['SHA256SUMS.txt'])
   await assert.rejects(publish, /already in use/)
 })
 

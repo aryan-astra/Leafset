@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { activateWeb, download, latest } from './updates.mjs'
+import { activateWeb, desktopTarget, download, latest } from './updates.mjs'
 
 export function updater(window, dir, installed, key, closeSafely) {
   let busy = false
@@ -30,7 +30,7 @@ export function updater(window, dir, installed, key, closeSafely) {
       const child = spawn(file, ['--updated'], { detached: true, stdio: 'ignore', windowsHide: true })
       await once(child, 'spawn')
       child.unref()
-    } else if (process.platform === 'linux') {
+    } else if (process.platform === 'linux' && process.env.APPIMAGE) {
       const path = process.env.APPIMAGE
       if (!path?.endsWith('.AppImage') || !(await lstat(path)).isFile())
         throw Error('Open the installed AppImage to update it.')
@@ -46,7 +46,7 @@ export function updater(window, dir, installed, key, closeSafely) {
       app.relaunch({ execPath: path, args: [] })
     } else {
       const problem = await shell.openPath(file)
-      if (problem) throw Error('Could not open the update disk image.')
+      if (problem) throw Error('Could not open the system installer.')
     }
   }
 
@@ -79,7 +79,8 @@ export function updater(window, dir, installed, key, closeSafely) {
         if (manual) await notify('An update is ready.', 'Restart Leafset to finish installing it.')
         return
       }
-      const result = await latest(installed, process.platform + '-' + process.arch, key)
+      const target = desktopTarget(process.platform, process.arch, process.env.APPIMAGE)
+      const result = await latest(installed, target, key)
       if (window.isDestroyed()) return
       if (!result) {
         if (showStatus) await notify('You’re up to date.', 'Leafset ' + installed.version)
@@ -123,17 +124,20 @@ export function updater(window, dir, installed, key, closeSafely) {
         if (choice.response === 0) await closeSafely(() => app.relaunch({ args: [] }))
       } else {
         const mac = process.platform === 'darwin'
+        const deb = target === 'linux-x64-deb'
         const choice = await notify(
           'Download verified.',
           mac
             ? 'Leafset will close. Drag the new app into Applications and confirm replacement in Finder.'
-            : 'Save your work, close Leafset and install the update.',
+            : deb
+              ? 'Leafset will close. Confirm the update in your system package installer.'
+              : 'Save your work, close Leafset and install the update.',
           [mac ? 'Open disk image' : 'Install update', 'Cancel'],
         )
         if (choice.response === 0) {
           await closeSafely(async () => {
             await install(file)
-            // Windows and macOS still need the downloaded installer after exit.
+            // The system installer may need the verified file after Leafset exits.
             staging = undefined
           })
         }

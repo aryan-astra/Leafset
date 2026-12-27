@@ -11,6 +11,7 @@ import {
   chooseUpdate,
   currentWeb,
   decodeWeb,
+  desktopTarget,
   download,
   latest,
   parseManifest,
@@ -62,11 +63,18 @@ test('desktop updates reject unsigned, foreign, downgraded and malformed release
   assert.equal(chooseUpdate(release, { ...installed, version: '0.2.10' }, platform), undefined)
   assert.equal(chooseUpdate(release, { ...installed, version: '0.3.0' }, platform), undefined)
   assert.equal(asset.name, names.web)
-  for (const target of ['win32-x64', 'linux-x64', 'darwin-arm64', 'darwin-x64']) {
+  for (const target of ['win32-x64', 'linux-x64', 'linux-x64-deb', 'darwin-arm64', 'darwin-x64']) {
     const next = chooseUpdate(release, { ...installed, runtime: sha256('different') }, target)
     assert.equal(next.name, names[target])
     assert.equal(next.web, false)
   }
+})
+
+test('Linux updates preserve the installed package format', () => {
+  assert.equal(desktopTarget('linux', 'x64', '/apps/Leafset.AppImage'), 'linux-x64')
+  assert.equal(desktopTarget('linux', 'x64'), 'linux-x64-deb')
+  assert.equal(desktopTarget('win32', 'x64'), 'win32-x64')
+  assert.equal(desktopTarget('darwin', 'arm64'), 'darwin-arm64')
 })
 
 test('only trusted GitHub assets for the exact version can install', async () => {

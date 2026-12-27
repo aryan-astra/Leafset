@@ -35,11 +35,16 @@ export function assetNames(version) {
   return {
     'win32-x64': prefix + 'windows-x64.exe',
     'linux-x64': prefix + 'linux-x64.AppImage',
+    'linux-x64-deb': prefix + 'linux-amd64.deb',
     'darwin-x64': prefix + 'macos-x64.dmg',
     'darwin-arm64': prefix + 'macos-arm64.dmg',
     android: prefix + 'android.apk',
     web: prefix + 'desktop.web.gz',
   }
+}
+
+export function desktopTarget(platform, arch, appImage) {
+  return platform + '-' + arch + (platform === 'linux' && !appImage ? '-deb' : '')
 }
 
 export function parseManifest(envelope, publicKey) {

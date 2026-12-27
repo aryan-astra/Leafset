@@ -48,7 +48,11 @@ const notes = [
   '### Install Leafset',
   '',
   '- ' + link(names['win32-x64'], 'Windows x64 installer'),
-  '- ' + link(names['linux-x64'], 'Linux x64 AppImage') + ' · make the file executable before opening.',
+  '- Linux x64 · ' +
+    link(names['linux-x64-deb'], 'Debian / Ubuntu package') +
+    ' or ' +
+    link(names['linux-x64'], 'AppImage') +
+    ' for systems with FUSE and unprivileged user namespaces.',
   '- macOS · ' +
     link(names['darwin-arm64'], 'Apple silicon') +
     ' or ' +
