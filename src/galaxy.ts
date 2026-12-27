@@ -9,9 +9,14 @@ export function generator(seed: number) {
     return seed / 4294967296
   }
 }
-const random = generator(1643)
-const field = Float32Array.from({ length: 256 * 256 }, () => random() - 0.5)
+// The editor and theme picker share the generator, but never need a cloud texture.
+let field: Float32Array | undefined
 function noise(x: number, y: number) {
+  if (!field) {
+    const random = generator(1643)
+    field = new Float32Array(256 * 256)
+    for (let i = 0; i < field.length; i++) field[i] = random() - 0.5
+  }
   const a = Math.floor(x),
     b = Math.floor(y),
     u = fade(x - a),
@@ -52,17 +57,25 @@ export function geometry(width: number, height: number, headingWidth: number) {
   return { width, height, cx, cy, rx, ry, spread, density, end, lightEnd }
 }
 export type Orbit = ReturnType<typeof geometry>
+export function starScale(width: number, height: number, pixelRatio: number) {
+  // Keep subpixel detail on phones without allocating a screen-sized 2x layer on large monitors.
+  return Math.min(pixelRatio, 2, Math.sqrt(2_000_000 / (width * height)))
+}
 export function distance({ cx, cy, rx, ry, spread }: Orbit) {
   return (x: number, y: number) => {
     const u = (x - cx) / rx,
-      v = (y - cy) / ry
-    return (u * u + v * v - 1) / (2 * spread * Math.hypot(u / rx, v / ry))
+      v = (y - cy) / ry,
+      dx = u / rx,
+      dy = v / ry
+    return (u * u + v * v - 1) / (2 * spread * Math.sqrt(dx * dx + dy * dy))
   }
 }
 // Overscan gives the rotating dust lane room beyond the bottom and right edges.
 export function rasterize(orbit: Orbit) {
   const { width, height, spread, density, end, lightEnd } = orbit
-  const cols = Math.ceil(Math.round(width * density) * 1.18),
+  // Beyond the taper every column is transparent. Keep one for bilinear sampling.
+  const fadeWidth = width * 0.155
+  const cols = Math.ceil((end + fadeWidth) * density) + 1,
     rows = Math.ceil(Math.round(height * density) * 1.23)
   const image = new ImageData(cols, rows),
     rng = generator(72943)
@@ -71,7 +84,7 @@ export function rasterize(orbit: Orbit) {
   for (let i = 0; i < cols; i++) {
     const x = i / density,
       t = x / width
-    const taper = fade((end + width * 0.155 - x) / (width * 0.155))
+    const taper = fade((end + fadeWidth - x) / fadeWidth)
     if (taper === 0) break
     const tint = fade((lightEnd - x) / (width * 0.24))
     const a = x / spread

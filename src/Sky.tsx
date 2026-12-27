@@ -6,6 +6,7 @@ import {
   generator,
   clouds,
   geometry,
+  starScale,
   distance,
   displaceGas,
   rasterize,
@@ -28,11 +29,11 @@ function render(
   const context = canvas.getContext('2d')!
   canvas.width = Math.round(width * density)
   canvas.height = Math.round(height * density)
-  const scale = Math.min(devicePixelRatio, 2)
+  const scale = starScale(width, height, devicePixelRatio)
   stars.width = Math.round(width * scale)
   stars.height = Math.round(height * scale)
   const dust = stars.getContext('2d')!
-  dust.scale(scale, scale)
+  dust.scale(stars.width / width, stars.height / height)
   const plate = document.createElement('canvas')
   plate.width = cols
   plate.height = rows
