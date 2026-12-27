@@ -4,19 +4,27 @@ import { type Snapshot, textOf } from './project.ts'
 import { gunzipSync, strFromU8 } from 'fflate'
 
 export type Position = { page: number; line: number; file: string; y: number; x: number }
-export function positions(bytes: Uint8Array | undefined, files: string[]) {
+export function positions(bytes: Uint8Array | undefined, files: string[], main = '') {
   const points: Position[] = []
   if (!bytes) return points
+  const directory = main.slice(0, main.lastIndexOf('/') + 1)
+  const paths = [...files].sort((a, b) => b.length - a.length)
   const tags = new Map<string, string>()
   let page = 0,
     lastY = 0
   try {
     const text = strFromU8(bytes[0] === 31 ? gunzipSync(bytes) : bytes)
-    for (const s of text.split('\n')) {
+    // Avoid allocating an array of every line for large SyncTeX files.
+    let start = 0
+    while (start < text.length && points.length < 180000) {
+      const end = text.indexOf('\n', start)
+      const s = text.slice(start, end < 0 ? text.length : end)
+      start = end < 0 ? text.length : end + 1
       if (s.startsWith('Input:')) {
         const [, tag, ...rest] = s.split(':')
-        const path = rest.join(':').replaceAll('/./', '/')
-        const file = files.find((f) => path === f || path.endsWith('/' + f))
+        const path = rest.join(':').trimEnd().replaceAll('/./', '/').replace(/^\.\//, '')
+        const local = path.startsWith('/') ? path : directory + path
+        const file = paths.find((f) => local === f || local.endsWith('/' + f))
         if (file) tags.set(tag, file)
       } else if (s.startsWith('{')) page = Number(s.slice(1))
       else if (page) {
@@ -24,7 +32,7 @@ export function positions(bytes: Uint8Array | undefined, files: string[]) {
         if (!m) continue
         const file = tags.get(m[1])
         if (m[4] !== '=') lastY = Number(m[4])
-        if (file && Number(m[2]) > 0 && points.length < 180000)
+        if (file && Number(m[2]) > 0)
           points.push({ file, line: Number(m[2]), page, x: +m[3] / 65781.76, y: lastY / 65781.76 })
       }
     }
@@ -130,7 +138,7 @@ export class Compiler {
         throw Error(log || 'No PDF generated. Check the main file and installed packages.')
       return {
         pdf: result.pdf,
-        map: positions(result.synctex, Object.keys(p.files)),
+        map: positions(result.synctex, Object.keys(p.files), p.main),
         log,
         ms: Math.round(performance.now() - start),
       }
