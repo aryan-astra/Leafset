@@ -51,9 +51,18 @@ import {
 import { undo, redo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
 import { Source, selectLine, lineAt, useSourceHistory, type Jump } from './Source'
-import { safePath, isTex, indexFiles, snapshot, textOf, type Project, type Engine } from './project'
+import {
+  assertProjectPaths,
+  safePath,
+  isTex,
+  indexFiles,
+  snapshot,
+  textOf,
+  type Project,
+  type Engine,
+} from './project'
 import { diagnostic, type Position } from './compile'
-import { readImport } from './archive'
+import { isEditablePath, readImport } from './archive'
 import { download } from './storage'
 import { useProject } from './useProject'
 import { useBuild } from './useBuild'
@@ -108,7 +117,7 @@ export default function Workspace({
   const [full, expand] = useState(false)
   const [dialog, show] = useState('')
   const [name, rename] = useState('')
-  const [selected, pick] = useState('')
+  const [selected, pick] = useState<{ path: string; value: string | Uint8Array }>()
   const [warning, warn] = useState('')
   const [find, search] = useState('')
   const [selection, count] = useState(0)
@@ -313,14 +322,19 @@ export default function Workspace({
   function add() {
     upload.current?.click()
   }
+  function exportSource() {
+    try {
+      zipProject(latest.current)
+    } catch (error) {
+      warn((error as Error).message)
+    }
+  }
   async function attach(list: File[]) {
     if (!list.length) return
     try {
       const files = await readImport(list)
       const existing = Object.keys(latest.current.files)
-      for (const path of Object.keys(files))
-        if (existing.some((f) => f.toLowerCase() === path.toLowerCase()))
-          throw Error('A file named ' + path + ' already exists. Rename it before adding this file.')
+      assertProjectPaths([...existing, ...Object.keys(files)])
       change({ files: { ...latest.current.files, ...files } }, 'Before import')
       const pdf = Object.keys(files).find(isPdf)
       if (pdf) open(pdf)
@@ -331,22 +345,27 @@ export default function Workspace({
   }
   function createFile() {
     try {
+      const current = latest.current
       const path = safePath(name.trim())
-      if (paths.some((f) => f.toLowerCase() === path.toLowerCase()))
-        throw Error('A file with that name exists.')
-      if (!/\.(tex|cls|sty|bib|txt|md|csv|bst)$/i.test(path))
-        throw Error('Use .tex, .bib, .sty, .cls, .bst, .csv, .md or .txt.')
-      if (selected === p.main && !isTex(path)) throw Error('The main document needs a .tex extension.')
-      const files = { ...p.files, [path]: selected ? p.files[selected] : '' }
-      const comments = { ...p.comments }
-      if (selected) {
-        if (comments[selected]) comments[path] = comments[selected]
-        delete comments[selected]
-        delete files[selected]
-        openTabs((prev) => prev.filter((f) => f !== selected))
+      const before = selected?.path
+      if (path === before) return show('')
+      if (selected && current.files[selected.path] !== selected.value)
+        throw Error('This file changed. Cancel and open it again before renaming.')
+      assertProjectPaths([...Object.keys(current.files).filter((f) => f !== before), path])
+      if (!isEditablePath(path))
+        throw Error('Use a supported text file extension such as .tex, .bib or .sty.')
+      if (before === current.main && !isTex(path))
+        throw Error('The main document needs a .tex extension.')
+      const files = { ...current.files, [path]: selected?.value ?? '' }
+      const comments = { ...current.comments }
+      if (before) {
+        if (comments[before]) comments[path] = comments[before]
+        delete comments[before]
+        delete files[before]
+        openTabs((prev) => prev.filter((f) => f !== before))
       }
       change(
-        { files, comments, main: selected === p.main ? path : p.main },
+        { files, comments, main: before === current.main ? path : current.main },
         selected ? 'Before renaming' : 'Before adding file',
       )
       show('')
@@ -356,15 +375,20 @@ export default function Workspace({
     }
   }
   function remove() {
-    const files = { ...p.files }
-    delete files[selected]
-    const comments = { ...p.comments }
-    delete comments[selected]
-    change({ files, comments }, 'Before removal')
-    openTabs((t) => t.filter((f) => f !== selected))
-    if (ref === selected) reference('')
-    if (active === selected) open(p.main)
+    if (!selected) return
+    const current = latest.current
+    const { path, value } = selected
     show('')
+    if (current.main === path || current.files[path] !== value)
+      return warn('This file changed. Review it again before removing it.')
+    const files = { ...current.files }
+    delete files[path]
+    const comments = { ...current.comments }
+    delete comments[path]
+    change({ files, comments }, 'Before removal')
+    openTabs((t) => t.filter((f) => f !== path))
+    if (ref === path) reference('')
+    if (active === path) open(current.main)
   }
   function locate() {
     if (!view.current || !engine.output || !engine.fresh) return
@@ -485,7 +509,7 @@ export default function Workspace({
       {error && (
         <div className="unsaved">
           {error}
-          <button onClick={() => zipProject(p)}>Save ZIP</button>
+          <button onClick={exportSource}>Save ZIP</button>
         </div>
       )}
       <nav className="phoneNav">
@@ -525,7 +549,7 @@ export default function Workspace({
                     title="New file"
                     onClick={() => {
                       rename('')
-                      pick('')
+                      pick(undefined)
                       show('New file')
                     }}
                   >
@@ -551,7 +575,7 @@ export default function Workspace({
                           name: 'Rename file',
                           icon: <Pencil />,
                           run: () => {
-                            pick(f)
+                            pick({ path: f, value: p.files[f] })
                             rename(f)
                             show('Rename file')
                           },
@@ -579,7 +603,7 @@ export default function Workspace({
                           danger: true,
                           icon: <Trash2 />,
                           run: () => {
-                            pick(f)
+                            pick({ path: f, value: p.files[f] })
                             show('Remove file')
                           },
                         },
@@ -953,7 +977,7 @@ export default function Workspace({
                 </select>
               </label>
               <div className="choices">
-                <button onClick={() => zipProject(p)}>
+                <button onClick={exportSource}>
                   <Download />
                   Export source ZIP
                 </button>
@@ -1021,10 +1045,9 @@ export default function Workspace({
               }
               save={(path, bib) => {
                 const files = latest.current.files
-                if (Object.hasOwn(files, path) && typeof files[path] !== 'string') {
-                  warn('Choose an editable bibliography file.')
-                  return
-                }
+                if (!Object.hasOwn(files, path)) assertProjectPaths([...Object.keys(files), path])
+                else if (typeof files[path] !== 'string')
+                  throw Error('Choose an editable bibliography file.')
                 change(
                   { files: { ...files, [path]: textOf(files, path).trimEnd() + '\n\n' + bib + '\n' } },
                   'Before adding reference',
@@ -1076,7 +1099,7 @@ export default function Workspace({
           )}
           {dialog === 'Remove file' && (
             <>
-              <p>Remove {selected} from this project?</p>
+              <p>Remove {selected?.path} from this project?</p>
               <button onClick={remove} className="danger">
                 Remove
               </button>
@@ -1089,8 +1112,7 @@ export default function Workspace({
                 if (dialog === 'Rename project') {
                   change({ name: name.trim() })
                   show('')
-                } else if (!selected || selected !== p.main || isTex(name)) createFile()
-                else warn('The main document must keep its .tex extension.')
+                } else createFile()
               }}
             >
               <input
