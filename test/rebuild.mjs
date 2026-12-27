@@ -13,6 +13,11 @@ try {
       }
       postMessage(...args) {
         if (this.tex) window.jobs++
+        if (window.holdBuild && args[0]?.main_tex_path) {
+          window.holdBuild = false
+          window.resumeBuild = () => super.postMessage(...args)
+          return
+        }
         return super.postMessage(...args)
       }
     }
@@ -60,6 +65,20 @@ try {
   assert.equal(jobCount, 0)
   assert.equal(await build('Unchanged'), 0)
   console.log('Exact build reuse passed')
+
+  // Hold a bad snapshot until a valid edit has superseded it, even on fast machines.
+  await page.evaluate(() => (window.holdBuild = true))
+  await page.locator('.cm-content').focus()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.insertText('\\UnknownLeafsetCommand\n')
+  await click('Build')
+  await page.waitForFunction(() => !!window.resumeBuild)
+  await click('Undo')
+  await page.evaluate(() => window.resumeBuild())
+  await page.locator('.problem').filter({ hasText: /Source changed during build/ }).waitFor()
+  assert.equal(await page.locator('.problem').getByText(/Line \d+/).count(), 0)
+  assert.equal(await build('Recovered'), 0)
+  console.log('Ignored stale diagnostics and kept the last good PDF')
 } finally {
   await b.close()
 }

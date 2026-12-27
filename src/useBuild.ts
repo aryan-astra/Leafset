@@ -79,16 +79,18 @@ export function useBuild(
     attempted.current = project
     fail('')
     preview(undefined)
+    const changed = 'Source changed during build. Build again for the newest revision.'
     try {
       const result = lookup(project)?.output ?? (await run(project))
       if (!matches(latest.current, project)) {
-        fail('Source changed during build. Build again for the newest revision.')
+        fail(changed)
         return
       }
       accept(project, result)
       if (exportFile) download(latest.current.name + '.pdf', result.pdf, 'application/pdf')
     } catch (e) {
-      fail((e as Error).message)
+      // Old line numbers can point into an unrelated revision or a different main file.
+      fail(matches(latest.current, project) ? (e as Error).message : changed)
     }
   }
   useEffect(() => {
