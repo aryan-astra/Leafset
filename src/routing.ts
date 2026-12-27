@@ -175,13 +175,23 @@ type LanguageModel = {
   }>
 }
 export async function onDevice(job: Job, signal: AbortSignal) {
-  const model = (window as Window & { LanguageModel?: LanguageModel }).LanguageModel
-  if (!model || (await model.availability()) !== 'available')
-    throw Error('No installed browser model is ready. Select a different route in Settings.')
   signal.throwIfAborted()
+  const model = (window as Window & { LanguageModel?: LanguageModel }).LanguageModel
+  if (!model?.availability || !model.create)
+    throw Error('This browser does not support on-device writing. Choose another provider.')
+  const status = await model.availability()
+  signal.throwIfAborted()
+  if (status === 'downloadable')
+    throw Error('The browser model is not installed. Leafset only uses installed models.')
+  if (status === 'downloading')
+    throw Error('The browser model is downloading. Try again once it is ready.')
+  if (status !== 'available')
+    throw Error('The browser model is unavailable on this device. Choose another provider.')
   const session = await model.create({ signal })
   try {
+    signal.throwIfAborted()
     const reply = await session.prompt(packagePrompt(job), { signal })
+    signal.throwIfAborted()
     const { contextUsage, contextWindow } = session
     const usage =
       typeof contextUsage === 'number' &&
