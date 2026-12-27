@@ -10,6 +10,18 @@ export function nextVersion(baseline, previous) {
   return version
 }
 
+// A change to main during an upload can strand a draft. Preserve it for
+// inspection and never let it block the next main build or reuse its tag.
+export function availableVersion(baseline, previous, sha, releases) {
+  let version = nextVersion(baseline, previous)
+  while (
+    releases.some((r) => r.tag_name === 'v' + version && (!r.draft || r.target_commitish !== sha))
+  ) {
+    version = nextVersion(baseline, version)
+  }
+  return version
+}
+
 async function github(path) {
   const result = await fetch('https://api.github.com/repos/' + repo + path, {
     headers: { Authorization: 'Bearer ' + process.env.GH_TOKEN, 'User-Agent': 'Leafset-releases' },
@@ -34,7 +46,7 @@ if (import.meta.main) {
     const current = await github('/commits/main')
     const latest = await github('/releases/latest')
     const previous = latest?.tag_name?.replace(/^v/, '')
-    version = nextVersion(baseline, previous)
+    version = availableVersion(baseline, previous, sha, await github('/releases?per_page=100'))
     skip = current.sha !== sha || !!(latest && (await github('/commits/' + latest.tag_name)).sha === sha)
   }
   console.log(skip ? 'No new release for this commit.' : 'Building Leafset ' + version + ' at ' + sha)
