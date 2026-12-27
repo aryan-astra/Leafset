@@ -60,13 +60,23 @@ export function apply(target: string, edits: Edit[]) {
   for (const e of order) target = target.slice(0, e.at) + e.after + target.slice(e.at + e.before.length)
   return target
 }
+// Match complete expressions and commands before individual TeX control symbols.
+// A new comment or grouping boundary can change output even if the PDF builds.
+const protectedTokens = new RegExp(
+  [
+    /\\begin\{((?:equation|align|alignat|flalign|gather|multline|eqnarray)\*?|math|displaymath)\}[\s\S]*?\\end\{\1\}/,
+    /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$[^$]+\$/,
+    /\\hyperref\s*\[[^\]]*\]/,
+    /\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|bibliography|usepackage|documentclass|begin|end|href|url|nolinkurl|hyperlink|hypertarget)\*?\s*(?:\[[^\]]*\]\s*)*\{[^}]*\}/,
+    /\\[a-zA-Z@]+|\\.|%[^\r\n]*|[\\{}$&#_^~]|\r?\n[ \t]*\r?\n/,
+    /[+−-]?\d+(?:[.,]\d+)*/,
+  ]
+    .map((pattern) => pattern.source)
+    .join('|'),
+  'g',
+)
 export function caution(edits: Edit[]) {
-  const check = (text: string) =>
-    JSON.stringify(
-      text.match(
-        /\\begin\{(equation\*?|align\*?|math|displaymath|gather\*?)\}[\s\S]*?\\end\{\1\}|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\hyperref\s*\[[^\]]*\]|\\(?:\w*cite\w*|label|ref|eqref|includegraphics|input|include|bibliography|usepackage|documentclass|begin|end|href|url|nolinkurl|hyperlink|hypertarget)\*?\s*(?:\[[^\]]*\]\s*)*\{[^}]*\}|\\[a-zA-Z@]+|\$[^$]+\$|\d+(?:[.,]\d+)*/g,
-      ) || [],
-    )
+  const check = (text: string) => JSON.stringify(text.match(protectedTokens) ?? [])
   return edits.some((e) => check(e.before) !== check(e.after))
 }
 // Rewording should leave structural tokens and paragraph boundaries intact.
