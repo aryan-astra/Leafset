@@ -7,6 +7,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(14000)
+  await page.route('**/api/repository', (route) => route.fulfill({ status: 404 }))
   await page.addInitScript(() => {
     if (window.top !== window || !window.FileSystemDirectoryHandle) return
     const open = FileSystemDirectoryHandle.prototype.getFileHandle
@@ -40,6 +41,34 @@ try {
   await page.getByText(/every 1 min.*Last copy saved/).waitFor()
   const initial = await zipNames()
   assert.equal(initial.length, 3)
+  await page.evaluate(async (name) => {
+    const { readBackup, saveBackup } = await import('/src/backupDestinations.ts')
+    const target = { folder: await window.showDirectoryPicker() }
+    const bytes = await readBackup(target, { id: name, name })
+    window.rejectBackup = false
+    await saveBackup(target, name, bytes)
+    const changed = bytes.slice()
+    changed[0] ^= 1
+    const collision = await saveBackup(target, name, changed).then(
+      () => false,
+      () => true,
+    )
+    const saved = await readBackup(target, { id: name, name })
+    if (!collision || !saved.every((b, i) => b === bytes[i])) throw Error('Replaced a backup')
+  }, initial[0])
+  // Identical folder labels must never authorize a different directory.
+  const sameLabel = await page.evaluate(async () => {
+    const { disconnectBackups, savedBackupFolder } = await import('/src/backgroundBackup.ts')
+    const other = await (
+      await navigator.storage.getDirectory()
+    ).getDirectoryHandle('Other', {
+      create: true,
+    })
+    const folder = await other.getDirectoryHandle('Recurring', { create: true })
+    await disconnectBackups({ folder })
+    return (await savedBackupFolder())?.isSameEntry(await window.showDirectoryPicker())
+  })
+  assert.equal(sameLabel, true)
   const revision = async (edit) =>
     page.evaluate(async (edit) => {
       const { library, persist } = await import('/src/storage.ts')
@@ -64,6 +93,15 @@ try {
   await page.clock.fastForward(61000)
   await page.getByRole('alert').filter({ hasText: 'Mock backup folder is offline' }).waitFor()
   assert.deepEqual(await zipNames(), initial)
+  await page.evaluate(async (failed) => {
+    const { library } = await import('/src/storage.ts')
+    const { flushBackups } = await import('/src/backgroundBackup.ts')
+    await flushBackups((await library()).find((p) => p.id !== failed).id)
+  }, id)
+  assert.equal(
+    await page.getByRole('alert').filter({ hasText: 'Mock backup folder is offline' }).count(),
+    1,
+  )
   await page.evaluate(() => {
     window.rejectBackup = false
   })

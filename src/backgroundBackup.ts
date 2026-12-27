@@ -115,6 +115,21 @@ export async function savedBackupFolder() {
   if (folder && (await folderPermission(folder))) return folder
 }
 
+// A folder name or a provider label can belong to more than one destination.
+export async function matchesBackupTarget(plan: Plan, target: Destination): Promise<boolean> {
+  if ('folder' in target)
+    return (
+      'folder' in plan.destination &&
+      (await plan.destination.folder.isSameEntry(target.folder).catch(() => false))
+    )
+  return (
+    'service' in plan.destination &&
+    plan.destination.service === serviceName(target) &&
+    arm?.id === plan.id &&
+    connection(arm.target).credential === connection(target).credential
+  )
+}
+
 export async function enableBackups(target: Destination, minutes: number) {
   if (!backupIntervals.includes(minutes)) throw Error('Choose a backup interval.')
   if ('folder' in target && !(await folderPermission(target.folder, true)))
@@ -124,24 +139,14 @@ export async function enableBackups(target: Destination, minutes: number) {
 
   await navigator.locks.request(key, async () => {
     const previous = await readPlan()
-    const sameFolder = Boolean(
-      previous &&
-      'folder' in previous.destination &&
-      'folder' in target &&
-      (await previous.destination.folder.isSameEntry(target.folder)),
-    )
-    const sameLink =
-      previous &&
-      arm?.id === previous.id &&
-      !('folder' in target) &&
-      connection(arm.target).credential === connection(target).credential
+    const same = previous && (await matchesBackupTarget(previous, target))
     const plan: Plan = {
       id: crypto.randomUUID(),
       destination: 'folder' in target ? { folder: target.folder } : { service: serviceName(target) },
       minutes,
       nextAt: 0,
-      projects: sameFolder || sameLink ? previous!.projects : {},
-      lastSaved: sameFolder || sameLink ? previous!.lastSaved : undefined,
+      projects: same ? previous.projects : {},
+      lastSaved: same ? previous.lastSaved : undefined,
     }
     await writePlan(plan)
     arm = 'folder' in target ? undefined : { id: plan.id, target }
@@ -149,13 +154,26 @@ export async function enableBackups(target: Destination, minutes: number) {
   })
 }
 
-export async function disableBackups() {
-  controller?.abort()
+async function removePlan(target?: Destination) {
+  const current = status.plan ?? (await readPlan())
+  if (!current || (target && !(await matchesBackupTarget(current, target)))) return
+  if (status.plan?.id === current.id) controller?.abort()
+  changes.postMessage({ stop: current.id })
   await navigator.locks.request(key, async () => {
+    const plan = await readPlan()
+    if (plan?.id !== current.id || (target && !(await matchesBackupTarget(plan, target)))) return
     await writePlan()
     arm = undefined
     publishPlan()
   })
+}
+
+export function disableBackups() {
+  return removePlan()
+}
+
+export function disconnectBackups(target: Destination) {
+  return removePlan(target)
 }
 
 export function pauseConnection(target: Exclude<Destination, { folder: Folder }>) {
@@ -191,7 +209,7 @@ function runBackup(ids?: string[], force = false): Promise<boolean> {
       try {
         if ('folder' in target && !(await folderPermission(target.folder)))
           throw Error('Allow access to the backup folder in Storage.')
-        const projects = ids ? await Promise.all(ids.map(storedProject)) : await library()
+        const projects = ids ? await Promise.all(ids.map((id) => storedProject(id))) : await library()
         if (!ids) {
           const existing = new Set(projects.map((p) => p?.id))
           for (const id of Object.keys(plan.projects)) if (!existing.has(id)) delete plan.projects[id]
@@ -204,7 +222,8 @@ function runBackup(ids?: string[], force = false): Promise<boolean> {
             signal.throwIfAborted()
             if (plan.projects[p.id]?.digest !== digest) {
               // Reuse the same name if a local acknowledgment gets interrupted.
-              const name = copyName(p.name, p.updated, p.id.slice(0, 8) + '-r' + p.revision)
+              const suffix = p.id.slice(0, 8) + '-r' + p.revision + '-' + digest.slice(0, 12)
+              const name = copyName(p.name, p.updated, suffix)
               await saveBackup(target, name, bytes, signal)
               plan.lastSaved = Date.now()
             }
@@ -229,7 +248,8 @@ function runBackup(ids?: string[], force = false): Promise<boolean> {
       const nextAt = Date.now() + (error ? 30000 : plan.minutes * 60000)
       // Targeted leave saves also keep the next whole-library pass on schedule.
       plan.nextAt = ids ? Math.min(plan.nextAt, nextAt) : nextAt
-      plan.error = error
+      // A successful flush for one project cannot clear another project's failure.
+      if (!ids || error) plan.error = error
       await writePlan(plan)
       publishPlan(plan)
       return !error
@@ -255,7 +275,12 @@ export async function flushBackups(id: string): Promise<boolean> {
   }
 }
 
-changes.addEventListener('message', () => {
+changes.addEventListener('message', ({ data }) => {
+  if (data?.stop && data.stop === status.plan?.id) {
+    clearTimeout(timer)
+    controller?.abort()
+    return
+  }
   if (!controller) void refreshPlan()
 })
 window.addEventListener('online', () => void runBackup(undefined, true))
