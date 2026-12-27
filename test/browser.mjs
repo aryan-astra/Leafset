@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
-import { unpack, pack } from '../src/archive.ts'
+import { strToU8, zipSync } from 'fflate'
+import { unpack } from '../src/archive.ts'
 import { readFile, mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const b = await chromium.launch({ channel: 'chrome' })
@@ -69,11 +70,18 @@ try {
     'example/images/raw.bin': new Uint8Array([255, 3, 1]),
   }
   await click('Import')
+  // This external ZIP wraps the paper in a folder. A Leafset export instead
+  // marks the root to preserve an intentional top-level source directory.
+  const archive = zipSync(
+    Object.fromEntries(
+      Object.entries(src).map(([path, data]) => [path, typeof data === 'string' ? strToU8(data) : data]),
+    ),
+  )
   const wait = page.waitForEvent('filechooser')
   await click('Overleaf, Prism or Leafset ZIP')
   await (
     await wait
-  ).setFiles({ name: 'paper.zip', mimeType: 'application/zip', buffer: Buffer.from(pack(src)) })
+  ).setFiles({ name: 'paper.zip', mimeType: 'application/zip', buffer: Buffer.from(archive) })
   await click('Open project')
   assert.equal(await page.getByRole('switch').getAttribute('aria-checked'), 'false')
   await click('Build PDF')
