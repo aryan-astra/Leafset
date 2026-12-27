@@ -6,11 +6,20 @@ import { CloserLook } from './CloserLook'
 import { Listening } from './Listening'
 import { Connector } from './Connector'
 import { StudioDemo } from './StudioDemo'
+import { GoldenAngle } from './GoldenAngle'
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
       <MyComposition />
+      <Composition
+        id="GoldenAngle"
+        component={GoldenAngle}
+        width={1920}
+        height={1080}
+        fps={30}
+        durationInFrames={660}
+      />
       <Composition
         id="SarvamStudio"
         component={StudioDemo}
