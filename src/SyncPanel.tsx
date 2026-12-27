@@ -22,6 +22,8 @@ import {
 import { connectCloud } from './cloudDrive'
 import { library } from './storage'
 import { folderPermission, type Folder } from './backupDestinations'
+import { android, appPlatform } from './hosted'
+import { chooseAndroidFolder } from './androidDrive'
 
 export function SyncIndicator({ open }: { open: () => void }) {
   const state = useSyncStatus()
@@ -96,7 +98,8 @@ export function SyncPanel() {
   const connection = profile
   async function reconnect() {
     if (connection.provider === 'folder') {
-      if (!(await folderPermission((await savedFolder(connection.account)) as Folder, true)))
+      if (android) await chooseAndroidFolder(connection.account)
+      else if (!(await folderPermission((await savedFolder(connection.account)) as Folder, true)))
         throw Error('Folder access was denied.')
     } else {
       const request = new AbortController()
@@ -194,7 +197,7 @@ export function SyncPanel() {
             Copy local projects here
           </summary>
           <small>
-            Selected projects become independent synced copies. The originals stay in this browser.
+            Selected projects become independent synced copies. The originals stay in the local library.
           </small>
           <div>
             {items.map((p) => (
@@ -227,7 +230,7 @@ export function SyncPanel() {
       )}
       <small>
         Sync runs while Leafset is open. Changes save here first. Disconnecting keeps the drive files and
-        the offline copy on this browser.
+        the offline copy {appPlatform ? 'on this device' : 'in this browser'}.
       </small>
       <button className="outline" disabled={busy || state.running} onClick={() => run(leaveLibrary)}>
         <LogOut /> Disconnect and return to local

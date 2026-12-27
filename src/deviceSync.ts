@@ -8,6 +8,8 @@ import { reconcile, type Cursors } from './reconcile'
 import { downloadArchive, uploadArchive } from './copies'
 import { flushLeafsetProjects, library, persist, persistMany, storedProject } from './storage'
 import { project } from './project'
+import { android } from './hosted'
+import { androidDrive, disconnectAndroidFolder } from './androidDrive'
 
 const key = 'leafset-sync' + scope
 const channel = profile ? new BroadcastChannel(key) : undefined
@@ -59,6 +61,7 @@ export function pauseSync(paused: boolean) {
 }
 
 async function folderDrive(account: string, signal: AbortSignal): Promise<Drive> {
+  if (android) return androidDrive(account, signal)
   const handle = (await savedFolder(account)) as Folder
   if (!(await folderPermission(handle))) throw Error('Allow access to this folder in Storage.')
   signal.throwIfAborted()
@@ -209,9 +212,10 @@ async function run() {
   } catch (e) {
     if (!signal.aborted)
       emit({
-        error: navigator.onLine
-          ? (e as Error).message
-          : 'Offline. Changes are saved here and will retry when online.',
+        error:
+          navigator.onLine || profile.provider === 'folder'
+            ? (e as Error).message
+            : 'Offline. Changes are saved here and will retry when online.',
       })
   } finally {
     controller = undefined
@@ -236,6 +240,7 @@ export async function leaveLibrary() {
   await navigator.locks.request(key, async () => {
     if (!profile || !validLibrary()) return
     if (profile.provider !== 'folder') await disconnectCloud(profile.provider)
+    else if (android) await disconnectAndroidFolder(profile.account)
     if (validLibrary()) switchLibrary()
   })
 }

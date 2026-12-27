@@ -4,7 +4,8 @@ import { Authorize } from './Connections'
 import { compress, importCopy } from './copies'
 import { api } from './changes'
 import { demo } from './mode'
-import { hosted } from './hosted'
+import { android, hosted } from './hosted'
+import { chooseAndroidFolder, disconnectAndroidFolder } from './androidDrive'
 import { DeviceLink, useDevice } from './DeviceLink'
 import type { Project } from './project'
 import { flushLeafsetProjects, storedProject } from './storage'
@@ -138,7 +139,7 @@ export function StoragePanel({
       })
   }
   useEffect(() => {
-    if (!demo && !profile) void checkProviders()
+    if (!android && !demo && !profile) void checkProviders()
   }, [])
   const [source, pick] = useState(selected || projects[0]?.id)
   const [entries, list] = useState<Entry[]>([]),
@@ -239,6 +240,40 @@ export function StoragePanel({
       (sameDestination && !backupStatus.connected && needsReconnect(plan?.error || '')))
 
   if (profile) return <SyncPanel />
+  if (android)
+    return (
+      <div className="connectStack">
+        <strong>Sync across devices</strong>
+        <small>
+          Choose a private folder that another app keeps in sync across your devices. Leafset will use a
+          Leafset subfolder for project versions, comments, stars and display settings.
+        </small>
+        <small>Local projects stay here until you choose which ones to copy.</small>
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              if (!(await flushLeafsetProjects()))
+                throw Error('Save your latest edits before switching libraries.')
+              const folder = await chooseAndroidFolder()
+              try {
+                if (!(await flushLeafsetProjects()))
+                  throw Error('Save your latest edits before switching libraries.')
+                switchLibrary(folder)
+              } catch (error) {
+                await disconnectAndroidFolder(folder.account).catch(() => {})
+                throw error
+              }
+            })
+          }
+        >
+          <FolderOpen /> Choose a sync folder
+        </button>
+        <small>For a one-time copy, export a project ZIP from Projects.</small>
+        {error && <small role="alert">{error}</small>}
+      </div>
+    )
   const select = (name: Service) => {
     warn('')
     const id = ready?.find((id) => cloudNames[id] === name)
