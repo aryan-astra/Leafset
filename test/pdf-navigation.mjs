@@ -3,24 +3,32 @@ import { chromium } from 'playwright'
 
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 820 } })
+  const page = await browser.newPage({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/api/repository', (route) => route.fulfill({ status: 404 }))
   await page.goto('http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187) + '/?demo=editor')
   const click = (name) => page.getByRole('button', { name, exact: true }).last().click()
   const input = page.getByLabel('Page number')
-  const jump = async (n) => {
-    await input.fill(String(n))
-    await input.press('Enter')
+  const reading = async (n) => {
     await page
       .locator(`.page[data-n="${n}"] .textLayer`)
       .filter({ hasText: 'Section ' + n })
       .waitFor()
-    await page.waitForFunction(
-      (n) => document.querySelector('[aria-label="Page number"]').value === String(n),
-      n,
-    )
+    await page.waitForFunction((n) => {
+      const frame = document.querySelector('.pdfscroll').getBoundingClientRect()
+      const target = document.querySelector(`.page[data-n="${n}"]`).getBoundingClientRect()
+      return (
+        document.querySelector('[aria-label="Page number"]').value === String(n) &&
+        target.top < frame.bottom &&
+        target.bottom > frame.top
+      )
+    }, n)
+  }
+  const jump = async (n) => {
+    await input.fill(String(n))
+    await input.press('Enter')
+    await reading(n)
   }
   await page.locator('.cm-content').focus()
   await page.keyboard.press('Control+a')
@@ -46,24 +54,37 @@ try {
   })
   console.log('Page positions read per scroll near the end of 128 pages:', reads)
   assert.ok(reads > 0 && reads <= 8)
+  await input.focus()
+  await input.press('Backspace')
+  assert.equal(await input.inputValue(), '')
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), '120')
   await click('Zoom in')
-  await page.waitForFunction(() => {
-    const el = document.querySelector('.pdfscroll')
-    const item = Array.from(el.children).find(
-      (page) => page.offsetTop + page.offsetHeight > el.scrollTop + el.clientHeight * 0.31,
-    )
-    return item?.dataset.n === document.querySelector('[aria-label="Page number"]').value
-  })
+  await reading(120)
+  await page.setViewportSize({ width: 1056, height: 810 })
+  await reading(120)
   await click('Back to projects')
   await page.reload()
   await input.waitFor()
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 320, height: 844 })
   await click('PDF')
   await jump(64)
   await click('Next page')
-  await page.locator('.page[data-n="65"] .textLayer').filter({ hasText: 'Section 65' }).waitFor()
+  await reading(65)
+  await click('Source')
+  await click('PDF')
+  await reading(65)
+  await jump(128)
+  assert.equal(await page.getByLabel('Next page').isDisabled(), true)
   await jump(1)
   const first = page.locator('.page[data-n="1"] .textLayer')
+  await first.dblclick()
+  await page.locator('.cm-content').focus()
+  await page.keyboard.press('Control+End')
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp')
+  await click('Find in PDF')
+  await reading(126)
+  await jump(1)
   await first.dblclick()
   await page.locator('.cm-content').focus()
   await page.keyboard.press('Control+End')

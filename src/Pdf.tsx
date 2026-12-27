@@ -28,6 +28,8 @@ function release(canvas: HTMLCanvasElement | null) {
 
 // Page bottoms stay ordered even for mixed paper sizes and partially rendered documents.
 function readingPage(el: HTMLDivElement) {
+  if (el.scrollTop <= 0) return 1
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) return el.children.length
   const y = el.scrollTop + el.clientHeight * 0.31
   let low = 0,
     high = el.children.length - 1
@@ -44,13 +46,11 @@ function Page({
   doc,
   n,
   width,
-  jump,
   click,
 }: {
   doc: PDFDocumentProxy
   n: number
   width: number
-  jump?: Position
   click: (n: number, x: number, y: number) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -62,15 +62,6 @@ function Page({
     observer.observe(box.current!)
     return () => observer.disconnect()
   }, [])
-  useEffect(() => {
-    if (jump && box.current) {
-      const el = box.current
-      el.parentElement!.scrollTo({
-        top: el.offsetTop + (jump.y * width) / size[0] - el.parentElement!.clientHeight * 0.35,
-        behavior: 'smooth',
-      })
-    }
-  }, [jump])
   useEffect(() => {
     if (!visible || width < 1) return
     let dead = false,
@@ -177,13 +168,18 @@ export default function Pdf({
 }) {
   const [doc, set] = useState<PDFDocumentProxy>()
   const [width, resize] = useState(0)
-  const [pageNumber, typePage] = useState('')
+  const [pageNumber, typePage] = useState<string>()
   const [current, go] = useState(1)
   const [error, fail] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const anchor = useRef({ page: 1, y: 0, x: 0.5, scrollTop: 0 })
+  const lastJump = useRef<Position>(undefined)
   useEffect(() => {
     const el = root.current!
-    const observer = new ResizeObserver(() => resize(Math.max(0, el.clientWidth - 4)))
+    const observer = new ResizeObserver(() => {
+      // Keep the last layout while the mobile Source or Chat panel hides the PDF.
+      if (el.clientWidth > 4) resize(el.clientWidth - 4)
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -217,9 +213,24 @@ export default function Pdf({
       void task.destroy()
     }
   }, [bytes])
+  function remember(el: HTMLDivElement, page: number) {
+    const target = el.children[page - 1] as HTMLElement
+    if (!el.clientWidth || !target?.offsetHeight) return
+    anchor.current = {
+      page,
+      y: (el.scrollTop - target.offsetTop) / target.offsetHeight,
+      x: (el.scrollLeft + el.clientWidth / 2 - target.offsetLeft) / target.offsetWidth,
+      scrollTop: el.scrollTop,
+    }
+    go(page)
+  }
   function jumpPage(n: number) {
-    if (!Number.isInteger(n) || n < 1 || n > (doc?.numPages || 0)) return
-    root.current?.children[n - 1]?.scrollIntoView({ block: 'start' })
+    const el = root.current
+    if (!el || !Number.isInteger(n) || n < 1 || n > (doc?.numPages || 0)) return
+    const target = el.children[n - 1] as HTMLElement
+    if (!target) return
+    el.scrollTop = target.offsetTop
+    remember(el, n)
   }
   useImperativeHandle(navigation, () => ({ page: current, pages: doc?.numPages ?? 0, go: jumpPage }))
   // Keep source navigation current without rebuilding every page on editor changes.
@@ -249,18 +260,60 @@ export default function Pdf({
           doc={doc}
           n={i + 1}
           width={pageWidth}
-          jump={jump?.page === i + 1 ? jump : undefined}
           click={(n, x, y) => locatePage.current(n, x, y)}
         />
       )),
-    [doc, pageWidth, jump],
+    [doc, pageWidth],
   )
   useLayoutEffect(() => {
-    if (doc && pageWidth && root.current) go(readingPage(root.current))
-  }, [doc, pageWidth])
+    const el = root.current
+    if (!doc || error || !pageWidth || !el?.clientWidth) return
+    const { page, x, y } = anchor.current
+    const n = Math.min(page, doc.numPages)
+    const target = el.children[n - 1] as HTMLElement
+    el.scrollTo({
+      top: target.offsetTop + (n === page ? y * target.offsetHeight : 0),
+      left: target.offsetLeft + x * target.offsetWidth - el.clientWidth / 2,
+    })
+    remember(el, n)
+  }, [doc, pageWidth, error])
+  useEffect(() => {
+    if (!jump || jump === lastJump.current || !doc || !pageWidth || !map.length || error) return
+    let live = true
+    // The destination may still be an unrendered placeholder of a different paper size.
+    doc
+      .getPage(jump.page)
+      .then((page) => {
+        const el = root.current
+        const target = el?.children[jump.page - 1] as HTMLElement
+        if (!live || !el?.clientWidth || !target) return
+        const scale = pageWidth / page.getViewport({ scale: 1 }).width
+        el.scrollTo({
+          top: target.offsetTop + jump.y * scale - el.clientHeight * 0.35,
+          left: target.offsetLeft + jump.x * scale - el.clientWidth / 2,
+        })
+        lastJump.current = jump
+        remember(el, jump.page)
+      })
+      .catch((error) => {
+        if (live) record('pdf', error)
+      })
+    return () => {
+      live = false
+    }
+  }, [jump, doc, pageWidth, map.length, error])
   return (
     <>
-      <div className="pdfscroll" ref={root} onScroll={(e) => go(readingPage(e.currentTarget))}>
+      <div
+        className="pdfscroll"
+        ref={root}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          const n = readingPage(el)
+          // Several short pages can fit at one scroll position. Keep an explicit selection.
+          remember(el, el.scrollTop === anchor.current.scrollTop ? anchor.current.page : n)
+        }}
+      >
         {error ? <p className="notice">{error}</p> : pages}
       </div>
       {doc &&
@@ -279,16 +332,16 @@ export default function Pdf({
               type="text"
               aria-label="Page number"
               inputMode="numeric"
-              value={pageNumber || String(current)}
+              value={pageNumber ?? String(current)}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => typePage(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
               onBlur={() => {
                 if (pageNumber) jumpPage(Number(pageNumber))
-                typePage('')
+                typePage(undefined)
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur()
-                if (e.key === 'Escape') typePage('')
+                if (e.key === 'Escape') typePage(undefined)
               }}
             />{' '}
             <span>of {doc.numPages}</span>
