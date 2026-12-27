@@ -148,6 +148,8 @@ class Link extends PeerSession {
             receiving = new Uint8Array(m.length)
             offset = 0
             seq++
+            this.ready = false
+            this.room.changed()
           } else if (m.type === 'ack') {
             if (!Number.isInteger(m.seq) || m.seq! <= 0 || m.seq! > this.sent) throw Error()
             this.ack = Math.max(this.ack, m.seq!)
@@ -178,7 +180,7 @@ class Link extends PeerSession {
             .receive(this, update)
             .then((saved) => {
               if (!saved || this.closed) return
-              this.ready = true
+              if (serial === seq) this.ready = true
               this.control({ type: 'ack', seq: serial })
               this.room.changed()
             })
@@ -207,7 +209,7 @@ export class LiveRoom {
     return [...this.peers].filter((p) => p.id)
   }
   get waiting() {
-    return this.online.some((p) => !p.ready || p.ack !== p.sent)
+    return this.online.some((p) => this.data.pending || !p.ready || p.ack !== p.sent)
   }
   warning(text: string) {
     this.message = text
@@ -300,6 +302,7 @@ export class LiveRoom {
   }
   async receive(peer: Link, bytes: Uint8Array) {
     const checkpoint = this.data.state
+    const missing = this.data.pending ? this.data.vector() : undefined
     let next: SharedFields | undefined
     try {
       next = this.data.merge(bytes)
@@ -311,7 +314,13 @@ export class LiveRoom {
       this.warning('An invalid update stopped sharing. Your last valid local version is intact.')
       throw Error()
     }
-    if (next) for (const other of this.online) if (other !== peer) other.update(bytes)
+    // A relayed edit can overtake its dependencies on a different link.
+    // Request gaps once, then forward everything that became applicable.
+    if (this.data.pending && !missing) this.resync()
+    if (next) {
+      const applied = missing ? this.data.diff(missing) : bytes
+      for (const other of this.online) if (other !== peer) other.update(applied)
+    }
     this.data.lastSync = Date.now()
     const ok = await this.save(next)
     if (!ok) this.warning('Could not save a shared update locally. Keep this tab open.')

@@ -6,7 +6,7 @@ import { library, persist } from './storage'
 import { flushBackups } from './backgroundBackup'
 import './live.css'
 
-const opening = new Map<string, LiveRoom>()
+const opening = new Map<string, { room: LiveRoom; saved: (ok: Promise<boolean>) => void }>()
 type Change = (p: Partial<Project>, why?: string) => void
 export function useLive(
   p: Project,
@@ -16,7 +16,7 @@ export function useLive(
   remote: Change,
 ) {
   const [room] = useState(
-    () => opening.get(p.id) ?? new LiveRoom(p.shared?.id || crypto.randomUUID(), p.shared),
+    () => opening.get(p.id)?.room ?? new LiveRoom(p.shared?.id || crypto.randomUUID(), p.shared),
   )
   const [, tick] = useState(0)
   const [, refresh] = useState(0)
@@ -28,8 +28,12 @@ export function useLive(
     return flush()
   }
   useLayoutEffect(() => {
-    if (opening.delete(p.id)) {
-      room.save(room.data.read())
+    const pending = opening.get(p.id)
+    if (pending) {
+      opening.delete(p.id)
+      // The inviter may have edited again while the library saved the first copy.
+      // Acknowledge the whole batch only after the workspace flushes the latest state.
+      pending.saved(room.save(room.data.read()))
       return
     }
     if (p === latest.current && p.shared && room.put(p)) change({ shared: room.data.state })
@@ -168,8 +172,8 @@ export function LivePanel({
           incoming.changed = () => refresh((n) => n + 1)
           let accepting: Promise<boolean> | undefined
           incoming.save = async (fields) => {
-            if (!fields || disposed.current) return false
-            if (!accepting)
+            if (!accepting) {
+              if (!fields || disposed.current) return false
               accepting = (async () => {
                 const p = {
                   ...project(fields.name, fields.files, fields.main),
@@ -180,14 +184,24 @@ export function LivePanel({
                   await persist(p)
                   if (disposed.current) return false
                   owned.current = null
-                  opening.set(p.id, incoming)
+                  const ready = new Promise<boolean>((saved) =>
+                    opening.set(p.id, { room: incoming, saved }),
+                  )
                   open!(p)
-                  return true
+                  return ready
                 } catch {
-                  warn('Could not save the shared project. Check browser storage.')
+                  opening.delete(p.id)
+                  incoming.close()
+                  setRoom(undefined)
+                  output('')
+                  start(false)
+                  warn(
+                    'Could not save the shared project. Check browser storage and ask for a new code.',
+                  )
                   return false
                 }
               })()
+            }
             return accepting
           }
         }

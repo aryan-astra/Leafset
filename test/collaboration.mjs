@@ -5,7 +5,7 @@ const host = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
 const errors = []
 const click = (p, name) => p.getByRole('button', { name, exact: true }).last().click()
 const code = (p) => p.locator('dialog textarea[readonly]').inputValue()
-async function pair(a, z, rejoin = false) {
+async function pair(a, z, rejoin = false, slowJoin = false) {
   await click(a, 'Collaborate')
   await a.getByLabel('Display name').fill('Author')
   await click(
@@ -15,14 +15,51 @@ async function pair(a, z, rejoin = false) {
       : 'Invite to project',
   )
   if (rejoin) {
+    await z.setViewportSize({ width: 390, height: 844 })
     await click(z, 'Collaborate')
     await click(z, 'Reconnect')
+    assert.ok(await z.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   } else {
     await click(z, 'Import')
     await click(z, 'Join live project')
   }
   await z.getByLabel('Display name').fill('Guest')
   await z.getByPlaceholder('Paste an invitation code').fill(await code(a))
+  if (slowJoin) {
+    await z.evaluate(async () => {
+      const { LiveRoom } = await import('/src/LiveRoom.ts')
+      const receive = LiveRoom.prototype.receive
+      const send = RTCDataChannel.prototype.send
+      const put = IDBObjectStore.prototype.put
+      window.saves = { received: 0, acks: 0 }
+      LiveRoom.prototype.receive = function (...args) {
+        window.saves.received++
+        return receive.apply(this, args)
+      }
+      RTCDataChannel.prototype.send = function (message) {
+        if (typeof message === 'string' && JSON.parse(message).type === 'ack') window.saves.acks++
+        return send.call(this, message)
+      }
+      IDBObjectStore.prototype.put = function (value, ...args) {
+        if (value.shared) {
+          const tx = this.transaction
+          const complete = tx.oncomplete
+          tx.oncomplete = (event) => {
+            window.release = () => {
+              delete window.release
+              complete.call(tx, event)
+            }
+          }
+        }
+        return put.call(this, value, ...args)
+      }
+      window.restore = () => {
+        LiveRoom.prototype.receive = receive
+        RTCDataChannel.prototype.send = send
+        IDBObjectStore.prototype.put = put
+      }
+    })
+  }
   await click(z, 'Create reply')
   await a.getByPlaceholder('Reply code').fill(await code(z))
   const n = Number((await a.locator('button[aria-label=Collaborate] small').allTextContents())[0] || 0)
@@ -31,6 +68,27 @@ async function pair(a, z, rejoin = false) {
     (n) => Number(document.querySelector('button[aria-label=Collaborate] small')?.textContent) > n,
     n,
   )
+  if (slowJoin) {
+    await z.waitForFunction(() => window.release)
+    await click(a, 'Close')
+    await edit(a, 'Edited during join')
+    await z.waitForFunction(() => window.saves.received >= 2)
+    await z.evaluate(() => window.release())
+    await z.waitForFunction(() => window.release)
+    assert.equal(await z.evaluate(() => window.saves.acks), 0)
+    await z.evaluate(() => window.release())
+    await verify(z, 'Edited during join')
+    await z.waitForFunction(() => window.saves.acks >= 2)
+    await edit(a, 'Edited after join')
+    await z.waitForFunction(() => window.release)
+    await z.locator('button[aria-label=Collaborate][title="Syncing…"]').waitFor()
+    await z.evaluate(() => {
+      window.restore()
+      window.release()
+    })
+    await verify(z, 'Edited after join')
+    await click(a, 'Collaborate')
+  }
   await a.getByText('Synced', { exact: true }).waitFor()
   await z.locator('.cm-content').waitFor()
   await click(a, 'Close')
@@ -48,9 +106,14 @@ try {
     z = await b.newPage(),
     c = await b.newPage()
   for (const p of [a, z, c]) {
-    p.setDefaultTimeout(18000)
+    p.setDefaultTimeout(Number(process.env.LEAFSET_TEST_TIMEOUT || 18000))
     p.on('pageerror', (e) => errors.push(e.message))
-    await p.goto(host + '/?demo=' + (p === a ? 'editor' : 'projects'))
+    await p.route(
+      (url) => url.origin !== host,
+      (route) => route.abort(),
+    )
+    await p.route('**/api/repository', (route) => route.fulfill({ status: 404 }))
+    await p.goto(host + '/?demo=' + (p === a ? 'editor' : 'projects'), { waitUntil: 'domcontentloaded' })
   }
   await a.locator('.cm-content').waitFor()
   const recovered = await a.evaluate(async () => {
@@ -74,7 +137,33 @@ try {
     }
   })
   assert.deepEqual(recovered, { 'main.tex': 'still editable' })
-  await pair(a, z)
+  const repaired = await a.evaluate(async () => {
+    const { LiveRoom } = await import('/src/LiveRoom.ts')
+    const sender = new LiveRoom(crypto.randomUUID())
+    const edit = (text) =>
+      sender.data.put(
+        { name: 'Relay', main: 'main.tex', engine: 'pdfLaTeX', files: { 'main.tex': text } },
+        'Peer',
+      )
+    edit('one')
+    const receiver = new LiveRoom(sender.data.id, sender.data.state)
+    const downstream = new LiveRoom(sender.data.id, sender.data.state)
+    let requests = 0
+    receiver.save = async () => true
+    receiver.peers.add({
+      id: 'other',
+      ready: true,
+      control: () => requests++,
+      update: (bytes) => downstream.data.merge(bytes),
+    })
+    edit('one two')
+    await receiver.receive({}, edit('one two three'))
+    const waiting = receiver.waiting
+    await receiver.receive({}, sender.data.diff(receiver.data.vector()))
+    return [requests, waiting, receiver.waiting, downstream.data.read().files['main.tex']]
+  })
+  assert.deepEqual(repaired, [1, true, false, 'one two three'])
+  await pair(a, z, false, true)
   await a.evaluate(() => window.dispatchEvent(new Event('online')))
   const proposeName = async () => {
     await a.getByLabel('Message Leafset').fill('Rename project to Peer reviewed')
