@@ -10,6 +10,14 @@ The [offline apps](apps.md) and browser use independent libraries. To connect th
 4. Connect the same provider account on another device. Check the status in Storage. You can sync now, pause or choose a 1, 5, 15, 30 or 60 minute interval. Leave both devices open until changes arrive. Desktop folder users should also check the provider’s sync status.
 5. **Disconnect and return to local** stops this browser's sync. The provider retains files. Local caches stay on this device for offline recovery. To withdraw a service grant, revoke it at the provider too. Export important work before clearing site data.
 
+If another tab is syncing, wait for it to finish, check the selected library and choose **Disconnect** again. Leafset does not queue disconnect requests. If a tab reports that the selection changed elsewhere, save your work and reload that tab.
+
+## Local saves
+
+Each library stores project files, comments and history locally in IndexedDB. A separate catalog stores names, paths, dates and revisions for listing and searching. Saving or deleting a project updates both stores in one transaction. A stale revision aborts the batch. The first upgrade builds the catalog one project at a time and keeps the original data if the transaction fails. Close older tabs if they block the upgrade.
+
+Sync and scheduled backups check the catalog before loading attachments. A failed save can retry without the cached PDF when space is low. Keep independent source ZIPs or automatic backups outside the app. Removing site or app data can remove the entire local library.
+
 A browser that is asleep or closed cannot guarantee a final upload. Leafset checks on entry, on network return, on visibility changes, when leaving an editor and on the chosen interval while visible. Save failures leave local edits in place for the next pass. Check Storage before switching devices. For simultaneous editing with other people, use [live project editing](integrations.md#live-project-editing). Do not share a private sync folder as a way of inviting collaborators.
 
 ## What moves
