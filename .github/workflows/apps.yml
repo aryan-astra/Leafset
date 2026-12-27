@@ -1,0 +1,215 @@
+name: Build and release apps
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: [Checks]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    # workflow_run also fires after fork PRs. Never check those out here.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.repository == 'aryan-astra/Leafset')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      skip: ${{ steps.plan.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - id: plan
+        run: node scripts/release-plan.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.skip == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, target: win32-x64 }
+          - { os: ubuntu-24.04, target: linux-x64 }
+          - { os: macos-15, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      LEAFSET_VERSION: ${{ needs.plan.outputs.version }}
+      LEAFSET_TARGET: ${{ matrix.target }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm ci --prefix desktop --ignore-scripts --no-fund --no-audit
+      - run: node scripts/ci-core.mjs
+      - run: node scripts/build-app.mjs desktop
+      - run: node desktop/package.mjs
+      - name: Check offline editing, compilation, exit and restart
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        run: node scripts/app-smoke.mjs
+      - name: Check the Linux installation
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/app-smoke.mjs
+      - name: Stage the expected installer and runtime fingerprint
+        run: node scripts/stage-desktop.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_run'
+        with:
+          name: release-${{ matrix.target }}
+          path: .cache/shipment/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.skip == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LEAFSET_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: node scripts/ci-core.mjs
+      - run: node scripts/build-app.mjs android
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.1.0' 'emulator' 'system-images;android-36;google_apis;x86_64'
+      - run: bash android/gradlew -p android --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleDebug :app:assembleRelease
+      - name: Verify the shared editor in an offline Android WebView
+        timeout-minutes: 15
+        env:
+          LEAFSET_TEST_AVD: leafset-ci
+        run: |
+          set -euo pipefail
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/leafset-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n "$LEAFSET_TEST_AVD" -k 'system-images;android-36;google_apis;x86_64' -d pixel_6
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd "$LEAFSET_TEST_AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb -s emulator-5554 emu kill || true' EXIT
+          if ! timeout 240 bash -c 'until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == "1" ]]; do sleep 2; done'; then
+            tail -80 "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          adb -s emulator-5554 shell wm size 1280x960
+          adb -s emulator-5554 shell wm density 160
+          adb -s emulator-5554 shell input keyevent 82
+          adb -s emulator-5554 shell cmd connectivity airplane-mode enable
+          adb -s emulator-5554 shell svc wifi disable
+          adb -s emulator-5554 shell svc data disable
+          adb -s emulator-5554 install android/app/build/outputs/apk/debug/app-debug.apk
+          if ! timeout 420 node android/emulator-smoke.mjs; then
+            adb -s emulator-5554 logcat -d -t 700 -s AndroidRuntime:E chromium:E ActivityManager:W
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_run'
+        with:
+          name: release-android
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  publish:
+    needs: [plan, desktop, android]
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.repository == 'aryan-astra/Leafset'
+    permissions:
+      contents: write
+    environment: leafset-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LEAFSET_VERSION: ${{ needs.plan.outputs.version }}
+      RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: .cache/release-files
+      - name: Sign and verify the APK
+        working-directory: .cache/release-files
+        env:
+          KEYSTORE: ${{ secrets.LEAFSET_ANDROID_STORE }}
+          STORE_PASS: ${{ secrets.LEAFSET_ANDROID_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tool="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          store="$RUNNER_TEMP/leafset.p12"
+          trap 'rm -f -- "$store"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$store"
+          apk="Leafset-$LEAFSET_VERSION-android.apk"
+          "$tool" sign --ks "$store" --ks-key-alias leafset --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out "$apk" app-release-unsigned.apk
+          "$tool" verify --verbose "$apk"
+      - name: Sign the desktop update manifest
+        run: node scripts/release-files.mjs
+        env:
+          LEAFSET_UPDATE_SIGNING_KEY: ${{ secrets.LEAFSET_UPDATE_SIGNING_KEY }}
+      - name: Publish only after every GitHub asset digest matches
+        run: node scripts/publish-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
