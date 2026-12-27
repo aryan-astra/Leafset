@@ -24,6 +24,8 @@
   "scripts": {
     "studio": "remotion studio",
     "check": "tsc --noEmit",
+    "capture:golden": "node capture-sunflower.mjs",
+    "golden": "remotion render GoldenAngle out/Leafset-Golden-Angle.mp4 --concurrency=1 --muted --codec=h264 --pixel-format=yuv420p --crf=15 --x264-preset=veryfast --jpeg-quality=97",
     "picture": "remotion render Leafset picture.mp4 --concurrency=2 --muted --jpeg-quality=95 --crf=14 --x264-preset=veryfast --codec=h264 --pixel-format=yuv420p",
     "finish": "node finish.mjs"
   },
