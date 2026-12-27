@@ -1,0 +1,22 @@
+{
+  "name": "leafset",
+  "productName": "Leafset",
+  "description": "An offline LaTeX workspace for papers and resumes",
+  "author": "Leafset contributors",
+  "homepage": "https://github.com/aryan-astra/Leafset",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "package": "node package.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
