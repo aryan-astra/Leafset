@@ -16,6 +16,7 @@ try {
   // Each test owns a separate temporary browser. Run serially to limit peak memory.
   await import('../test/storage-durability.mjs')
   await import('../test/storage-autosave.mjs')
+  await import('../test/startup.mjs')
   await import('../test/workspace-files.mjs')
   await import('../test/workspace-navigation.mjs')
   await import('../test/folder-sync.mjs')
