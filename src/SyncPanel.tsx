@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Cloud,
   CloudOff,
@@ -18,33 +18,44 @@ import {
   setSyncInterval,
   syncNow,
   useSyncStatus,
+  waitingToSync,
 } from './deviceSync'
 import { connectCloud } from './cloudDrive'
-import { projectSummaries } from './storage'
+import { projectSummaries, watchProjects } from './storage'
+import type { ProjectSummary } from './librarySchema'
 import { folderPermission, type Folder } from './backupDestinations'
 import { android, appPlatform } from './hosted'
 import { chooseAndroidFolder } from './androidDrive'
 
-export function SyncIndicator({ open }: { open: () => void }) {
+export function SyncIndicator({
+  open,
+  projects,
+  stars,
+}: {
+  open: () => void
+  projects: ProjectSummary[]
+  stars: Set<string>
+}) {
   const state = useSyncStatus()
+  const waiting = useMemo(() => waitingToSync(projects, (id) => stars.has(id)), [projects, stars, state])
   if (!profile) return null
   const message = state.stale
     ? 'Reload library'
     : state.paused
       ? 'Paused'
-      : state.error
+      : state.error || waiting === undefined
         ? 'Check sync'
-        : state.pending
-          ? 'Changes waiting'
-          : state.running
-            ? 'Syncing…'
+        : state.running
+          ? 'Syncing…'
+          : state.pending || waiting
+            ? 'Changes waiting'
             : libraryName
   const Icon =
-    state.error || state.paused
+    state.error || state.paused || waiting === undefined
       ? CloudOff
       : state.running
         ? RefreshCw
-        : state.pending
+        : state.pending || waiting
           ? Cloud
           : CloudCheck
   return (
@@ -61,6 +72,25 @@ export function SyncIndicator({ open }: { open: () => void }) {
 }
 export function SyncPanel() {
   const state = useSyncStatus()
+  const [waiting, count] = useState<number>()
+  useEffect(() => {
+    if (!profile || state.running || state.stale) return
+    // The panel is also available from an editor whose library list is stale.
+    let generation = 0
+    const refresh = async () => {
+      const current = ++generation
+      const rows = await projectSummaries().catch(() => undefined)
+      if (generation === current) count(rows && waitingToSync(rows))
+    }
+    const detach = watchProjects(refresh)
+    window.addEventListener('leafset-saved', refresh)
+    void refresh()
+    return () => {
+      generation++
+      detach()
+      window.removeEventListener('leafset-saved', refresh)
+    }
+  }, [state.running, state.stale, state.last])
   const [busy, wait] = useState(false)
   const [authorization, setAuthorization] = useState<AbortController>()
   useEffect(() => () => authorization?.abort(), [authorization])
@@ -118,9 +148,9 @@ export function SyncPanel() {
       ? 'Checking for changes…'
       : state.error
         ? 'Sync interrupted'
-        : state.pending
+        : state.pending || waiting
           ? 'Changes waiting'
-          : state.last
+          : state.last && waiting === 0
             ? 'Last synced ' + new Date(state.last).toLocaleString()
             : 'Waiting to sync'
   return (
@@ -145,6 +175,12 @@ export function SyncPanel() {
       </small>
       {!!state.pending && (
         <small>Return to Projects and close other tabs editing this paper to receive its changes.</small>
+      )}
+      {!state.running && !!waiting && (
+        <small role="status">
+          {waiting} {waiting === 1 ? 'project is' : 'projects are'} waiting to sync. Changes are saved on
+          this device.
+        </small>
       )}
       {!!state.conflicts && (
         <small>

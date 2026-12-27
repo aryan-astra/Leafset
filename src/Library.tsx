@@ -430,7 +430,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           ))}
         </div>
         <span className="fill" />
-        <SyncIndicator open={account.storage} />
+        <SyncIndicator open={account.storage} projects={projects} stars={stars} />
         <AccountButton account={account} />
       </header>
       <RailHandle />

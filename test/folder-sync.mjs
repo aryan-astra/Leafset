@@ -33,6 +33,9 @@ try {
     }
     window.restoreWrites = () => (FileSystemFileHandle.prototype.createWritable = write)
   })
+  const unsent = page.getByText(/^1 project is waiting to sync/)
+  await unsent.waitFor()
+  assert.equal(await page.getByText(/^Last synced /).count(), 0)
   await page.getByRole('button', { name: 'Sync now' }).click()
   const contents = () =>
     page.evaluate(async () => {
@@ -43,12 +46,14 @@ try {
       return archives
     })
   await page.getByText(/Simulated interruption/).waitFor({ timeout: 10000 })
+  await unsent.waitFor()
   assert.deepEqual(await contents(), [[]])
   await page.evaluate(() => {
     window.restoreWrites()
     window.dispatchEvent(new Event('online'))
   })
   await page.getByText(/^Last synced /).waitFor()
+  assert.equal(await unsent.count(), 0)
   const [bytes] = await contents()
   assert.equal(unpack(Uint8Array.from(bytes))['main.tex'], 'Synthetic content')
   await page.setViewportSize({ width: 340, height: 700 })
@@ -68,6 +73,8 @@ try {
       return write.apply(this, args)
     }
   })
+  await unsent.waitFor()
+  assert.ok(await page.locator('dialog[open]').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
   await page.getByRole('button', { name: 'Sync now' }).click()
   await page.waitForFunction(() => !!window.resumeWrite)
   await page.getByRole('button', { name: 'Pause sync' }).click()
@@ -75,8 +82,21 @@ try {
   await page.evaluate(() => window.resumeWrite())
   await page.getByText(/^Last synced /).waitFor()
   const archives = await contents()
+  assert.equal(await unsent.count(), 0)
   assert.equal(archives.length, 2)
   assert.ok(archives.some((zip) => unpack(Uint8Array.from(zip))['main.tex'] === 'Resumed'))
+  await page.setViewportSize({ width: 1366, height: 800 })
+  await page.reload()
+  const indicator = (text) => page.getByRole('button', { name: 'Storage · ' + text, exact: true })
+  const star = page.getByRole('button', { name: 'Star Test', exact: true })
+  await indicator('Synced folder').waitFor()
+  await star.click()
+  await indicator('Changes waiting').waitFor()
+  await star.click()
+  await indicator('Synced folder').click()
+  await page.getByText(/^Last synced /).waitFor()
+  assert.equal(await unsent.count(), 0)
+  await page.setViewportSize({ width: 340, height: 700 })
   await page.evaluate(() => {
     localStorage.removeItem('leafset.library')
     window.dispatchEvent(new StorageEvent('storage', { key: 'leafset.library' }))

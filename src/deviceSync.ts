@@ -16,12 +16,36 @@ import {
   storedProject,
 } from './storage'
 import { project } from './project'
+import type { ProjectSummary } from './librarySchema'
 import { android } from './hosted'
 import { androidDrive, disconnectAndroidFolder } from './androidDrive'
 
 const key = 'leafset-sync' + scope
 const channel = profile ? new BroadcastChannel(key) : undefined
 const observers = new Set<() => void>()
+const starred = (id: string) => localStorage.getItem('star:' + id + scope) === '1'
+const versions = (): Cursors => JSON.parse(localStorage.getItem(key + '.versions') || '{}')
+
+// Compare only committed revisions and stars. A last-sync timestamp alone cannot
+// tell us whether edits made during or after that transfer reached the drive.
+export function waitingToSync(
+  rows: Pick<ProjectSummary, 'id' | 'revision'>[],
+  isStarred: (id: string) => boolean = starred,
+) {
+  if (!profile) return 0
+  try {
+    const saved = versions()
+    let count = 0
+    for (const row of rows) {
+      const cursor = saved[row.id]
+      if (cursor?.revision !== row.revision || cursor.starred !== isStarred(row.id)) count++
+    }
+    return count
+  } catch {
+    return undefined
+  }
+}
+
 type SyncStatus = {
   running?: boolean
   error?: string
@@ -166,7 +190,7 @@ async function run() {
       if (!validLibrary()) return
       signal.throwIfAborted()
       if (!(await flushLeafsetProjects())) throw Error('Save your latest edits before syncing.')
-      const cursors: Cursors = JSON.parse(localStorage.getItem(key + '.versions') || '{}')
+      const cursors = versions()
       const locks = (await navigator.locks.query()).held || []
       const result = await reconcile(drive, entries, await projectSummaries(), {
         signal,
@@ -175,7 +199,7 @@ async function run() {
         encode: uploadArchive,
         decode: downloadArchive,
         save: () => localStorage.setItem(key + '.versions', JSON.stringify(cursors)),
-        starred: (id) => localStorage.getItem('star:' + id + scope) === '1',
+        starred,
         busy: (id) => active === id || locks.some((l) => l.name === key + ':' + id),
         async store(p, starred) {
           signal.throwIfAborted()
