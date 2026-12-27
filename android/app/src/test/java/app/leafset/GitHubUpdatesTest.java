@@ -81,7 +81,7 @@ public class GitHubUpdatesTest {
         assertEquals(1, calls.size());
         File destination = folder.newFile();
         client.download(release, destination);
-        assertEquals("abc", Files.readString(destination.toPath()));
+        assertEquals("abc", new String(Files.readAllBytes(destination.toPath()), StandardCharsets.UTF_8));
         assertEquals(3, calls.size());
         assertTrue(calls.stream().allMatch(c -> c.closed));
     }
