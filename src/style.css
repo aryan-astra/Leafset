@@ -87,9 +87,14 @@ svg {
   stroke-width: 1.65;
   flex-shrink: 0;
 }
-:is(button, select, input, textarea, summary, a):focus-visible {
+:is(button, select, input, textarea, summary, a):focus-visible,
+.shelf .search:has(input:focus-visible),
+.composer:has(textarea:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+.preview {
+  --focus: #31577e;
 }
 input:not([type='checkbox']),
 textarea,
