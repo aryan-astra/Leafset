@@ -1,0 +1,74 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application' version '9.1.0'
+}
+
+def manifest = new JsonSlurper().parse(rootProject.file('../package.json'))
+def appVersion = System.getenv('LEAFSET_VERSION') ?: manifest.version
+def parts = appVersion.tokenize('.').collect { it.toInteger() }
+if (parts.size() != 3 || parts[0] !in 0..2099 || parts[1] !in 0..999 || parts[2] !in 0..999) {
+    throw new GradleException('Android releases need a numeric major.minor.patch version.')
+}
+def web = rootProject.file('../.cache/app-web')
+def keystore = System.getenv('LEAFSET_ANDROID_KEYSTORE')
+
+android {
+    namespace 'app.leafset'
+    compileSdk 36
+    buildToolsVersion '36.1.0'
+
+    defaultConfig {
+        applicationId 'app.leafset'
+        minSdk 28
+        targetSdk 36
+        versionCode parts[0] * 1000000 + parts[1] * 1000 + parts[2]
+        versionName appVersion
+    }
+
+    sourceSets.main.assets.srcDirs = [web]
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    if (keystore) {
+        signingConfigs {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('LEAFSET_ANDROID_STORE_PASSWORD')
+                keyAlias System.getenv('LEAFSET_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('LEAFSET_ANDROID_KEY_PASSWORD')
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.release
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.16.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+}
+
+dependencyLocking { lockAllConfigurations() }
+
+tasks.withType(Test).configureEach { maxHeapSize = '160m' }
+
+def verifyAssets = tasks.register('verifyAssets') {
+    doLast {
+        def required = [new File(web, 'index.html'), new File(web, 'THIRD-PARTY-NOTICES.txt')]
+        ['busytex.js', 'busytex_worker.js', 'busytex.wasm', 'busytex_pipeline.js',
+         'texlive-recommended.data', 'texlive-recommended.js', 'biber.wasm', 'biber.data',
+         'LICENSE-AGPL.txt', 'LICENSE-TeXLive.txt', 'SOURCES.txt'].each {
+            required.add(new File(web, "core/busytex/${it}"))
+        }
+        required.each {
+            if (!it.isFile() || !it.length()) {
+                throw new GradleException("Missing ${it}. Prepare the Android web build and compiler first.")
+            }
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn verifyAssets }
