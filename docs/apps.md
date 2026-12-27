@@ -7,7 +7,8 @@
 | Device | Choose the file ending in | Installation |
 | --- | --- | --- |
 | Windows x64 | `windows-x64.exe` | Run the installer for your Windows account. Open Leafset from Start. |
-| Linux x64 | `linux-x64.AppImage` | Save it in a writable folder, allow execution in file properties and launch it. Your distribution needs AppImage support, including FUSE. |
+| Ubuntu or Debian x64 | `linux-amd64.deb` | Open the package in your software installer. This edition supports Ubuntu's restricted user namespaces. |
+| Other Linux x64 | `linux-x64.AppImage` | Save it in a writable folder, allow execution in file properties and launch it. Use a system with FUSE, `unshare` and unprivileged user namespaces. |
 | Mac with Apple silicon | `macos-arm64.dmg` | Open the image and drag Leafset to Applications. |
 | Intel Mac | `macos-x64.dmg` | Open the image and drag Leafset to Applications. |
 | Android 9 or newer | `android.apk` | Use a current Android System WebView and confirm the signed package in Android's installer. [Android guide](android.md) |
@@ -41,7 +42,7 @@ The desktop app keeps a stable local origin at `http://127.0.0.1:4174`. Its wind
 The app checks the latest stable GitHub release on startup. Desktop also checks every twelve hours while running. Choose **Settings → Check for updates** to check manually and see your version. An offline check never disables editing. Checks contact GitHub without a project, account token or document. GitHub receives the network request, including its source IP address.
 
 - **Choose Download or Later.** Downloads come from GitHub Releases and GitHub's asset delivery hosts. A matching desktop runtime needs only the compressed editor update. A change to the compiler, desktop wrapper, server or bundled dependencies requires the full installer.
-- **Desktop** verifies a signed manifest, file length and SHA-256 digest. Editor updates activate on restart. If the cached update is damaged, startup uses the packaged editor. Windows opens the verified installer. Linux replaces a writable AppImage in place. On macOS, open the verified disk image from the update prompt and confirm replacement in Finder.
+- **Desktop** verifies a signed manifest, file length and SHA-256 digest. Editor updates activate on restart. If the cached update is damaged, startup uses the packaged editor. Windows opens the verified installer. Linux replaces a writable AppImage in place or opens a verified Debian package for confirmation in the system installer. On macOS, open the verified disk image from the update prompt and confirm replacement in Finder.
 - **Android** verifies the release metadata, SHA-256, application ID, higher version and APK signer. Confirm installation in Android. [Android update details](android-updates.md)
 
 Keep the installed app and its data in place during an update. If a download fails, retry from Settings. If necessary, download the full installer from the same release. Updating Leafset does not transfer projects between devices.

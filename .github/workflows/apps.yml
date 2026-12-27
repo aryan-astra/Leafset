@@ -82,9 +82,18 @@ jobs:
       - name: Check offline editing, compilation, exit and restart
         if: runner.os == 'Windows' || runner.os == 'macOS'
         run: node scripts/app-smoke.mjs
-      - name: Check the Linux installation
+      - name: Check the Linux AppImage contents and test the installed Debian package
         if: runner.os == 'Linux'
-        run: xvfb-run -a node scripts/app-smoke.mjs
+        run: |
+          set -euo pipefail
+          cd .cache/packages
+          "./Leafset-$LEAFSET_VERSION-linux-x64.AppImage" --appimage-extract > /dev/null
+          test -x squashfs-root/leafset
+          cmp squashfs-root/resources/app.asar linux-unpacked/resources/app.asar
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "./Leafset-$LEAFSET_VERSION-linux-amd64.deb"
+          cd ../..
+          xvfb-run -a node scripts/app-smoke.mjs /usr/bin/leafset
       - name: Stage the expected installer and runtime fingerprint
         run: node scripts/stage-desktop.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
