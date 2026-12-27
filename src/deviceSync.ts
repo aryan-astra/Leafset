@@ -233,11 +233,20 @@ export async function leaveLibrary() {
   controller?.abort()
   await inFlight
   if (!(await flushLeafsetProjects())) throw Error('Save your latest edits before disconnecting.')
-  await navigator.locks.request(key, async () => {
+  await navigator.locks.request(key, { ifAvailable: true }, async (lock) => {
+    // A lock can be released before the other tab's last storage event
+    // reaches us. Never queue a destructive action behind another tab.
+    if (!lock) throw Error('Another tab is syncing this library. Check the selection and try again.')
     if (!profile || !validLibrary()) return
-    if (profile.provider !== 'folder') await disconnectCloud(profile.provider)
-    else if (android) await disconnectAndroidFolder(profile.account)
-    if (validLibrary()) switchLibrary()
+    const previous = profile
+    try {
+      await switchLibrary(undefined, async () => {
+        if (previous.provider !== 'folder') await disconnectCloud(previous.provider)
+        else if (android) await disconnectAndroidFolder(previous.account)
+      })
+    } catch (error) {
+      if (validLibrary()) throw error
+    }
   })
 }
 

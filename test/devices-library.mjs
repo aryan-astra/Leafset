@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { unpack } from '../src/archive.ts'
 
 const url = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' })
 try {
   const context = await browser.newContext({ viewport: { width: 1366, height: 800 } })
   const errors = []
@@ -59,23 +59,34 @@ try {
   assert.equal(manifest.starred, true)
   assert.notEqual(manifest.id, selected)
   const key = 'leafset-sync:folder:' + first.account
-  await other.evaluate((key) => {
-    return new Promise((acquired) => {
-      void navigator.locks.request(
+  const tryWhileBusy = async () => {
+    await other.evaluate((key) => {
+      return new Promise((acquired) => {
+        void navigator.locks.request(
+          key,
+          () =>
+            new Promise((resolve) => {
+              window.release = resolve
+              acquired()
+            }),
+        )
+      })
+    }, key)
+    await page.getByRole('button', { name: 'Disconnect and return to local' }).click()
+    await page.getByText(/Another tab is syncing this library/).waitFor()
+    assert.equal(
+      await other.evaluate(
+        async (key) => (await navigator.locks.query()).pending.some((lock) => lock.name === key),
         key,
-        () =>
-          new Promise((resolve) => {
-            window.release = resolve
-            acquired()
-          }),
-      )
-    })
-  }, key)
-  await page.getByRole('button', { name: 'Disconnect and return to local' }).click()
-  await other.waitForFunction(
-    async (key) => (await navigator.locks.query()).pending.some((lock) => lock.name === key),
-    key,
-  )
+      ),
+      false,
+    )
+  }
+  // No earlier click can authorize disconnecting once another tab releases the lock.
+  await tryWhileBusy()
+  await other.evaluate(() => window.release())
+  assert.deepEqual(await other.evaluate(() => JSON.parse(localStorage['leafset.library'])), first)
+  await tryWhileBusy()
   await other.evaluate((second) => {
     localStorage.setItem('leafset.library', JSON.stringify(second))
     window.release()

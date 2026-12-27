@@ -27,8 +27,26 @@ export const libraryName = profile
     ? 'This device'
     : 'This browser'
 export const scope = profile ? ':' + profile.provider + ':' + profile.account : ''
-export function switchLibrary(next?: LibraryProfile) {
+export async function switchLibrary(next?: LibraryProfile, disconnect?: () => Promise<void>) {
   if (demo) return
+  // Per-library sync locks differ between accounts. Serialize changes to the
+  // shared selection too, and check it again before revoking access or leaving.
+  await navigator.locks.request(profileKey, { ifAvailable: true }, async (lock) => {
+    if (!lock) throw Error('Another tab is switching libraries. Check the selection and try again.')
+    const checkSelection = () => {
+      const current = currentProfile()
+      if (current?.provider !== profile?.provider || current?.account !== profile?.account)
+        throw Error('Library changed in another tab. Reload to continue.')
+    }
+    checkSelection()
+    if (disconnect) {
+      await disconnect()
+      checkSelection()
+    }
+    selectLibrary(next)
+  })
+}
+function selectLibrary(next?: LibraryProfile) {
   if (next) {
     // Seed only appearance on first use. An existing drive's preferences take
     // precedence on the first successful pull.

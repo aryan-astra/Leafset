@@ -260,7 +260,7 @@ export function StoragePanel({
               try {
                 if (!(await flushLeafsetProjects()))
                   throw Error('Save your latest edits before switching libraries.')
-                switchLibrary(folder)
+                await switchLibrary(folder)
               } catch (error) {
                 await disconnectAndroidFolder(folder.account).catch(() => {})
                 throw error
@@ -286,7 +286,7 @@ export function StoragePanel({
     setAuthorization({ name, request })
     void run(async () => {
       try {
-        switchLibrary(await connectCloud(id, '', request.signal))
+        await switchLibrary(await connectCloud(id, '', request.signal))
       } finally {
         setAuthorization(undefined)
       }
@@ -349,7 +349,7 @@ export function StoragePanel({
                   onClick={() =>
                     run(async () => {
                       const folder = await picker.call(window, { mode: 'readwrite' })
-                      switchLibrary(await connectFolder(folder))
+                      await switchLibrary(await connectFolder(folder))
                     })
                   }
                 >
