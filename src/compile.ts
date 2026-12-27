@@ -87,7 +87,8 @@ export class Compiler {
       .filter(([k, v]) => k.endsWith('.tex') && typeof v === 'string')
       .map(([, v]) => v)
       .join('\n')
-      .replace(/%.*/g, '')
+      // Consume escaped backslashes in pairs so only an unescaped % starts a comment.
+      .replace(/\\[\\%]|%[^\r\n]*/g, ' ')
     let timer: number | undefined
     const stopped = new Promise<never>((_, reject) => {
       this.reject = reject

@@ -5,7 +5,7 @@ import { Compiler } from '../src/compile.ts'
 const paper = { main: 'main.tex', files: { 'main.tex': 'Text' }, engine: 'pdfLaTeX' }
 const pdf = new TextEncoder().encode('%PDF-1.7\n%%EOF')
 
-function setup(t) {
+function setup(t, project = paper) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const init = Promise.withResolvers()
   const job = Promise.withResolvers()
@@ -28,8 +28,26 @@ function setup(t) {
     delete globalThis.Worker
   })
   const compiler = new Compiler()
-  const building = compiler.build(paper)
+  const building = compiler.build(project)
   return { compiler, building, init: init.promise, job: job.promise }
+}
+
+for (const [line, bibtex, biber, rerun] of [
+  ['50\\% of work \\cite{x} \\bibliography{refs}', true, false, true],
+  ['50\\% \\addbibresource{refs.bib}', false, true, true],
+  ['Text\\\\% \\addbibresource{refs.bib} \\ref{x}', false, false, false],
+  ['Text \\% % \\bibliography{refs}', false, false, false],
+]) {
+  test('recognizes TeX comments when selecting build passes for ' + line, async (t) => {
+    const { compiler, init, job, building } = setup(t, { ...paper, files: { 'main.tex': line } })
+    const worker = await init
+    worker.send({ initialized: true })
+    const options = await job
+    worker.send({ exit_code: 0, pdf })
+    await building
+    compiler.stop()
+    assert.deepEqual([options.bibtex, options.biber, options.rerun], [bibtex, biber, rerun])
+  })
 }
 
 test('loading the local engine leaves a full build window and disables remote and shell helpers', async (t) => {
