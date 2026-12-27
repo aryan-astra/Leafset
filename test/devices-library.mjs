@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { unpack } from '../src/archive.ts'
 
 const url = 'http://127.0.0.1:' + (process.env.LEAFSET_DEV_PORT || 5187)
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -16,13 +17,18 @@ try {
   })
   const other = await context.newPage()
   await other.goto(url + '/blank')
-  const [first, second] = await other.evaluate(async () => {
+  const [first, second, selected] = await other.evaluate(async () => {
     const { connectFolder } = await import('/src/libraryProfile.ts')
+    const { project } = await import('/src/project.ts')
+    const { persistMany } = await import('/src/storage.ts')
+    const p = project('Selected', { 'main.tex': 'A' }, 'main.tex')
+    await persistMany([p, project('Unselected', { 'main.tex': 'B' }, 'main.tex')])
+    localStorage.setItem('star:' + p.id, '1')
     const root = await navigator.storage.getDirectory()
     const first = await connectFolder(await root.getDirectoryHandle('First', { create: true }))
     const second = await connectFolder(await root.getDirectoryHandle('Second', { create: true }))
     localStorage.setItem('leafset.library', JSON.stringify(first))
-    return [first, second]
+    return [first, second, p.id]
   })
   const page = await context.newPage()
   await page.addInitScript(() => {
@@ -31,6 +37,27 @@ try {
   })
   await page.goto(url)
   await page.getByText(/^Last synced /).waitFor()
+  const copied = await page.evaluate(async (selected) => {
+    const { copyLocal } = await import('/src/deviceSync.ts')
+    const { library } = await import('/src/storage.ts')
+    await copyLocal([selected, crypto.randomUUID()]).catch(() => {})
+    const partial = (await library()).length
+    await copyLocal([selected, selected])
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('First')
+    const sync = await folder.getDirectoryHandle('Leafset')
+    const zips = []
+    for await (const file of sync.values())
+      if (file.name.endsWith('.zip')) zips.push(Array.from(await (await file.getFile()).bytes()))
+    return { partial, zips, originals: (await library(true)).length }
+  }, selected)
+  assert.equal(copied.partial, 0)
+  assert.equal(copied.originals, 2)
+  assert.equal(copied.zips.length, 1)
+  const files = unpack(Uint8Array.from(copied.zips[0]))
+  assert.equal(files['main.tex'], 'A')
+  const manifest = JSON.parse(files['Leafset-sync.txt'])
+  assert.equal(manifest.starred, true)
+  assert.notEqual(manifest.id, selected)
   const key = 'leafset-sync:folder:' + first.account
   await other.evaluate((key) => {
     return new Promise((acquired) => {

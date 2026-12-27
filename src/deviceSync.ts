@@ -6,7 +6,7 @@ import { currentProfile, profile, scope, savedFolder, switchLibrary } from './li
 import { choose, themes, type Theme } from './theme'
 import { reconcile, type Cursors } from './reconcile'
 import { downloadArchive, uploadArchive } from './copies'
-import { library, persist, persistMany } from './storage'
+import { flushLeafsetProjects, library, persist, persistMany, storedProject } from './storage'
 import { project } from './project'
 
 const key = 'leafset-sync' + scope
@@ -167,6 +167,7 @@ async function run() {
       const entries = await drive.list()
       if (!validLibrary()) return
       signal.throwIfAborted()
+      if (!(await flushLeafsetProjects())) throw Error('Save your latest edits before syncing.')
       const cursors: Cursors = JSON.parse(localStorage.getItem(key + '.versions') || '{}')
       const locks = (await navigator.locks.query()).held || []
       const result = await reconcile(drive, entries, await library(), {
@@ -231,6 +232,7 @@ export async function leaveLibrary() {
   if (!profile || !validLibrary()) return
   controller?.abort()
   await inFlight
+  if (!(await flushLeafsetProjects())) throw Error('Save your latest edits before disconnecting.')
   await navigator.locks.request(key, async () => {
     if (!profile || !validLibrary()) return
     if (profile.provider !== 'folder') await disconnectCloud(profile.provider)
@@ -240,16 +242,23 @@ export async function leaveLibrary() {
 
 export async function copyLocal(ids: string[]) {
   if (!profile || !validLibrary()) throw Error('Open a synced library first.')
-  const incoming = (await library(true)).filter((p) => ids.includes(p.id))
-  const copies = incoming.map((p) => ({
-    ...project(p.name, p.files, p.main),
-    engine: p.engine,
-    comments: p.comments,
-    created: p.created,
-  }))
-  if (!copies.length) throw Error('Choose a project first.')
+  if (!ids.length) throw Error('Choose a project first.')
+  const incoming = await Promise.all([...new Set(ids)].map((id) => storedProject(id, true)))
+  const stars: string[] = []
+  const copies = incoming.map((p) => {
+    if (!p) throw Error('A selected project is no longer available. Reopen Storage and try again.')
+    const copy = project(p.name, p.files, p.main)
+    if (localStorage.getItem('star:' + p.id) === '1') stars.push('star:' + copy.id + scope)
+    return { ...copy, engine: p.engine, comments: p.comments, created: p.created }
+  })
   if (!validLibrary()) throw Error('Open a synced library first.')
-  await persistMany(copies)
+  try {
+    for (const key of stars) localStorage.setItem(key, '1')
+    await persistMany(copies)
+  } catch (error) {
+    for (const key of stars) localStorage.removeItem(key)
+    throw error
+  }
   changed()
   await inFlight
   await syncNow()
