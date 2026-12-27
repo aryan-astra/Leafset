@@ -68,6 +68,8 @@ try {
   await warning.waitFor({ state: 'hidden' })
   assert.match(await saved(), /^%abcdefgh exit hidden retained/)
   await page.context().setOffline(false)
+  // Let React finish mounting the lazy editor after navigation.
+  await page.clock.resume()
   await page.reload()
   await editor.waitFor()
   assert.match(await editor.innerText(), /^%abcdefgh exit hidden retained/)
