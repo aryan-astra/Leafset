@@ -8,6 +8,7 @@ export type Cursor = {
   revision: number
   signature: string
   starred: boolean
+  labelled?: boolean
 }
 export type Cursors = Record<string, Cursor>
 type Replica = {
@@ -20,8 +21,9 @@ type Replica = {
   store: (project: Project, starred: boolean) => Promise<void>
   busy: (id: string) => boolean
 }
-type Version = { entry: RemoteFile; id: string; parent: string; version: string }
+type Version = { copies: RemoteFile[]; id: string; parent: string; version: string }
 const pattern = new RegExp('^ls2-(' + idPattern + ')-([a-f0-9]{32})-([a-f0-9]{32})\\.zip$')
+const conflictLabel = ' (conflict)'
 
 // Each revision names its predecessor. Two offline writers produce two heads,
 // regardless of clock skew or the order in which a provider lists their files.
@@ -34,12 +36,22 @@ export async function reconcile(
   const versions = new Map<string, Version>()
   const locals = new Map(projects.map((p) => [p.id, p]))
   const { cursors, save, signal } = replica
-  async function read({ entry, id, parent, version }: Version) {
-    const bytes = await drive.read(entry)
-    signal?.throwIfAborted()
-    const result = await replica.decode(bytes, id, parent, version)
-    signal?.throwIfAborted()
-    return result
+  async function read({ copies, id, parent, version }: Version) {
+    // Some providers allow duplicate names. Accept only a fully verified copy.
+    let failure: unknown
+    for (const entry of copies) {
+      try {
+        const bytes = await drive.read(entry)
+        signal?.throwIfAborted()
+        const result = await replica.decode(bytes, id, parent, version)
+        signal?.throwIfAborted()
+        return result
+      } catch (e) {
+        signal?.throwIfAborted()
+        failure = e
+      }
+    }
+    throw failure
   }
   let pulled = 0,
     sent = 0,
@@ -50,17 +62,36 @@ export async function reconcile(
     const match = pattern.exec(entry.name)
     if (!match) continue
     const [, id, parent, version] = match
-    versions.set(version, { entry, id, parent, version })
+    const same = versions.get(version)
+    if (same && (same.id !== id || same.parent !== parent))
+      throw Error('Two incompatible sync files claim the same revision.')
+    if (same) same.copies.push(entry)
+    else versions.set(version, { copies: [entry], id, parent, version })
+  }
+  // An incomplete listing must not turn an older snapshot into a new conflict,
+  // or silently leave this device with the only copy of an acknowledged project.
+  const missing = new Set<string>()
+  for (const p of projects) {
+    const last = cursors[p.id]
+    if (last && versions.get(last.version)?.id !== last.id) {
+      missing.add(last.id)
+      errors.push(p.name + ' · A synced ZIP is missing. Check the folder and retry.')
+    }
   }
   for (const p of projects) {
     signal?.throwIfAborted()
     try {
       const last = cursors[p.id]
       const id = last?.id ?? p.id
+      if (missing.has(id)) continue
       const starred = replica.starred(p.id)
       if (last?.revision === p.revision && last.starred === starred) continue
       const parent = last?.version ?? initialVersion
-      const { bytes, signature, version } = await replica.encode(p, id, parent, starred)
+      // The conflict suffix belongs only to the local library. Do not rename
+      // another device's original when saving an edit to this branch.
+      const labelled = last?.labelled && p.name.endsWith(conflictLabel)
+      const source = labelled ? { ...p, name: p.name.slice(0, -conflictLabel.length) } : p
+      const { bytes, signature, version } = await replica.encode(source, id, parent, starred)
       signal?.throwIfAborted()
       if (signature === last?.signature) {
         last.revision = p.revision
@@ -77,9 +108,9 @@ export async function reconcile(
         const name = 'ls2-' + id + '-' + parent + '-' + version + '.zip'
         await drive.put(name, bytes)
         sent++
-        versions.set(version, { id, parent, version, entry: { name, id: name, size: bytes.length } })
+        versions.set(version, { id, parent, version, copies: [{ name, id: name, size: bytes.length }] })
       }
-      cursors[p.id] = { id, version, signature, starred, revision: p.revision }
+      cursors[p.id] = { id, version, signature, starred, revision: p.revision, labelled }
       save()
     } catch (e) {
       signal?.throwIfAborted()
@@ -99,7 +130,7 @@ export async function reconcile(
   for (const head of heads) {
     signal?.throwIfAborted()
     const { id, parent, version } = head
-    if (known.has(version)) continue
+    if (known.has(version) || missing.has(id)) continue
     try {
       let cursor = parent
       let localId: string | undefined
@@ -144,7 +175,8 @@ export async function reconcile(
         revision: old ? old.revision + 1 : 0,
         history: old ? checkpoint(old, 'Before device sync') : [],
       }
-      if (key !== id && !incoming.name.endsWith(' (conflict)')) incoming.name += ' (conflict)'
+      const labelled = key !== id && !incoming.name.endsWith(conflictLabel)
+      if (labelled) incoming.name += conflictLabel
       await replica.store(incoming, result.starred)
       if (conflict) conflicts++
       cursors[key] = {
@@ -153,6 +185,7 @@ export async function reconcile(
         revision: incoming.revision,
         signature: result.signature,
         starred: result.starred,
+        labelled,
       }
       save()
       pulled++

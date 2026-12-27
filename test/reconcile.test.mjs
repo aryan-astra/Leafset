@@ -143,6 +143,65 @@ test('a damaged remote revision never replaces the local source', async () => {
   assert.ok((await b.sync()).error)
   assert.equal(b.projects[0].files['main.tex'], 'start')
 })
+test('a stale listing cannot restore an older head as a second project', async () => {
+  const { a, files } = fixture()
+  await a.sync()
+  a.edit('newest')
+  await a.sync()
+  const [name, bytes] = [...files].at(-1)
+  files.delete(name)
+  const stale = await a.sync()
+  assert.match(stale.error, /missing/i)
+  assert.equal(stale.pulled, 0)
+  assert.equal(a.projects.length, 1)
+  files.set(name, bytes)
+  assert.equal((await a.sync()).error, undefined)
+  assert.equal(a.projects[0].files['main.tex'], 'newest')
+})
+test('local conflict labels never trigger a new upload or rename a remote branch', async () => {
+  const { a, b, files } = fixture()
+  await a.sync()
+  await b.sync()
+  a.edit('A')
+  b.edit('B')
+  await a.sync()
+  await b.sync()
+  const conflict = b.projects.find((p) => p.name.endsWith(' (conflict)'))
+  assert.ok(conflict)
+  conflict.revision++
+  assert.equal((await b.sync()).sent, 0)
+  assert.equal(files.size, 3)
+  conflict.files[conflict.main] = 'changed on B'
+  conflict.revision++
+  assert.equal((await b.sync()).sent, 1)
+  await a.sync()
+  assert.equal(a.projects[0].files['main.tex'], 'changed on B')
+  assert.equal(a.projects[0].name, 'Paper')
+})
+test('duplicate filenames can recover through a verified copy', async () => {
+  const { a, drive, files } = fixture()
+  await a.sync()
+  const [name, bytes] = [...files][0]
+  drive.read = async (entry) => (entry.id === 'valid' ? bytes : new Uint8Array())
+  const saved = []
+  const result = await reconcile(
+    drive,
+    [
+      { id: 'valid', name },
+      { id: 'damaged', name },
+    ],
+    [],
+    {
+      cursors: {},
+      decode: decodeSync,
+      busy: () => false,
+      save() {},
+      store: async (p) => saved.push(p),
+    },
+  )
+  assert.equal(result.error, undefined)
+  assert.equal(saved[0].files['main.tex'], 'start')
+})
 test('pausing mid-archive stops remaining work and leaves changes available to retry', async () => {
   const { a, b, files } = fixture()
   a.projects.push(project('Second', { 'main.tex': 'More' }, 'main.tex'))
