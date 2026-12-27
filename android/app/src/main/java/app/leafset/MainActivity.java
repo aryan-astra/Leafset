@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private AndroidUpdater updater;
     private Exports exports;
+    private FolderBridge folders;
     private ValueCallback<Uri[]> selection;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity {
         });
         updater = new AndroidUpdater(this);
         exports = new Exports(this, web);
+        folders = new FolderBridge(this, web);
         WebViewCompat.addWebMessageListener(web, "LeafsetAndroid", Collections.singleton(LocalContent.ORIGIN),
                 (view, message, origin, mainFrame, reply) -> {
                     if (!mainFrame || !LocalContent.local(origin)) return;
@@ -143,6 +145,9 @@ public final class MainActivity extends Activity {
             finishSelection(files);
         } else if (request == Exports.SAVE) {
             exports.saveTo(result == RESULT_OK && data != null ? data.getData() : null);
+        } else if (request == FolderBridge.CHOOSE) {
+            if (result == RESULT_OK && data != null) folders.selected(data.getData(), data.getFlags());
+            else folders.selected(null, 0);
         } else {
             updater.onActivityResult(request);
         }
@@ -180,6 +185,7 @@ public final class MainActivity extends Activity {
             finishSelection(null);
             updater.close();
             exports.close();
+            folders.close();
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();
             web = null;
