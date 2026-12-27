@@ -6,7 +6,7 @@ import { writeAppNotices } from './app-notices.mjs'
 const platform = process.argv[2]
 if (!['android', 'desktop'].includes(platform)) throw Error('Choose desktop or android.')
 const root = resolve(import.meta.dirname, '..')
-const outDir = join(root, '.cache/app-web')
+const outDir = join(root, platform === 'android' ? '.cache/app-web' : '.cache/desktop-web')
 const version =
   process.env.LEAFSET_VERSION || JSON.parse(await readFile(join(root, 'package.json'))).version
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected a numeric release version.')
@@ -47,5 +47,5 @@ for (const asset of [
 ]) {
   await copyFile(join(root, 'public', folder, asset), join(outDir, folder, asset))
 }
-await writeAppNotices()
+await writeAppNotices(outDir)
 console.log('Prepared Leafset', platform, version, 'in', outDir)
