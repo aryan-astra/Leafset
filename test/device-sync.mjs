@@ -110,6 +110,7 @@ async function device(width) {
         return r.fulfill({
           headers,
           json: {
+            has_more: false,
             entries: [...files].map(([name, data]) => ({
               name,
               id: name,

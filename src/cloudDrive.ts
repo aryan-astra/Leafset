@@ -238,17 +238,42 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
       new TextDecoder().decode(await readLimited(await request(url, init), 4 * 1024 * 1024)),
     )
   }
+  const incomplete = 'Storage returned an incomplete file list. Try syncing again.'
+  type Item = { id: string; shared?: boolean; name?: string; size?: string | number; '.tag'?: string }
+  async function pages(load: (page: string) => Promise<{ items: Item[]; next?: string }>) {
+    const seen = new Set<string>()
+    const all: Item[] = []
+    let page = ''
+    for (;;) {
+      if (seen.size >= 200) throw Error('Too many files. Archive older backups to another folder.')
+      seen.add(page)
+      const { items, next } = await load(page)
+      if (!Array.isArray(items)) throw Error(incomplete)
+      for (const item of items) all.push(item)
+      if (next === undefined) return all
+      if (typeof next !== 'string' || seen.has(next)) throw Error(incomplete)
+      page = next
+    }
+  }
+  function googleItems(q: string, folders = false) {
+    return pages(async (page) => {
+      const params = new URLSearchParams({
+        q,
+        fields: 'nextPageToken,incompleteSearch,files(' + (folders ? 'id,shared' : 'id,name,size') + ')',
+        pageSize: '1000',
+      })
+      if (folders) params.set('orderBy', 'createdTime')
+      if (page) params.set('pageToken', page)
+      const result = await data(google + '?' + params)
+      if (result.incompleteSearch) throw Error(incomplete)
+      return { items: result.files, next: result.nextPageToken }
+    })
+  }
   async function googleFolders() {
     const marker = { leafsetLibrary: 'v2' }
     const q =
       "trashed = false and 'me' in owners and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='leafsetLibrary' and value='v2' }"
-    const find = async () =>
-      (
-        await data(
-          google + '?' + new URLSearchParams({ q, orderBy: 'createdTime', fields: 'files(id,shared)' }),
-        )
-      ).files
-    let items = await find()
+    let items = await googleItems(q, true)
     if (!items.length) {
       const created = await data(google, {
         method: 'POST',
@@ -259,47 +284,43 @@ export function cloudDrive({ provider, account }: CloudProfile, signal?: AbortSi
           appProperties: marker,
         }),
       })
-      items = await find()
+      items = await googleItems(q, true)
       if (!items.length) items = [created]
     }
-    if (items.some((f: { shared: boolean }) => f.shared))
-      throw Error('Make the Leafset folder private before syncing.')
-    parents = items.map((f: { id: string }) => f.id).filter((id: string) => /^[\w-]+$/.test(id))
-    if (!parents.length) throw Error('Unable to open the Leafset folder.')
+    if (items.some((f) => f.shared)) throw Error('Make the Leafset folder private before syncing.')
+    if (items.some((f) => typeof f.id !== 'string' || !/^[\w-]+$/.test(f.id))) throw Error(incomplete)
+    parents = items.map((f) => f.id)
     folder = parents[0]
   }
   async function list() {
-    if (provider === 'google') await googleFolders()
-    const files: RemoteFile[] = []
-    let page = ''
-    let pages = 0
-    do {
-      if (++pages > 200) throw Error('Too many files. Archive older backups to another folder.')
-      let items
-      if (provider === 'google') {
-        const q =
-          'trashed = false and (' + parents.map((id) => "'" + id + "' in parents").join(' or ') + ')'
-        const params = new URLSearchParams({
-          q,
-          fields: 'nextPageToken,files(id,name,size)',
-          pageSize: '1000',
-        })
-        if (page) params.set('pageToken', page)
-        const result = await data(google + '?' + params)
-        items = result.files
-        page = result.nextPageToken
-      } else {
+    let items
+    if (provider === 'google') {
+      await googleFolders()
+      items = await googleItems(
+        'trashed = false and (' + parents.map((id) => "'" + id + "' in parents").join(' or ') + ')',
+      )
+    } else {
+      items = await pages(async (page) => {
         const result = await data(dropbox + (page ? '/continue' : ''), {
           method: 'POST',
           headers: json,
           body: JSON.stringify(page ? { cursor: page } : { path: '', limit: 1000 }),
         })
-        items = result.entries.filter((f: Record<string, string>) => f['.tag'] === 'file')
-        page = result.has_more ? result.cursor : ''
-      }
-      for (const f of items)
-        if (allowed(f.name)) files.push({ id: f.id, name: f.name, size: Number(f.size) })
-    } while (page)
+        if (typeof result.has_more !== 'boolean' || (result.has_more && !result.cursor))
+          throw Error(incomplete)
+        return { items: result.entries, next: result.has_more ? result.cursor : undefined }
+      })
+    }
+    const files: RemoteFile[] = []
+    for (const f of items) {
+      if (provider === 'dropbox' && f['.tag'] !== 'file') continue
+      if (typeof f.name !== 'string') throw Error(incomplete)
+      if (!allowed(f.name)) continue
+      const size = Number(f.size)
+      if (typeof f.id !== 'string' || !f.id || !Number.isSafeInteger(size) || size < 0)
+        throw Error(incomplete)
+      files.push({ id: f.id, name: f.name, size })
+    }
     return files
   }
   async function read({ id, name, size }: RemoteFile) {

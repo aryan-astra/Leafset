@@ -38,7 +38,7 @@ for (const provider of ['google', 'dropbox']) {
       if (provider === 'dropbox') {
         if (url.pathname.endsWith('download')) return new Response('PK')
         return url.pathname.endsWith('continue')
-          ? json({ entries: [file] })
+          ? json({ entries: [file], has_more: false })
           : json({ entries: [], has_more: true, cursor: 'next' })
       }
       assert.fail('Unexpected storage provider')
@@ -54,3 +54,66 @@ for (const provider of ['google', 'dropbox']) {
     await assert.rejects(drive.read({ ...file, size: 60e6 }))
   })
 }
+
+function mockListing(t, provider, respond) {
+  const account = crypto.randomUUID().padEnd(43, 'x')
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input, 'https://leafset.example')
+    if (url.pathname === '/api/storage/' + provider + '/access')
+      return Response.json({ account, token: 'synthetic', expires: Date.now() + 3600000 })
+    return Response.json(respond(url.searchParams, options))
+  })
+  return cloudDrive({ provider, account })
+}
+
+test('Google Drive searches every folder page before creating or choosing a library', async (t) => {
+  let shared = false
+  const drive = mockListing(t, 'google', (params, { method }) => {
+    assert.notEqual(method, 'POST', 'an empty first page does not imply a missing folder')
+    assert.match(params.get('fields'), /incompleteSearch/)
+    assert.match(params.get('fields'), /nextPageToken/)
+    const query = params.get('q')
+    if (query.includes('leafsetLibrary')) {
+      switch (params.get('pageToken')) {
+        case null:
+          return { files: [], nextPageToken: 'more' }
+        case 'more':
+          return { files: [{ id: 'first', shared: false }], nextPageToken: 'last' }
+        case 'last':
+          return { files: [{ id: 'second', shared }] }
+        default:
+          assert.fail('Unexpected folder page')
+      }
+    }
+    assert.match(query, /'first' in parents or 'second' in parents/)
+    return { files: [] }
+  })
+  assert.deepEqual(await drive.list(), [])
+  shared = true
+  await assert.rejects(drive.list(), /private/)
+})
+
+test('Google Drive rejects incomplete folder and file searches', async (t) => {
+  let checkingFolders = true
+  const drive = mockListing(t, 'google', (params, { method }) => {
+    assert.notEqual(method, 'POST')
+    if (params.get('q').includes('leafsetLibrary') && !checkingFolders)
+      return { files: [{ id: 'root', shared: false }] }
+    return { files: [], incompleteSearch: true }
+  })
+  await assert.rejects(drive.list(), /incomplete/)
+  checkingFolders = false
+  await assert.rejects(drive.list(), /incomplete/)
+})
+
+test('Dropbox rejects missing or repeated pagination cursors and incomplete entries', async (t) => {
+  let result
+  const drive = mockListing(t, 'dropbox', () => result)
+  for (result of [
+    { entries: [], has_more: true },
+    { entries: [], has_more: true, cursor: 'same' },
+    { entries: [] },
+    { entries: [{ '.tag': 'file', name: 'ls2-test.zip', size: 100 }], has_more: false },
+  ])
+    await assert.rejects(drive.list(), /incomplete/)
+})
