@@ -668,7 +668,11 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                           icon: <ListChecks />,
                           run: () => selection.toggle(p.id, false),
                         },
-                        { name: 'Export source ZIP', icon: <Download />, run: () => zipProject(p) },
+                        {
+                          name: 'Export source ZIP',
+                          icon: <Download />,
+                          run: () => void run(async () => zipProject(p)),
+                        },
                         {
                           name: 'Delete',
                           icon: <Trash2 />,

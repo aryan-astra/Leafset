@@ -54,9 +54,22 @@ try {
       assert.ok(await match.evaluate((el) => el.getBoundingClientRect().right <= innerWidth))
       assert.ok(await page.locator('.scroll').evaluate((el) => el.scrollWidth <= el.clientWidth))
     }
-    await click('Options for Drafts')
+    const exportZip = async () => {
+      await click('Options for Drafts')
+      await page.getByRole('menuitem', { name: 'Export source ZIP' }).click()
+    }
+    await page.evaluate(() => {
+      const original = URL.createObjectURL
+      URL.createObjectURL = () => {
+        URL.createObjectURL = original
+        throw Error('Download unavailable')
+      }
+    })
+    await exportZip()
+    await page.getByRole('alert').filter({ hasText: 'Download unavailable' }).waitFor()
+    await click('Close')
     const downloaded = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'Export source ZIP' }).click()
+    await exportZip()
     const file = await (await downloaded).path()
     const zip = unzipSync(new Uint8Array(await readFile(file)))
     assert.deepEqual(Object.keys(zip).sort(), ['source/paper.tex', filename])
