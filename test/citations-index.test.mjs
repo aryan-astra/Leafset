@@ -32,3 +32,20 @@ test('references never turn imported keys into commands or multiple citations', 
     ['safe:key_1', 'key_2'],
   )
 })
+
+test('missing-key checks include spaced and multiline citations but skip comments and line breaks', () => {
+  const { missing } = indexFiles({
+    'work.tex': [
+      '\\cite [see] [p. 4] {listed,',
+      '  absent} % \\cite{ignored}',
+      '\\textcite*',
+      '  {other}',
+      '\\\\cite{plainText}',
+      '\\\\% \\cite{comment}',
+      '10\\% \\cite{last}',
+      '\\nocite{*}',
+    ].join('\n'),
+    'works.bib': '@article{listed, title={Synthetic}}',
+  })
+  assert.deepEqual(missing, ['absent', 'other', 'last'])
+})

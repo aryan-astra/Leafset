@@ -181,15 +181,18 @@ export function indexFiles(files: Files, main = 'main.tex') {
             level: cmd === 'subsubsection' ? 2 : cmd === 'subsection' ? 1 : 0,
           })
       }
-      for (const [, rawKey] of s.matchAll(/\\bibitem\s*(?:\[[^\]]*\]\s*)?\{([^}]+)\}/g)) {
-        const key = rawKey.trim()
-        if (citationKey(key)) cites.push({ key, title: 'Inline reference', source: file })
-      }
-      for (const [, keys] of s.matchAll(
-        /\\(?:cite\w*|parencite|textcite|autocite|nocite)\*?(?:\[[^\]]*\])*\{([^}]+)\}/g,
-      ))
-        for (const k of keys.split(',')) if (k.trim() !== '*') used.add(k.trim())
     })
+    // Citation arguments may span lines. Consume escaped backslashes and percent
+    // signs first so a line break cannot start a command or hide a following comment.
+    const tex = source.replace(/\\\\|\\%|%[^\n]*/g, (token) => (token === '\\%' ? token : ' '))
+    for (const [, rawKey] of tex.matchAll(/\\bibitem\s*(?:\[[^\]]*\]\s*)?\{([^{}]+)\}/g)) {
+      const key = rawKey.trim()
+      if (citationKey(key)) cites.push({ key, title: 'Inline reference', source: file })
+    }
+    for (const [, keys] of tex.matchAll(
+      /\\(?:cite\w*|parencite|textcite|autocite|nocite)\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]+)\}/g,
+    ))
+      for (const k of keys.split(',')) if (k.trim() !== '*') used.add(k.trim())
   }
   // Resolve each file once, including cycles and orphaned project fragments.
   const visited = new Set<string>()
