@@ -13,7 +13,7 @@ export type Project = Snapshot & {
   updated: number
   revision: number
   preview?: { pdf: Blob; details: Blob }
-  history: (Snapshot & { date: number; why: string })[]
+  history: (Snapshot & { date: number; why: string; comments?: Record<string, Note[]> })[]
 }
 export function project(name: string, files: Files, main: string): Project {
   const now = Date.now()
@@ -40,7 +40,7 @@ export function snapshot({ files, main, engine }: Snapshot) {
   return { files, main, engine }
 }
 export function checkpoint(p: Project, why: string) {
-  return [{ ...snapshot(p), date: Date.now(), why }, ...p.history].slice(0, 12)
+  return [{ ...snapshot(p), comments: p.comments ?? {}, date: Date.now(), why }, ...p.history].slice(0, 12)
 }
 export function safePath(input: string) {
   const path = input.normalize('NFC')

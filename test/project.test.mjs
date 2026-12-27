@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { strToU8, zipSync, unzipSync } from 'fflate'
 import { decode, pack, packProjects, unpack, flattenRoot } from '../src/archive.ts'
-import { sameSources, indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
+import { checkpoint, sameSources, indexFiles, mainCandidates, project, safePath } from '../src/project.ts'
 import {
   passages,
   parseReview,
@@ -30,6 +30,16 @@ test('a multiline proposal preserves Windows newlines and still requires a uniqu
   assert.throws(() => parseReview(response, text + '\r\n' + text), /unique/)
 })
 
+test('checkpoints retain comments at their original paths, including an empty initial state', () => {
+  const p = project('Draft', { 'main.tex': 'hello' }, 'main.tex')
+  const note = { id: '1', author: 'A', line: 1, quote: 'hello', body: 'Check wording' }
+  p.history = checkpoint(p, 'Before comment')
+  p.comments = { 'main.tex': [note] }
+  p.history = checkpoint(p, 'Before rename')
+  p.comments = { 'new.tex': [note] }
+  assert.deepEqual(p.history[0].comments, { 'main.tex': [note] })
+  assert.deepEqual(p.history[1].comments, {})
+})
 test('portable upload preserves files, unicode and binary data', () => {
   const files = {
     'paper/main.tex': '\\documentclass{article}\r\n% Δ\n',
