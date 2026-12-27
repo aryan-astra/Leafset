@@ -192,15 +192,20 @@ export default function Pdf({
         if (!live) return
         set(pdf)
         if (!stats) return
-        const first = await pdf.getPage(1)
-        if (!live) return
-        const viewport = first.getViewport({ scale: 240 / first.getViewport({ scale: 1 }).width })
-        if (viewport.height > 1400) return
-        const c = document.createElement('canvas')
-        c.width = 240
-        c.height = viewport.height
-        await first.render({ canvas: c, viewport }).promise
-        if (live) stats(pdf.numPages, c.toDataURL('image/webp', 0.8))
+        try {
+          const first = await pdf.getPage(1)
+          if (!live) return
+          const viewport = first.getViewport({ scale: 240 / first.getViewport({ scale: 1 }).width })
+          if (viewport.height > 1400) return
+          const c = document.createElement('canvas')
+          c.width = 240
+          c.height = viewport.height
+          await first.render({ canvas: c, viewport }).promise
+          if (live) stats(pdf.numPages, c.toDataURL('image/webp', 0.8))
+        } catch (error) {
+          // A missing library thumbnail must never hide a successfully opened PDF.
+          if (live) record('pdf', error)
+        }
       })
       .catch((error) => {
         if (live) {

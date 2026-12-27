@@ -78,9 +78,20 @@ try {
   await problem.waitFor({ timeout: 200000 })
   assert.match(await problem.innerText(), /Source changed during build/)
   assert.equal(await page.locator('.page canvas').count(), 0)
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toDataURL
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (this.width === 240 && args[0] === 'image/webp') {
+        window.coverAttempted = true
+        throw Error('Synthetic cover encoding error')
+      }
+      return encode.apply(this, args)
+    }
+  })
   await click('Build')
   await page.locator('.page canvas').first().or(problem).waitFor({ timeout: 90000 })
   if (await problem.isVisible()) throw Error(await problem.innerText())
+  await page.waitForFunction(() => window.coverAttempted)
   await page.locator('.textLayer').filter({ hasText: /Synthetic\s*chapter/ }).first().waitFor()
   const pdf = await download('Export PDF')
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
