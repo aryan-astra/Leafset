@@ -1,4 +1,4 @@
-import { hosted } from './hosted.ts'
+import { android, hosted } from './hosted.ts'
 import { BusyTexRunner, PdfLatex, XeLatex, LuaLatex } from 'texlyre-busytex'
 import { type Snapshot, textOf } from './project.ts'
 import { gunzipSync, strFromU8 } from 'fflate'
@@ -99,7 +99,7 @@ export class Compiler {
         () =>
           this.reject?.(
             Error(
-              hosted
+              hosted && !android
                 ? 'The first build timed out. Check your connection and try again.'
                 : 'Loading the local TeX engine timed out. Close unused tabs and try again.',
             ),

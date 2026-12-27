@@ -1,6 +1,6 @@
 import { Hanami } from './Hanami'
 import { scope } from './libraryProfile'
-import { hosted } from './hosted'
+import { android, hosted } from './hosted'
 import { useProjectActions } from './ProjectActions'
 import { actionLabel, type ViewAction } from './commands'
 import type { PdfNavigation } from './Pdf'
@@ -928,7 +928,7 @@ export default function Workspace({
             <div className="center emptyPreview">
               <PreviewArt busy={engine.busy} />
               <h2 role="status">{engine.busy ? 'Building your PDF…' : 'Preview your document'}</h2>
-              {hosted && <small>The first build downloads up to 240 MB.</small>}
+              {hosted && !android && <small>The first build downloads up to 240 MB.</small>}
               <button className="primary" onClick={() => (engine.busy ? engine.stop() : build())}>
                 {engine.busy ? (
                   <>
