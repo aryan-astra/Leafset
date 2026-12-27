@@ -112,7 +112,7 @@ export function StoragePanel({
   setTarget,
   reload,
 }: {
-  projects: Project[]
+  projects: Pick<Project, 'id' | 'name'>[]
   selected?: string
   target?: Destination
   setTarget: (d?: Destination) => void

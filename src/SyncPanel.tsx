@@ -20,7 +20,7 @@ import {
   useSyncStatus,
 } from './deviceSync'
 import { connectCloud } from './cloudDrive'
-import { library } from './storage'
+import { projectSummaries } from './storage'
 import { folderPermission, type Folder } from './backupDestinations'
 import { android, appPlatform } from './hosted'
 import { chooseAndroidFolder } from './androidDrive'
@@ -69,7 +69,7 @@ export function SyncPanel() {
   const [items, list] = useState<{ name: string; id: string }[]>([])
   const [picked, pick] = useState<string[]>([])
   useEffect(() => {
-    library(true)
+    projectSummaries(true)
       .then((rows) => list(rows.map(({ name, id }) => ({ name, id }))))
       .catch(() => warn('Could not open the local library.'))
   }, [])

@@ -56,7 +56,15 @@ import {
 import { project, mainCandidates, type Project, type Files } from './project'
 import { templates } from './templates'
 import { pack, readImport } from './archive'
-import { download, notifyProjectChange, persist, persistMany, watchProjects } from './storage'
+import {
+  download,
+  loadProject,
+  notifyProjectChange,
+  persist,
+  persistMany,
+  watchProjects,
+} from './storage'
+import type { ProjectSummary } from './librarySchema'
 import { Brand } from './brand/Brand'
 
 const LivePanel = lazy(() => import('./LivePanel').then(({ LivePanel }) => ({ default: LivePanel })))
@@ -153,7 +161,7 @@ async function exportSelection(items: Project[]) {
   }
 }
 type LibraryProps = {
-  projects: Project[]
+  projects: ProjectSummary[]
   open: (p: Project) => void
   reload: () => Promise<void>
   account: Account
@@ -170,8 +178,8 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
   const [template, choose] = useState('Blank document')
   const [files, load] = useState<Files>({})
   const [main, entry] = useState('')
-  const [selected, pick] = useState<Project>()
-  const [deleting, confirmDeletion] = useState<Project[]>([])
+  const [selected, pick] = useState<ProjectSummary>()
+  const [deleting, confirmDeletion] = useState<ProjectSummary[]>([])
   const [query, filter] = useState('')
   const [error, fail] = useState('')
   const [task, setTask] = useState<AbortController>()
@@ -221,7 +229,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
     .filter((p) => {
       if (section === 'Starred' && !stars.has(p.id)) return false
       if (!term || matches(p.name)) return true
-      const path = Object.keys(p.files).find(matches)
+      const path = p.paths.find(matches)
       if (path) fileMatches.set(p.id, path)
       return !!path
     })
@@ -298,18 +306,22 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       open(p)
     })
   }
+  function openRow(row: ProjectSummary) {
+    void run(async () => open(await loadProject(row)))
+  }
   function batch(action: 'delete' | 'duplicate' | 'export' | 'star', items = selection.items) {
     if (!items.length) return
     void run(async () => {
-      if (action === 'export') await exportSelection(items)
+      if (action === 'export') await exportSelection(await Promise.all(items.map(loadProject)))
       if (action === 'star')
         star(
           items.map((p) => p.id),
           !unstar,
         )
       if (action === 'duplicate') {
+        const originals = await Promise.all(items.map(loadProject))
         await persistMany(
-          items.map((p) => ({ ...project(p.name + ' copy', p.files, p.main), engine: p.engine })),
+          originals.map((p) => ({ ...project(p.name + ' copy', p.files, p.main), engine: p.engine })),
         )
         await reload()
       }
@@ -325,8 +337,9 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
       start('')
     })
   }
-  function renameProject(p: Project) {
+  function renameProject(row: ProjectSummary) {
     void run(async () => {
+      const p = await loadProject(row)
       await persist({ ...p, name: name.trim(), updated: Date.now(), revision: p.revision + 1 })
       await reload()
       start('')
@@ -410,7 +423,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
           <h2>Recent</h2>
           {first && <small>Nothing opened yet</small>}
           {projects.slice(0, 6).map((p) => (
-            <button key={p.id} title={p.name} onClick={() => open(p)}>
+            <button key={p.id} title={p.name} onClick={() => openRow(p)}>
               <FileText />
               <span>{p.name}</span>
             </button>
@@ -604,7 +617,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                       onClick={(e) =>
                         selection.active || e.ctrlKey || e.metaKey || e.shiftKey
                           ? selection.toggle(p.id, e.shiftKey)
-                          : open(p)
+                          : openRow(p)
                       }
                     >
                       <div className="cover">
@@ -618,15 +631,15 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                           </small>
                         ) : (
                           <small className="shortMeta">
-                            {Object.keys(p.files).length}{' '}
-                            {Object.keys(p.files).length === 1 ? 'file' : 'files'} · {date(p.updated)}
+                            {p.paths.length} {p.paths.length === 1 ? 'file' : 'files'} ·{' '}
+                            {date(p.updated)}
                             {p.shared ? ' · Shared' : ''}
                           </small>
                         )}
                       </div>
                       {!grid && (
                         <>
-                          <small className="tableCell">{Object.keys(p.files).length}</small>
+                          <small className="tableCell">{p.paths.length}</small>
                           <small className="tableCell">{date(p.created)}</small>
                           <small className="tableCell">{date(p.updated)}</small>
                         </>
@@ -671,7 +684,7 @@ export function Library({ projects, open, reload, account, home }: LibraryProps)
                         {
                           name: 'Export source ZIP',
                           icon: <Download />,
-                          run: () => void run(async () => zipProject(p)),
+                          run: () => void run(async () => zipProject(await loadProject(p))),
                         },
                         {
                           name: 'Delete',

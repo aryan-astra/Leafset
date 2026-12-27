@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Project } from './project'
+import type { ProjectSummary } from './librarySchema'
 
-export function useProjectSelection(shown: Project[], busy: boolean) {
+export function useProjectSelection(shown: ProjectSummary[], busy: boolean) {
   const [ids, setIds] = useState<Set<string> | null>(null)
   const anchor = useRef('')
   const items = shown.filter((p) => ids?.has(p.id))

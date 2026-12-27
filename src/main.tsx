@@ -47,7 +47,8 @@ import {
   LogOut,
 } from 'lucide-react'
 import { api } from './changes'
-import { library } from './storage'
+import { projectSummaries } from './storage'
+import { projectSummary, type ProjectSummary } from './librarySchema'
 import { scope, libraryName } from './libraryProfile'
 import { useDeviceSync } from './deviceSync'
 import {
@@ -103,7 +104,7 @@ function App() {
   const [screen, set] = useState(
     demo ? (demo === 'welcome' ? 'welcome' : 'library') : sessionStorage.inside ? 'library' : 'welcome',
   )
-  const [projects, list] = useState<Project[]>([])
+  const [projects, list] = useState<ProjectSummary[]>([])
   const [active, open] = useState<Project>()
   useDeviceSync(screen === 'library', active?.id)
   const [dialog, show] = useState('')
@@ -122,7 +123,7 @@ function App() {
     localStorage.setItem('fontSize' + scope, String(next))
   }
   const reload = useCallback(async () => {
-    list(await library())
+    list(await projectSummaries())
   }, [])
   useEffect(() => {
     const refresh = () => void reload().catch(() => fail('Could not reload the project library.'))
@@ -143,7 +144,7 @@ function App() {
       if (import.meta.env.DEV && demo) {
         document.title = 'Leafset · Developer preview'
         const data = await (await import('./demo')).examples()
-        list(data)
+        list(data.map(projectSummary))
         if (demo === 'editor') open(data.find((p) => p.files['methods.tex']) ?? data[0])
       } else if (screen === 'library') await reload()
     }
