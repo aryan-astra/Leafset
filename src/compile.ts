@@ -1,6 +1,6 @@
 import { hosted } from './hosted.ts'
 import { BusyTexRunner, PdfLatex, XeLatex, LuaLatex } from 'texlyre-busytex'
-import { type Snapshot, textOf } from './project'
+import { type Snapshot, textOf } from './project.ts'
 import { gunzipSync, strFromU8 } from 'fflate'
 
 export type Position = { page: number; line: number; file: string; y: number; x: number }
@@ -47,13 +47,17 @@ export class Compiler {
         initRetries: 0,
       })
       this.runner = runner
-      this.ready = runner.initialize().catch((e) => {
-        if (this.runner === runner) {
+      this.ready = runner.initialize().then(
+        () => {
+          // Initialization can create its worker after an asynchronous cache check.
+          if (this.runner !== runner) runner.terminate()
+        },
+        (e) => {
           runner.terminate()
-          this.runner = undefined
-        }
-        throw e
-      })
+          if (this.runner === runner) this.runner = undefined
+          throw e
+        },
+      )
     }
     return this.ready!
   }
@@ -66,7 +70,6 @@ export class Compiler {
   async build(p: Snapshot): Promise<Output> {
     if (this.reject) throw Error('A build is already running.')
     const start = performance.now()
-    const cold = hosted && !this.runner
     const ready = this.prepare()
     const r = this.runner!
     let completed = false
@@ -78,37 +81,43 @@ export class Compiler {
       .join('\n')
       .replace(/%.*/g, '')
     let timer: number | undefined
+    const stopped = new Promise<never>((_, reject) => {
+      this.reject = reject
+    })
     try {
+      // A slow first load should not consume the document's compilation budget.
+      timer = window.setTimeout(
+        () =>
+          this.reject?.(
+            Error(
+              hosted
+                ? 'The first build timed out. Check your connection and try again.'
+                : 'Loading the local TeX engine timed out. Close unused tabs and try again.',
+            ),
+          ),
+        hosted ? 300000 : 120000,
+      )
+      await Promise.race([ready, stopped])
+      if (this.runner !== r) throw Error('Build stopped.')
+      clearTimeout(timer)
+      timer = window.setTimeout(
+        () => this.reject?.(Error('Build timed out after 75 seconds. Check the source and try again.')),
+        75000,
+      )
       const result = await Promise.race([
-        ready.then(() => {
-          if (this.runner !== r) throw Error('Build stopped.')
-          return tool.compile({
-            input: textOf(p.files, p.main),
-            mainTexPath: p.main,
-            additionalFiles: files
-              .filter(([path]) => path !== p.main)
-              .map(([path, content]) => ({ path, content })),
-            shellEscape: false,
-            remoteEndpoint: '',
-            verbose: 'info',
-            bibtex: /\\bibliography\s*\{/.test(source) && !/\\addbibresource/.test(source),
-            biber: /\\addbibresource/.test(source),
-            rerun: /\\(ref|pageref|eqref|tableofcontents|cite|bibliography|addbibresource)/.test(source),
-          })
-        }),
-        new Promise<never>((_, reject) => {
-          this.reject = reject
-          timer = window.setTimeout(
-            () =>
-              reject(
-                Error(
-                  cold
-                    ? 'The first build timed out. Check your connection and try again.'
-                    : 'Build timed out after 75 seconds. Check the source and try again.',
-                ),
-              ),
-            cold ? 300000 : 75000,
-          )
+        stopped,
+        tool.compile({
+          input: textOf(p.files, p.main),
+          mainTexPath: p.main,
+          additionalFiles: files
+            .filter(([path]) => path !== p.main)
+            .map(([path, content]) => ({ path, content })),
+          shellEscape: false,
+          remoteEndpoint: '',
+          verbose: 'info',
+          bibtex: /\\bibliography\s*\{/.test(source) && !/\\addbibresource/.test(source),
+          biber: /\\addbibresource/.test(source),
+          rerun: /\\(ref|pageref|eqref|tableofcontents|cite|bibliography|addbibresource)/.test(source),
         }),
       ])
       completed = true
